@@ -359,6 +359,38 @@ La documentación relevante para usar este SDK es:
 
 # Información para contribuir y desarrollar este SDK
 
+## **Pruebas**
+
+```bash
+npm test
+```
+
+Corre los tests unitarios, los e2e y la caracterización contra un POS simulado (`tests/characterization`). Las diferencias con el comportamiento esperado están en [docs/divergencias.md](docs/divergencias.md).
+
+### Pruebas con un POS real
+
+```bash
+TBK_POS_PORT=/dev/cu.usbmodemXXXX TBK_POS_MODEL=integrado npm run test:hardware
+```
+
+Sin `TBK_POS_PORT` se omiten todas. Ninguna otra aplicación puede tener abierto el puerto.
+
+| Variable | Uso |
+|---|---|
+| `TBK_POS_PORT` | ruta del puerto del POS (obligatoria) |
+| `TBK_POS_MODEL` | `autoservicio` o `integrado` (obligatoria) |
+| `TBK_POS_BAUD_RATE` | velocidad del puerto; por defecto 19200 en Autoservicio y 115200 en Integrado |
+| `TBK_POS_SALE` | monto: habilita la venta, que hay que operar con una tarjeta de prueba |
+| `TBK_POS_TICKET` | ticket de la venta en Integrado (por defecto `NODE01`) |
+| `TBK_POS_VOUCHER` | `0` para no pedir voucher en Integrado |
+| `TBK_POS_MULTI_CODE_SALE`, `TBK_POS_MULTI_CODE_COMMERCE` | monto y comercio: habilitan la venta multicódigo |
+| `TBK_POS_REFUND` | número de operación: anula esa venta (Integrado) |
+| `TBK_POS_CLOSE_BATCH` | cualquier valor: ejecuta un cierre de lote real |
+| `TBK_POS_SET_NORMAL_MODE` | cualquier valor: deja el POS Integrado en modo normal |
+| `TBK_POS_DETAILS_PRINT` | cualquier valor: imprime el detalle de ventas en el POS Integrado |
+
+En Autoservicio, el test de inicialización inicializa el POS. Para evitarlo, filtra por nombre con `-t`, por ejemplo `npm run test:hardware -- -t "poll"`.
+
 ## **Estándares generales**
 
 - Para los commits nos basamos en las siguientes normas: https://github.com/angular/angular.js/blob/master/DEVELOPERS.md#commits 👀
