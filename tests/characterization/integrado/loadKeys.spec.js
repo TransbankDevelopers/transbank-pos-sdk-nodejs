@@ -1,10 +1,10 @@
+const { approvedLoadKeys } = require("../../support/assertions");
 const {
     setupCharacterization,
     track
 } = require("../../support/characterization");
 const {
     ACK,
-    buildFrameWithInvalidLrc,
     buildIntegradoResponseFrame,
     buildResponseFrame
 } = require("../../support/frames");
@@ -17,7 +17,7 @@ const REAL_POS_FRAME = Buffer.from(
 const ACK_TIMEOUT_MS = 1000;
 
 describe("Integrado characterization - load keys", () => {
-    const { connectIntegrado, disconnect } = setupCharacterization();
+    const { connectIntegrado, finish } = setupCharacterization();
 
     const startLoadKeys = async () => {
         const { pos, sim } = await connectIntegrado();
@@ -29,21 +29,12 @@ describe("Integrado characterization - load keys", () => {
     it("sends the expected command and parses the approved response", async () => {
         const { pos, sim, loadKeys } = await startLoadKeys();
 
-        await sim.sendAck();
-        await sim.sendResponse(APPROVED_RESPONSE);
-        await sim.expectAck();
+        await sim.acknowledgeAndRespond(APPROVED_RESPONSE);
 
-        await expect(loadKeys).resolves.toStrictEqual({
-            functionCode: "0810",
-            responseCode: 0,
-            commerceCode: 597029414300,
-            terminalId: "80004133",
-            responseMessage: "Aprobado",
-            success: true,
-            rawResponse: APPROVED_RESPONSE
-        });
-        await disconnect(pos);
-        await sim.assertNoMoreWrites();
+        await expect(loadKeys).resolves.toStrictEqual(
+            approvedLoadKeys(APPROVED_RESPONSE, "80004133")
+        );
+        await finish(pos, sim);
     });
 
     it.failing(
@@ -52,14 +43,10 @@ describe("Integrado characterization - load keys", () => {
             const { pos, sim, loadKeys } = await startLoadKeys();
 
             await sim.sendAck();
-            await sim.sendBytes(buildFrameWithInvalidLrc(APPROVED_RESPONSE));
-            await sim.expectNack();
-            await sim.sendResponse(APPROVED_RESPONSE);
-            await sim.expectAck();
+            await sim.nackInvalidThenAcceptValid(APPROVED_RESPONSE);
 
             expect((await loadKeys).terminalId).toBe("80004133");
-            await disconnect(pos);
-            await sim.assertNoMoreWrites();
+            await finish(pos, sim);
         }
     );
 
@@ -73,8 +60,7 @@ describe("Integrado characterization - load keys", () => {
         await sim.expectAck();
 
         expect((await loadKeys).success).toBe(true);
-        await disconnect(pos);
-        await sim.assertNoMoreWrites();
+        await finish(pos, sim);
     });
 
     it.failing(
@@ -82,13 +68,9 @@ describe("Integrado characterization - load keys", () => {
         async () => {
             const { sim, loadKeys } = await startLoadKeys();
             const frame = buildIntegradoResponseFrame(APPROVED_RESPONSE);
-            const half = Math.floor(frame.length / 2);
 
             await sim.sendAck();
-            await sim.sendBytes(frame.subarray(0, half));
-            await sim.assertNoWriteWithin(1000);
-            await sim.sendBytes(frame.subarray(half));
-            await sim.expectAck();
+            await sim.sendFragmented(frame, 1000);
 
             expect((await loadKeys).terminalId).toBe("80004133");
         }
@@ -109,8 +91,7 @@ describe("Integrado characterization - load keys", () => {
         expect(response.success).toBe(true);
         expect(response.functionCode).toBe("0810");
         expect(response.rawResponse).toBe(APPROVED_RESPONSE);
-        await disconnect(pos);
-        await sim.assertNoMoreWrites();
+        await finish(pos, sim);
     });
 
     it("returns an unsuccessful response for rejected load keys", async () => {
@@ -143,9 +124,7 @@ describe("Integrado characterization - load keys", () => {
 
         await sim.elapse(ACK_TIMEOUT_MS);
         await sim.expectCommand("0800");
-        await sim.sendAck();
-        await sim.sendResponse(APPROVED_RESPONSE);
-        await sim.expectAck();
+        await sim.acknowledgeAndRespond(APPROVED_RESPONSE);
 
         expect((await loadKeys).success).toBe(true);
     });
@@ -162,8 +141,7 @@ describe("Integrado characterization - load keys", () => {
             await sim.expectAck();
 
             expect((await loadKeys).functionCode).toBe("0810");
-            await disconnect(pos);
-            await sim.assertNoMoreWrites();
+            await finish(pos, sim);
         }
     );
 
@@ -179,7 +157,6 @@ describe("Integrado characterization - load keys", () => {
         expect(response.commerceCode).toBe(597029414300);
         expect(response.terminalId).toBe("IT750147");
         expect(response.rawResponse).toBe("0810|00|597029414300|IT750147|");
-        await disconnect(pos);
-        await sim.assertNoMoreWrites();
+        await finish(pos, sim);
     });
 });

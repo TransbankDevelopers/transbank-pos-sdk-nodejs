@@ -77,10 +77,16 @@ function setupCharacterization() {
         await settle();
     };
 
+    const finish = async (pos, sim) => {
+        await disconnect(pos);
+        await sim.assertNoMoreWrites();
+    };
+
     return {
         connectAutoservicio: () => open(MODEL.AUTOSERVICIO),
         connectIntegrado: () => open(MODEL.INTEGRADO),
-        disconnect
+        disconnect,
+        finish
     };
 }
 

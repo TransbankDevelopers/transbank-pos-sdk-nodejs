@@ -3,7 +3,8 @@ const {
     NACK,
     buildCommandFrame,
     buildResponseFrame,
-    buildIntegradoResponseFrame
+    buildIntegradoResponseFrame,
+    buildFrameWithInvalidLrc
 } = require("./frames");
 
 const MODEL = Object.freeze({
@@ -71,6 +72,27 @@ class PosSimulator {
                 ? buildIntegradoResponseFrame(payload)
                 : buildResponseFrame(payload);
         await this.sendBytes(frame);
+    }
+
+    async acknowledgeAndRespond(payload) {
+        await this.sendAck();
+        await this.sendResponse(payload);
+        await this.expectAck();
+    }
+
+    async nackInvalidThenAcceptValid(payload) {
+        await this.sendBytes(buildFrameWithInvalidLrc(payload));
+        await this.expectNack();
+        await this.sendResponse(payload);
+        await this.expectAck();
+    }
+
+    async sendFragmented(frame, quietMs) {
+        const half = Math.floor(frame.length / 2);
+        await this.sendBytes(frame.subarray(0, half));
+        await this.assertNoWriteWithin(quietMs);
+        await this.sendBytes(frame.subarray(half));
+        await this.expectAck();
     }
 
     async sendBytes(bytes) {

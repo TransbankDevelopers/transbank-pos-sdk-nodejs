@@ -315,15 +315,11 @@ describe("Integrado characterization - sale", () => {
         async () => {
             const { pos, sim } = await connectIntegrado();
             const frame = buildIntegradoResponseFrame(DEBIT_RESPONSE);
-            const half = Math.floor(frame.length / 2);
 
             const sale = track(pos.sale(1200, "ABC123"));
             await sim.expectCommand(legacySaleCommand(1200, "ABC123", 0, 0));
             await sim.sendAck();
-            await sim.sendBytes(frame.subarray(0, half));
-            await sim.assertNoWriteWithin(1000);
-            await sim.sendBytes(frame.subarray(half));
-            await sim.expectAck();
+            await sim.sendFragmented(frame, 1000);
 
             expect((await sale).success).toBe(true);
         }

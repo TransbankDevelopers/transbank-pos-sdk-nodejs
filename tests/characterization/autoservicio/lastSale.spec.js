@@ -1,4 +1,8 @@
 const {
+    expectCreditInstallmentsVoucher,
+    expectDebitVoucher
+} = require("../../support/assertions");
+const {
     setupCharacterization,
     track
 } = require("../../support/characterization");
@@ -99,16 +103,7 @@ describe("Autoservicio characterization - last sale", () => {
         expect(response.printingField.every((line) => line.length === 40)).toBe(
             true
         );
-        const text = response.printingField.join("");
-        for (const expected of [
-            "COMPROBANTE DE VENTA",
-            "TARJETA DE DEBITO",
-            "TOTAL:",
-            "CODIGO DE AUTORIZACION:",
-            "GRACIAS POR SU COMPRA"
-        ]) {
-            expect(text).toContain(expected);
-        }
+        expectDebitVoucher(response);
         expect(response.installmentsType).toBeNull();
         expect(response.installmentsNumber).toBeNull();
         expect(response.installmentsAmount).toBeNull();
@@ -120,38 +115,19 @@ describe("Autoservicio characterization - last sale", () => {
         async () => {
             const payload = `0260|00|597029414300|IM750164|123456|575354|10000|6590|34|CR|||VI|17032026|115006|${lastSaleCreditVoucher}|03|03|3334|CUOTAS SIN INTERES`;
             const frame = buildResponseFrame(payload);
-            const half = Math.floor(frame.length / 2);
             const { pos, sim } = await connectAutoservicio();
 
             const lastSale = track(pos.getLastSale(true));
             await sim.expectCommand("0250|1");
             await sim.sendAck();
-            await sim.sendBytes(frame.subarray(0, half));
-            await sim.assertNoWriteWithin(200);
-            await sim.sendBytes(frame.subarray(half));
-            await sim.expectAck();
+            await sim.sendFragmented(frame, 200);
 
             const response = await lastSale;
             expect(response.authorizationCode).toBe("575354");
             expect(response.accountingDate).toBeNull();
             expect(response.realDate).toBe("17032026");
             expect(response.realTime).toBe("115006");
-            const text = response.printingField.join("");
-            for (const expected of [
-                "PAGO EN CUOTAS",
-                "TARJETA DE CREDITO",
-                "NUMERO DE CUOTAS",
-                "TIPO DE CUOTAS",
-                "CUOTAS SIN INTERES"
-            ]) {
-                expect(text).toContain(expected);
-            }
-            expect(response.installmentsType).toBe(3);
-            expect(response.installmentsNumber).toBe(3);
-            expect(response.installmentsAmount).toBe(3334);
-            expect(response.installmentsTypeDescription).toBe(
-                "CUOTAS SIN INTERES"
-            );
+            expectCreditInstallmentsVoucher(response);
             await disconnect(pos);
             await sim.assertNoMoreWrites();
         }
