@@ -12,28 +12,28 @@ const ACK_TIMEOUT_MS = 1000;
 const TOTALS_COMMAND = "0700|";
 const LEGACY_TOTALS_COMMAND = "0700||";
 
-describe("Integrado characterization - totals", () => {
-    const { connectIntegrado, disconnect } = setupCharacterization();
+const { connectIntegrado, disconnect } = setupCharacterization();
 
-    const startTotals = async () => {
-        const { pos, sim } = await connectIntegrado();
-        const totals = track(pos.getTotals());
-        await sim.expectCommand(LEGACY_TOTALS_COMMAND);
-        return { pos, sim, totals };
-    };
+const startTotals = async () => {
+    const { pos, sim } = await connectIntegrado();
+    const totals = track(pos.getTotals());
+    await sim.expectCommand(LEGACY_TOTALS_COMMAND);
+    return { pos, sim, totals };
+};
 
-    const totals = async (response) => {
-        const { pos, sim, totals: pending } = await startTotals();
+const totals = async (response) => {
+    const { pos, sim, totals: pending } = await startTotals();
 
-        await sim.sendAck();
-        await sim.sendResponse(response);
-        await sim.expectAck();
+    await sim.sendAck();
+    await sim.sendResponse(response);
+    await sim.expectAck();
 
-        await disconnect(pos);
-        await sim.assertNoMoreWrites();
-        return pending;
-    };
+    await disconnect(pos);
+    await sim.assertNoMoreWrites();
+    return pending;
+};
 
+describe("Integrado characterization - totals - responses", () => {
     it.failing("sends the expected command", async () => {
         const { pos, sim } = await connectIntegrado();
 
@@ -74,7 +74,9 @@ describe("Integrado characterization - totals", () => {
         expect(response.txCount).toBe(150);
         expect(response.txTotal).toBe(12345678901);
     });
+});
 
+describe("Integrado characterization - totals - protocol", () => {
     it.failing(
         "fails as malformed when the response code is missing",
         async () => {

@@ -1,3 +1,11 @@
+const VOUCHER_LINE_WIDTH = 40;
+
+const collectInto = (items) => (item) => items.push(item);
+
+const toResponseCode = (message) => message.responseCode;
+
+const hasVoucherWidth = (line) => line.length === VOUCHER_LINE_WIDTH;
+
 const CREDIT_INSTALLMENTS_VOUCHER_LINES = [
     "PAGO EN CUOTAS",
     "TARJETA DE CREDITO",
@@ -44,6 +52,9 @@ const approvedLoadKeys = (rawResponse, terminalId) => ({
 });
 
 module.exports = {
+    collectInto,
+    hasVoucherWidth,
+    toResponseCode,
     approvedLoadKeys,
     expectDebitVoucher,
     expectCreditInstallmentsVoucher

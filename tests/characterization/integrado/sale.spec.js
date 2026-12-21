@@ -1,4 +1,9 @@
 const {
+    collectInto,
+    hasVoucherWidth,
+    toResponseCode
+} = require("../../support/assertions");
+const {
     setupCharacterization,
     track
 } = require("../../support/characterization");
@@ -37,43 +42,46 @@ const legacySaleCommand = (amount, ticket, voucher, status) =>
 const creditWithVoucher = (voucher) =>
     `0210|00|597029414300|IT750050|abc123|757752|12000|03|3334|9480|000135|CR|22102025|0000000000000000000|MC|22102025|114016|7|500|${voucher}`;
 
-describe("Integrado characterization - sale", () => {
-    const { connectIntegrado, disconnect } = setupCharacterization();
+const { connectIntegrado, disconnect } = setupCharacterization();
 
-    const runSale = async (args, command, response) => {
-        const { pos, sim } = await connectIntegrado();
-        const sale = track(pos.sale(...args));
-        await sim.expectCommand(command);
-        await sim.sendAck();
-        await sim.sendResponse(response);
-        await sim.expectAck();
-        const result = await sale;
-        await disconnect(pos);
-        await sim.assertNoMoreWrites();
-        return result;
-    };
+const runSale = async (args, command, response) => {
+    const { pos, sim } = await connectIntegrado();
+    const sale = track(pos.sale(...args));
+    await sim.expectCommand(command);
+    await sim.sendAck();
+    await sim.sendResponse(response);
+    await sim.expectAck();
+    const result = await sale;
+    await disconnect(pos);
+    await sim.assertNoMoreWrites();
+    return result;
+};
 
-    const realPosArgs = (amount, ticket, voucher) => [
-        amount,
-        ticket,
-        true,
-        voucher
-    ];
+const realPosArgs = (amount, ticket, voucher) => [
+    amount,
+    ticket,
+    true,
+    voucher
+];
 
-    const attemptSale = async (sim, pos, amount, ticket) => {
-        const attempt = track(
-            Promise.resolve().then(() => pos.sale(amount, ticket))
-        );
-        await sim.elapse(0);
-        return { attempt };
-    };
+const attemptSale = async (sim, pos, amount, ticket) => {
+    const attempt = track(
+        Promise.resolve().then(() => pos.sale(amount, ticket))
+    );
+    await sim.elapse(0);
+    return { attempt };
+};
 
-    const expectRejectedWithoutWrites = async (sim, attempt) => {
-        expect(attempt.state.settled).toBe(true);
-        expect(attempt.state.error).toBeInstanceOf(Error);
-        await sim.assertNoMoreWrites();
-    };
+const expectRejectedWithoutWrites = async (sim, attempt) => {
+    expect(attempt.state.settled).toBe(true);
+    expect(attempt.state.error).toBeInstanceOf(Error);
+    await sim.assertNoMoreWrites();
+};
 
+const isIntermediateFrame = (message) =>
+    message.rawResponse.startsWith("0900|");
+
+describe("Integrado characterization - sale - command", () => {
     it.failing("sends the sale command with a trailing pipe", async () => {
         const { pos, sim } = await connectIntegrado();
 
@@ -109,7 +117,9 @@ describe("Integrado characterization - sale", () => {
 
         expect(response.success).toBe(true);
     });
+});
 
+describe("Integrado characterization - sale - approved responses", () => {
     it("parses the approved debit response", async () => {
         const response = await runSale(
             [1200, "ABC123"],
@@ -179,7 +189,9 @@ describe("Integrado characterization - sale", () => {
         expect(response.rawVoucher).toBe("INVALID");
         expect(response.printingField).toStrictEqual(["INVALID"]);
     });
+});
 
+describe("Integrado characterization - sale - validation", () => {
     it.failing("rejects amounts below 50 before writing", async () => {
         const { pos, sim } = await connectIntegrado();
 
@@ -230,7 +242,9 @@ describe("Integrado characterization - sale", () => {
             await sim.expectCommand(legacySaleCommand(1000, "AAAAAA", 0, 0));
         }
     );
+});
 
+describe("Integrado characterization - sale - intermediate messages", () => {
     it.failing(
         "raises intermediates in order before the final response",
         async () => {
@@ -238,9 +252,7 @@ describe("Integrado characterization - sale", () => {
             const received = [];
 
             const sale = track(
-                pos.sale(1200, "ABC123", true, true, (message) =>
-                    received.push(message)
-                )
+                pos.sale(1200, "ABC123", true, true, collectInto(received))
             );
             await sim.expectCommand(legacySaleCommand(1200, "ABC123", 1, 1));
             await sim.sendAck();
@@ -256,15 +268,11 @@ describe("Integrado characterization - sale", () => {
             await sim.expectAck();
 
             expect((await sale).success).toBe(true);
-            expect(
-                received.map((message) => message.responseCode)
-            ).toStrictEqual([84, 83, 81, 82]);
+            expect(received.map(toResponseCode)).toStrictEqual([
+                84, 83, 81, 82
+            ]);
             expect(received[0].responseMessage).toBe("Opere tarjeta");
-            expect(
-                received.every((message) =>
-                    message.rawResponse.startsWith("0900|")
-                )
-            ).toBe(true);
+            expect(received.every(isIntermediateFrame)).toBe(true);
             await disconnect(pos);
             await sim.assertNoMoreWrites();
         }
@@ -275,9 +283,7 @@ describe("Integrado characterization - sale", () => {
         const received = [];
 
         const sale = track(
-            pos.sale(1200, "ABC123", true, false, (message) =>
-                received.push(message)
-            )
+            pos.sale(1200, "ABC123", true, false, collectInto(received))
         );
         await sim.expectCommand(legacySaleCommand(1200, "ABC123", 0, 1));
         await sim.sendAck();
@@ -288,11 +294,11 @@ describe("Integrado characterization - sale", () => {
         await sim.expectAck();
 
         expect((await sale).success).toBe(true);
-        expect(received.map((message) => message.responseCode)).toStrictEqual([
-            84, 82
-        ]);
+        expect(received.map(toResponseCode)).toStrictEqual([84, 82]);
     });
+});
 
+describe("Integrado characterization - sale - protocol", () => {
     it.failing(
         "sends NACK and keeps waiting when the response LRC is invalid",
         async () => {
@@ -337,7 +343,9 @@ describe("Integrado characterization - sale", () => {
 
         await expect(sale).rejects.toThrow();
     });
+});
 
+describe("Integrado characterization - sale - last sale", () => {
     it("last sale sends the expected command and parses the response", async () => {
         const { pos, sim } = await connectIntegrado();
 
@@ -406,7 +414,9 @@ describe("Integrado characterization - sale", () => {
             expect((await lastSale).success).toBe(true);
         }
     );
+});
 
+describe("Integrado characterization - sale - real POS approved responses", () => {
     it("parses the real POS debit response with voucher", async () => {
         const response = await runSale(
             realPosArgs(1000, "NODE01", true),
@@ -432,7 +442,7 @@ describe("Integrado characterization - sale", () => {
         expect(lines).toHaveLength(46);
         expect(lines[1]).toBe("         VENTA - COPIA COMERCIO         ");
         expect(lines[24]).toBe("         VENTA - COPIA CLIENTE          ");
-        expect(lines.every((line) => line.length === 40)).toBe(true);
+        expect(lines.every(hasVoucherWidth)).toBe(true);
     });
 
     it("parses the real POS credit response with voucher", async () => {
@@ -477,7 +487,9 @@ describe("Integrado characterization - sale", () => {
         expect(response.printingField).toBeNull();
         expect(response.rawVoucher).toBeNull();
     });
+});
 
+describe("Integrado characterization - sale - real POS rejections and last sale", () => {
     it("returns real POS rejections as unsuccessful responses", async () => {
         for (const [code, payload, message] of [
             [
@@ -514,15 +526,15 @@ describe("Integrado characterization - sale", () => {
         expect(response.authorizationCode).toBe("481879");
         expect(response.installmentsNumber).toBe(6);
     });
+});
 
+describe("Integrado characterization - sale - real POS intermediates and signature", () => {
     it("publishes the real POS credit intermediates in order", async () => {
         const { pos, sim } = await connectIntegrado();
         const received = [];
 
         const sale = track(
-            pos.sale(10000, "NODE04", true, false, (message) =>
-                received.push(message)
-            )
+            pos.sale(10000, "NODE04", true, false, collectInto(received))
         );
         await sim.expectCommand(legacySaleCommand(10000, "NODE04", 0, 1));
         await sim.sendAck();
@@ -539,7 +551,7 @@ describe("Integrado characterization - sale", () => {
         await sim.expectAck();
 
         expect((await sale).success).toBe(true);
-        expect(received.map((message) => message.responseCode)).toStrictEqual([
+        expect(received.map(toResponseCode)).toStrictEqual([
             78, 80, 79, 81, 82
         ]);
     });
