@@ -27,10 +27,11 @@ const hex = (bytes) =>
     [...bytes].map((byte) => `0x${byte.toString(16).padStart(2, "0")}`);
 
 class PosSimulator {
+    cursor = 0;
+
     constructor(pos, model) {
         this.pos = pos;
         this.model = model;
-        this.cursor = 0;
     }
 
     async binding() {
