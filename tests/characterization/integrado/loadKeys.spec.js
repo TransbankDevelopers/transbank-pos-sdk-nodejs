@@ -16,16 +16,16 @@ const REAL_POS_FRAME = Buffer.from(
 );
 const ACK_TIMEOUT_MS = 1000;
 
-describe("Integrado characterization - load keys", () => {
-    const { connectIntegrado, finish } = setupCharacterization();
+const { connectIntegrado, finish } = setupCharacterization();
 
-    const startLoadKeys = async () => {
-        const { pos, sim } = await connectIntegrado();
-        const loadKeys = track(pos.loadKeys());
-        await sim.expectCommand("0800");
-        return { pos, sim, loadKeys };
-    };
+const startLoadKeys = async () => {
+    const { pos, sim } = await connectIntegrado();
+    const loadKeys = track(pos.loadKeys());
+    await sim.expectCommand("0800");
+    return { pos, sim, loadKeys };
+};
 
+describe("Integrado characterization - load keys - framing", () => {
     it("sends the expected command and parses the approved response", async () => {
         const { pos, sim, loadKeys } = await startLoadKeys();
 
@@ -93,7 +93,9 @@ describe("Integrado characterization - load keys", () => {
         expect(response.rawResponse).toBe(APPROVED_RESPONSE);
         await finish(pos, sim);
     });
+});
 
+describe("Integrado characterization - load keys - responses", () => {
     it("returns an unsuccessful response for rejected load keys", async () => {
         const { sim, loadKeys } = await startLoadKeys();
 

@@ -23,30 +23,30 @@ const CREDIT_WITHOUT_VOUCHER =
 const debitWithRawVoucher = (voucher) =>
     `0271|00|597029414303|IM750164|123456|475618|1000|3331|62|DB|00-00-00|331|P |18032026|171040|597012345678|${voucher}`;
 
-describe("Autoservicio characterization - multicode sale", () => {
-    const { connectAutoservicio, disconnect } = setupCharacterization();
+const { connectAutoservicio, disconnect } = setupCharacterization();
 
-    const completeSale = async (sim, pending, command, response) => {
-        await sim.expectCommand(command);
-        await sim.sendAck();
-        await sim.sendResponse(response);
-        await sim.expectAck();
-        return pending;
-    };
+const completeSale = async (sim, pending, command, response) => {
+    await sim.expectCommand(command);
+    await sim.sendAck();
+    await sim.sendResponse(response);
+    await sim.expectAck();
+    return pending;
+};
 
-    const multicodeSale = async (args, command, response) => {
-        const { pos, sim } = await connectAutoservicio();
-        const result = await completeSale(
-            sim,
-            track(pos.multicodeSale(...args)),
-            command,
-            response
-        );
-        await disconnect(pos);
-        await sim.assertNoMoreWrites();
-        return result;
-    };
+const multicodeSale = async (args, command, response) => {
+    const { pos, sim } = await connectAutoservicio();
+    const result = await completeSale(
+        sim,
+        track(pos.multicodeSale(...args)),
+        command,
+        response
+    );
+    await disconnect(pos);
+    await sim.assertNoMoreWrites();
+    return result;
+};
 
+describe("Autoservicio characterization - multicode sale - approved debit responses", () => {
     it("parses the approved debit response with voucher", async () => {
         const payload = debitWithRawVoucher(multiCodeSaleDebitVoucher);
 
@@ -105,7 +105,9 @@ describe("Autoservicio characterization - multicode sale", () => {
         expect(response.installmentsAmount).toBeNull();
         expect(response.installmentsTypeDescription).toBeNull();
     });
+});
 
+describe("Autoservicio characterization - multicode sale - approved credit responses", () => {
     it.failing(
         "parses the approved credit response with fragmented voucher",
         async () => {
@@ -147,7 +149,9 @@ describe("Autoservicio characterization - multicode sale", () => {
         expect(response.installmentsAmount).toBe(3334);
         expect(response.commerceProviderCode).toBe(597012345678);
     });
+});
 
+describe("Autoservicio characterization - multicode sale - vouchers", () => {
     it("returns no voucher when the voucher is missing", async () => {
         const response = await multicodeSale(
             [1000, "123456", COMMERCE],
@@ -187,7 +191,9 @@ describe("Autoservicio characterization - multicode sale", () => {
         expect(response.printingField).toStrictEqual([first, second]);
         expect(response.commerceProviderCode).toBe(597012345678);
     });
+});
 
+describe("Autoservicio characterization - multicode sale - commerce codes", () => {
     it.failing(
         "sends an empty commerce code when it is not set or zero",
         async () => {
@@ -231,7 +237,9 @@ describe("Autoservicio characterization - multicode sale", () => {
         expect(response.installmentsAmount).toBeNull();
         expect(response.installmentsTypeDescription).toBeNull();
     });
+});
 
+describe("Autoservicio characterization - multicode sale - installments", () => {
     it("parses the real POS credit response with installments", async () => {
         const response = await multicodeSale(
             [10000, "NODE02", COMMERCE, true, true],
@@ -274,7 +282,9 @@ describe("Autoservicio characterization - multicode sale", () => {
         expect(response.installmentsAmount).toBeNull();
         expect(response.installmentsTypeDescription).toBeNull();
     });
+});
 
+describe("Autoservicio characterization - multicode sale - validation", () => {
     it.failing("validates amount and ticket before writing", async () => {
         const { pos, sim } = await connectAutoservicio();
 

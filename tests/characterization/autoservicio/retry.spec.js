@@ -7,9 +7,9 @@ const DEFAULT_ACK_TIMEOUT_MS = 1000;
 const CONFIGURED_ACK_TIMEOUT_MS = 300;
 const LOAD_KEYS_RESPONSE = "0810|00|597029414300|IM750164";
 
-describe("Autoservicio characterization - retry", () => {
-    const { connectAutoservicio, disconnect } = setupCharacterization();
+const { connectAutoservicio, disconnect } = setupCharacterization();
 
+describe("Autoservicio characterization - retry - command retransmission", () => {
     it.failing(
         "retransmits the command when the ACK does not arrive in time",
         async () => {
@@ -78,7 +78,9 @@ describe("Autoservicio characterization - retry", () => {
             await expect(poll).rejects.toThrow();
         }
     );
+});
 
+describe("Autoservicio characterization - retry - no retransmission", () => {
     it("does not retransmit when retries are disabled", async () => {
         const { pos, sim } = await connectAutoservicio();
         pos.posTimeout = 5000;
@@ -137,7 +139,9 @@ describe("Autoservicio characterization - retry", () => {
 
         await expect(initialization).rejects.toThrow();
     });
+});
 
+describe("Autoservicio characterization - retry - transaction retransmission", () => {
     it.failing("retransmits a sale when the POS answers NACK", async () => {
         const { pos, sim } = await connectAutoservicio();
 

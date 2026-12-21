@@ -29,44 +29,44 @@ const SECOND_END_FRAME_WINDOW_MS = 1000;
 const ACK_TIMEOUT_MS = 1000;
 const CONFIGURED_TIMEOUT_MS = 5000;
 
-describe("Integrado characterization - details", () => {
-    const { connectIntegrado, disconnect } = setupCharacterization();
+const { connectIntegrado, disconnect } = setupCharacterization();
 
-    const sendFrames = async (sim, frames) => {
-        for (const frame of frames) {
-            await sim.sendResponse(frame);
-            await sim.expectAck();
-        }
-    };
+const sendFrames = async (sim, frames) => {
+    for (const frame of frames) {
+        await sim.sendResponse(frame);
+        await sim.expectAck();
+    }
+};
 
-    const details = async (printOnPos, command, frames) => {
-        const { pos, sim } = await connectIntegrado();
+const details = async (printOnPos, command, frames) => {
+    const { pos, sim } = await connectIntegrado();
 
-        const salesDetail = track(pos.salesDetail(printOnPos));
-        await sim.expectCommand(command);
-        await sim.sendAck();
-        await sendFrames(sim, frames);
-        await sim.elapse(SECOND_END_FRAME_WINDOW_MS);
+    const salesDetail = track(pos.salesDetail(printOnPos));
+    await sim.expectCommand(command);
+    await sim.sendAck();
+    await sendFrames(sim, frames);
+    await sim.elapse(SECOND_END_FRAME_WINDOW_MS);
 
-        expect(salesDetail.state.settled).toBe(true);
-        await disconnect(pos);
-        await sim.assertNoMoreWrites();
-        return salesDetail;
-    };
+    expect(salesDetail.state.settled).toBe(true);
+    await disconnect(pos);
+    await sim.assertNoMoreWrites();
+    return salesDetail;
+};
 
-    const multicodeDetails = async (printOnPos, command, frames) => {
-        const { sim, pos } = await connectIntegrado();
+const multicodeDetails = async (printOnPos, command, frames) => {
+    const { sim, pos } = await connectIntegrado();
 
-        const salesDetail = track(pos.multicodeSalesDetail(printOnPos));
-        await sim.expectCommand(command);
-        await sim.sendAck();
-        await sendFrames(sim, frames);
-        await sim.elapse(SECOND_END_FRAME_WINDOW_MS);
+    const salesDetail = track(pos.multicodeSalesDetail(printOnPos));
+    await sim.expectCommand(command);
+    await sim.sendAck();
+    await sendFrames(sim, frames);
+    await sim.elapse(SECOND_END_FRAME_WINDOW_MS);
 
-        expect(salesDetail.state.settled).toBe(true);
-        return salesDetail;
-    };
+    expect(salesDetail.state.settled).toBe(true);
+    return salesDetail;
+};
 
+describe("Integrado characterization - details - sales", () => {
     it("parses sales when print on POS is disabled", async () => {
         const responses = await details(false, "0260|1|", [
             DEBIT_ONE,
@@ -129,7 +129,9 @@ describe("Integrado characterization - details", () => {
         await disconnect(pos);
         await sim.assertNoMoreWrites();
     });
+});
 
+describe("Integrado characterization - details - late frames and installments", () => {
     it.failing(
         "ignores late frames from a previous details command",
         async () => {
@@ -174,7 +176,9 @@ describe("Integrado characterization - details", () => {
         expect(detail.installmentsAmount).toBe(3334);
         expect(detail.installmentsNumber).toBe(3);
     });
+});
 
+describe("Integrado characterization - details - errors", () => {
     it.failing("is retransmitted when the POS does not ACK", async () => {
         const { pos, sim } = await connectIntegrado();
 
@@ -218,7 +222,9 @@ describe("Integrado characterization - details", () => {
             await expect(salesDetail).rejects.toThrow();
         }
     );
+});
 
+describe("Integrado characterization - details - multi code", () => {
     it.failing(
         "multi code details parses change and commerce provider code",
         async () => {
@@ -250,7 +256,9 @@ describe("Integrado characterization - details", () => {
             await expect(salesDetail).resolves.toBe(true);
         }
     );
+});
 
+describe("Integrado characterization - details - end frames", () => {
     it.failing("waits up to one second for a second empty frame", async () => {
         const { pos, sim } = await connectIntegrado();
 
@@ -280,7 +288,9 @@ describe("Integrado characterization - details", () => {
         expect(salesDetail.state.settled).toBe(true);
         expect(await salesDetail).toEqual([]);
     });
+});
 
+describe("Integrado characterization - details - real POS", () => {
     it("parses real POS sales ending with two empty frames", async () => {
         const responses = await details(false, "0260|1|", [
             REAL_POS_DEBIT,

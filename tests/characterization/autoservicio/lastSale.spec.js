@@ -1,6 +1,7 @@
 const {
     expectCreditInstallmentsVoucher,
-    expectDebitVoucher
+    expectDebitVoucher,
+    hasVoucherWidth
 } = require("../../support/assertions");
 const {
     setupCharacterization,
@@ -17,21 +18,21 @@ const DEBIT_WITHOUT_VOUCHER =
 const CREDIT_WITHOUT_VOUCHER =
     "0260|00|597029414300|IM750164|123456|575354|10000|6590|34|CR|||VI|17032026|115006||03|03|3334|CUOTAS SIN INTERES";
 
-describe("Autoservicio characterization - last sale", () => {
-    const { connectAutoservicio, disconnect } = setupCharacterization();
+const { connectAutoservicio, disconnect } = setupCharacterization();
 
-    const lastSale = async (sendVoucher, command, payload) => {
-        const { pos, sim } = await connectAutoservicio();
-        const response = track(pos.getLastSale(sendVoucher));
-        await sim.expectCommand(command);
-        await sim.sendAck();
-        await sim.sendResponse(payload);
-        await sim.expectAck();
-        await disconnect(pos);
-        await sim.assertNoMoreWrites();
-        return response;
-    };
+const lastSale = async (sendVoucher, command, payload) => {
+    const { pos, sim } = await connectAutoservicio();
+    const response = track(pos.getLastSale(sendVoucher));
+    await sim.expectCommand(command);
+    await sim.sendAck();
+    await sim.sendResponse(payload);
+    await sim.expectAck();
+    await disconnect(pos);
+    await sim.assertNoMoreWrites();
+    return response;
+};
 
+describe("Autoservicio characterization - last sale - approved responses", () => {
     it("parses the approved debit response without voucher", async () => {
         const response = await lastSale(false, "0250|0", DEBIT_WITHOUT_VOUCHER);
 
@@ -62,7 +63,9 @@ describe("Autoservicio characterization - last sale", () => {
             rawResponse: DEBIT_WITHOUT_VOUCHER
         });
     });
+});
 
+describe("Autoservicio characterization - last sale - accounting date", () => {
     it("parses the accounting date when the date is valid", async () => {
         const response = await lastSale(false, "0250|0", DEBIT_WITHOUT_VOUCHER);
 
@@ -88,7 +91,9 @@ describe("Autoservicio characterization - last sale", () => {
 
         expect(response.accountingDate).toBeNull();
     });
+});
 
+describe("Autoservicio characterization - last sale - vouchers", () => {
     it("parses the approved debit response with voucher", async () => {
         const payload = `0260|00|597029414303|IM750164|123456|912108|1000|3331|68|DB|00-00-00|331|P |19032026|102438|${lastSaleDebitVoucher}`;
         const response = await lastSale(true, "0250|1", payload);
@@ -100,9 +105,7 @@ describe("Autoservicio characterization - last sale", () => {
         expect(response.realTime).toBe("102438");
         expect(response.accountingDate).toBe("00-00-00");
         expect(response.rawVoucher).toBe(lastSaleDebitVoucher);
-        expect(response.printingField.every((line) => line.length === 40)).toBe(
-            true
-        );
+        expect(response.printingField.every(hasVoucherWidth)).toBe(true);
         expectDebitVoucher(response);
         expect(response.installmentsType).toBeNull();
         expect(response.installmentsNumber).toBeNull();
@@ -146,7 +149,9 @@ describe("Autoservicio characterization - last sale", () => {
         expect(response.rawVoucher).toBeNull();
         expect(response.installmentsAmount).toBe(3334);
     });
+});
 
+describe("Autoservicio characterization - last sale - unsuccessful responses", () => {
     it("returns an unsuccessful response when there is no last sale", async () => {
         const payload = "0260|11|597029414300|IM750164";
         const response = await lastSale(false, "0250|0", payload);

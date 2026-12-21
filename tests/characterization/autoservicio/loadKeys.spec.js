@@ -12,16 +12,16 @@ const {
 
 const APPROVED_RESPONSE = "0810|00|597029414300|IM750164";
 
-describe("Autoservicio characterization - load keys", () => {
-    const { connectAutoservicio, finish } = setupCharacterization();
+const { connectAutoservicio, finish } = setupCharacterization();
 
-    const startLoadKeys = async () => {
-        const { pos, sim } = await connectAutoservicio();
-        const loadKeys = track(pos.loadKeys());
-        await sim.expectCommand("0800");
-        return { pos, sim, loadKeys };
-    };
+const startLoadKeys = async () => {
+    const { pos, sim } = await connectAutoservicio();
+    const loadKeys = track(pos.loadKeys());
+    await sim.expectCommand("0800");
+    return { pos, sim, loadKeys };
+};
 
+describe("Autoservicio characterization - load keys - protocol", () => {
     it("sends the expected command and parses the approved response", async () => {
         const { pos, sim, loadKeys } = await startLoadKeys();
 
@@ -99,7 +99,9 @@ describe("Autoservicio characterization - load keys", () => {
             await finish(pos, sim);
         }
     );
+});
 
+describe("Autoservicio characterization - load keys - response parsing", () => {
     it("returns an unsuccessful response for an unknown response code", async () => {
         const { sim, loadKeys } = await startLoadKeys();
 
@@ -163,7 +165,9 @@ describe("Autoservicio characterization - load keys", () => {
             await expect(loadKeys).rejects.toThrow();
         }
     );
+});
 
+describe("Autoservicio characterization - load keys - waiting", () => {
     it("fails with timeout when only the ACK arrives", async () => {
         const { sim, loadKeys } = await startLoadKeys();
 

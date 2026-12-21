@@ -1,3 +1,4 @@
+const { hasVoucherWidth } = require("../../support/assertions");
 const {
     setupCharacterization,
     track
@@ -27,21 +28,21 @@ const expectApproved = (response) => {
     expect(response.terminalId).toBe("IM750164");
 };
 
-describe("Autoservicio characterization - close", () => {
-    const { connectAutoservicio, disconnect } = setupCharacterization();
+const { connectAutoservicio, disconnect } = setupCharacterization();
 
-    const close = async (sendVoucher, command, payload) => {
-        const { pos, sim } = await connectAutoservicio();
-        const response = track(pos.closeDay(sendVoucher));
-        await sim.expectCommand(command);
-        await sim.sendAck();
-        await sim.sendResponse(payload);
-        await sim.expectAck();
-        await disconnect(pos);
-        await sim.assertNoMoreWrites();
-        return response;
-    };
+const close = async (sendVoucher, command, payload) => {
+    const { pos, sim } = await connectAutoservicio();
+    const response = track(pos.closeDay(sendVoucher));
+    await sim.expectCommand(command);
+    await sim.sendAck();
+    await sim.sendResponse(payload);
+    await sim.expectAck();
+    await disconnect(pos);
+    await sim.assertNoMoreWrites();
+    return response;
+};
 
+describe("Autoservicio characterization - close - captured transactions", () => {
     it("parses the approved response with voucher when there are captured transactions", async () => {
         const payload = withVoucher(closeWithDataVoucher);
         const response = await close(true, "0500|1", payload);
@@ -57,9 +58,7 @@ describe("Autoservicio characterization - close", () => {
             success: true,
             rawResponse: payload
         });
-        expect(response.printingField.every((line) => line.length === 40)).toBe(
-            true
-        );
+        expect(response.printingField.every(hasVoucherWidth)).toBe(true);
         const text = response.printingField.join("");
         for (const expected of [
             "REPORTE DEL CIERRE DEL TERMINAL",
@@ -79,7 +78,9 @@ describe("Autoservicio characterization - close", () => {
         expect(response.printingField).toBeNull();
         expect(response.rawVoucher).toBeNull();
     });
+});
 
+describe("Autoservicio characterization - close - no captured transactions", () => {
     it("parses the approved response with voucher when there are no captured transactions", async () => {
         const response = await close(
             true,
@@ -103,7 +104,9 @@ describe("Autoservicio characterization - close", () => {
         expect(response.printingField).toBeNull();
         expect(response.rawVoucher).toBeNull();
     });
+});
 
+describe("Autoservicio characterization - close - vouchers", () => {
     it("returns no voucher when the voucher is missing", async () => {
         const response = await close(
             false,
@@ -136,7 +139,9 @@ describe("Autoservicio characterization - close", () => {
         expect(response.rawVoucher).toBe(raw);
         expect(response.printingField).toStrictEqual([first, second]);
     });
+});
 
+describe("Autoservicio characterization - close - protocol", () => {
     it.failing(
         "fails as malformed when the response code is not numeric",
         async () => {

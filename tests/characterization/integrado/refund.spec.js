@@ -13,32 +13,32 @@ const REAL_POS_ALREADY_REFUNDED = "1210|04|597029414300|IT750147||149||";
 const REAL_POS_CARD_NOT_OPERATED = "1210|07|597029414300|IT750147||149||";
 const NOT_RETRANSMITTED_TIMEOUT_MS = 10000;
 
-describe("Integrado characterization - refund", () => {
-    const { connectIntegrado, disconnect } = setupCharacterization();
+const { connectIntegrado, disconnect } = setupCharacterization();
 
-    const startRefund = async (operationId, command) => {
-        const { pos, sim } = await connectIntegrado();
-        const refund = track(pos.refund(operationId));
-        await sim.expectCommand(command);
-        return { pos, sim, refund };
-    };
+const startRefund = async (operationId, command) => {
+    const { pos, sim } = await connectIntegrado();
+    const refund = track(pos.refund(operationId));
+    await sim.expectCommand(command);
+    return { pos, sim, refund };
+};
 
-    const refund = async (operationId, command, response) => {
-        const {
-            pos,
-            sim,
-            refund: pending
-        } = await startRefund(operationId, command);
+const refund = async (operationId, command, response) => {
+    const {
+        pos,
+        sim,
+        refund: pending
+    } = await startRefund(operationId, command);
 
-        await sim.sendAck();
-        await sim.sendResponse(response);
-        await sim.expectAck();
+    await sim.sendAck();
+    await sim.sendResponse(response);
+    await sim.expectAck();
 
-        await disconnect(pos);
-        await sim.assertNoMoreWrites();
-        return pending;
-    };
+    await disconnect(pos);
+    await sim.assertNoMoreWrites();
+    return pending;
+};
 
+describe("Integrado characterization - refund - responses", () => {
     it("parses the denied debit response", async () => {
         await expect(
             refund(143, "1200|143|", DEBIT_DENIED)
@@ -73,7 +73,9 @@ describe("Integrado characterization - refund", () => {
         expect(response.authorizationCode).toBeNull();
         expect(response.operationId).toBeNull();
     });
+});
 
+describe("Integrado characterization - refund - protocol", () => {
     it.failing(
         "fails as malformed when the response code is not numeric",
         async () => {
@@ -120,7 +122,9 @@ describe("Integrado characterization - refund", () => {
 
         await expect(pending).rejects.toThrow();
     });
+});
 
+describe("Integrado characterization - refund - real POS responses", () => {
     it("parses the real POS approved credit response", async () => {
         const response = await refund(
             149,

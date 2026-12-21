@@ -1,6 +1,8 @@
 const {
+    collectInto,
     expectCreditInstallmentsVoucher,
-    expectDebitVoucher
+    expectDebitVoucher,
+    hasVoucherWidth
 } = require("../../support/assertions");
 const {
     setupCharacterization,
@@ -31,36 +33,36 @@ const creditWithVoucher = () =>
 const debitWithRawVoucher = (voucher) =>
     `0210|00|597029414300|IM750164|123456|547545|1000|3331|55|DB|00-00-00|331|P |18032026|123230|${voucher}`;
 
-describe("Autoservicio characterization - sale", () => {
-    const { connectAutoservicio, disconnect } = setupCharacterization();
+const { connectAutoservicio, disconnect } = setupCharacterization();
 
-    const completeSale = async (sim, pending, command, response) => {
-        await sim.expectCommand(command);
-        await sim.sendAck();
-        await sim.sendResponse(response);
-        await sim.expectAck();
-        return pending;
-    };
+const completeSale = async (sim, pending, command, response) => {
+    await sim.expectCommand(command);
+    await sim.sendAck();
+    await sim.sendResponse(response);
+    await sim.expectAck();
+    return pending;
+};
 
-    const sale = async (args, command, response) => {
-        const { pos, sim } = await connectAutoservicio();
-        const result = await completeSale(
-            sim,
-            track(pos.sale(...args)),
-            command,
-            response
-        );
-        await disconnect(pos);
-        await sim.assertNoMoreWrites();
-        return result;
-    };
+const sale = async (args, command, response) => {
+    const { pos, sim } = await connectAutoservicio();
+    const result = await completeSale(
+        sim,
+        track(pos.sale(...args)),
+        command,
+        response
+    );
+    await disconnect(pos);
+    await sim.assertNoMoreWrites();
+    return result;
+};
 
-    const expectRejectedBeforeWriting = async (sim, pending) => {
-        await sim.assertNoMoreWrites();
-        expect(pending.state.settled).toBe(true);
-        await expect(pending).rejects.toThrow();
-    };
+const expectRejectedBeforeWriting = async (sim, pending) => {
+    await sim.assertNoMoreWrites();
+    expect(pending.state.settled).toBe(true);
+    await expect(pending).rejects.toThrow();
+};
 
+describe("Autoservicio characterization - sale - approved debit responses", () => {
     it("parses the approved debit response with voucher", async () => {
         const response = await sale(
             [1000, "123456", false, true],
@@ -94,9 +96,7 @@ describe("Autoservicio characterization - sale", () => {
             installmentsTypeDescription: null,
             rawResponse: debitWithVoucher()
         });
-        expect(response.printingField.every((line) => line.length === 40)).toBe(
-            true
-        );
+        expect(response.printingField.every(hasVoucherWidth)).toBe(true);
         expectDebitVoucher(response);
     });
 
@@ -121,7 +121,9 @@ describe("Autoservicio characterization - sale", () => {
         expect(response.installmentsAmount).toBeNull();
         expect(response.installmentsTypeDescription).toBeNull();
     });
+});
 
+describe("Autoservicio characterization - sale - approved credit responses", () => {
     it.failing(
         "parses the approved credit response with fragmented voucher",
         async () => {
@@ -164,7 +166,9 @@ describe("Autoservicio characterization - sale", () => {
         expect(response.rawVoucher).toBeNull();
         expect(response.installmentsAmount).toBe(3334);
     });
+});
 
+describe("Autoservicio characterization - sale - vouchers", () => {
     it("returns no voucher when the voucher is missing", async () => {
         const response = await sale(
             [1000, "123456"],
@@ -203,7 +207,9 @@ describe("Autoservicio characterization - sale", () => {
         expect(response.rawVoucher).toBe(raw);
         expect(response.printingField).toStrictEqual([first, second]);
     });
+});
 
+describe("Autoservicio characterization - sale - status and intermediate messages", () => {
     it("returns an unsuccessful response when cancelled on the POS", async () => {
         const response = await sale(
             [1000, "123456"],
@@ -236,8 +242,12 @@ describe("Autoservicio characterization - sale", () => {
             const intermediates = [];
 
             const pending = track(
-                pos.sale(1000, "123456", true, false, (message) =>
-                    intermediates.push(message)
+                pos.sale(
+                    1000,
+                    "123456",
+                    true,
+                    false,
+                    collectInto(intermediates)
                 )
             );
             await sim.expectCommand("0200|1000|123456|0|1");
@@ -266,7 +276,9 @@ describe("Autoservicio characterization - sale", () => {
             expect(intermediates).toHaveLength(2);
         }
     );
+});
 
+describe("Autoservicio characterization - sale - real POS responses", () => {
     it("parses the real POS credit response with installments", async () => {
         const response = await sale(
             [10000, "NODE01", true, true],
@@ -323,7 +335,9 @@ describe("Autoservicio characterization - sale", () => {
         expect(response.installmentsAmount).toBeNull();
         expect(response.installmentsTypeDescription).toBeNull();
     });
+});
 
+describe("Autoservicio characterization - sale - validation", () => {
     it.failing("rejects amounts out of range before writing", async () => {
         const { pos, sim } = await connectAutoservicio();
 

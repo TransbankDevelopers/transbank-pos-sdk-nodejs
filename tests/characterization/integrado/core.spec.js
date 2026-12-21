@@ -10,9 +10,9 @@ const CONFIGURED_TIMEOUT_MS = 5000;
 const NOT_RETRANSMITTED_TIMEOUT_MS = 10000;
 const ACK_TIMEOUT_MS = 1000;
 
-describe("Integrado characterization - core", () => {
-    const { connectIntegrado, disconnect } = setupCharacterization();
+const { connectIntegrado, disconnect } = setupCharacterization();
 
+describe("Integrado characterization - core - poll", () => {
     it("poll sends the expected command and completes on ACK", async () => {
         const { pos, sim } = await connectIntegrado();
 
@@ -84,7 +84,9 @@ describe("Integrado characterization - core", () => {
             await expect(poll).rejects.toThrow();
         }
     );
+});
 
+describe("Integrado characterization - core - normal mode", () => {
     it("set normal mode sends the expected command and completes on ACK", async () => {
         const { pos, sim } = await connectIntegrado();
 
@@ -124,7 +126,9 @@ describe("Integrado characterization - core", () => {
 
         await expect(normalMode).rejects.toThrow();
     });
+});
 
+describe("Integrado characterization - core - connection", () => {
     it("acks valid frames without a command in progress", async () => {
         const { pos, sim } = await connectIntegrado();
 
