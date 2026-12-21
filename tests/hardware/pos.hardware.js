@@ -31,13 +31,13 @@ const log = (label, value) => {
 const logIntermediate = (intermediate) =>
     log("mensaje intermedio", intermediate);
 
-const parseAmount = (name) => {
-    const amount = Number.parseInt(env[name], 10);
-    if (!Number.isInteger(amount)) {
-        throw new Error(`${name} debe ser un monto entero`);
+const parseInteger = (name) => {
+    const value = env[name] ?? "";
+    if (!/^\d+$/.test(value)) {
+        throw new Error(`${name} debe ser un entero positivo, no "${value}"`);
     }
 
-    return amount;
+    return Number.parseInt(value, 10);
 };
 
 describeHardware(`POS real (${model}) en ${port}`, () => {
@@ -51,7 +51,7 @@ describeHardware(`POS real (${model}) en ${port}`, () => {
         opened.push(pos);
         pos.posTimeout = timeoutMs;
         const baudRate = isSet("TBK_POS_BAUD_RATE")
-            ? Number.parseInt(env.TBK_POS_BAUD_RATE, 10)
+            ? parseInteger("TBK_POS_BAUD_RATE")
             : undefined;
         await pos.connect(port, baudRate);
         return pos;
@@ -136,7 +136,7 @@ describeHardware(`POS real (${model}) en ${port}`, () => {
             const pos = await open(SALE_TIMEOUT_MS);
 
             const response = await pos.sale(
-                parseAmount("TBK_POS_SALE"),
+                parseInteger("TBK_POS_SALE"),
                 "NODE01",
                 true,
                 true,
@@ -168,9 +168,9 @@ describeHardware(`POS real (${model}) en ${port}`, () => {
         const pos = await open(SALE_TIMEOUT_MS);
 
         const response = await pos.multicodeSale(
-            parseAmount("TBK_POS_MULTI_CODE_SALE"),
+            parseInteger("TBK_POS_MULTI_CODE_SALE"),
             "NODE02",
-            env.TBK_POS_MULTI_CODE_COMMERCE,
+            parseInteger("TBK_POS_MULTI_CODE_COMMERCE"),
             true,
             true,
             logIntermediate
@@ -207,7 +207,7 @@ describeHardware(`POS real (${model}) en ${port}`, () => {
             const pos = await open(SALE_TIMEOUT_MS);
 
             const response = await pos.sale(
-                parseAmount("TBK_POS_SALE"),
+                parseInteger("TBK_POS_SALE"),
                 env.TBK_POS_TICKET ?? "NODE01",
                 true,
                 sendVoucher(),
@@ -239,9 +239,9 @@ describeHardware(`POS real (${model}) en ${port}`, () => {
         const pos = await open(SALE_TIMEOUT_MS);
 
         const response = await pos.multicodeSale(
-            parseAmount("TBK_POS_MULTI_CODE_SALE"),
+            parseInteger("TBK_POS_MULTI_CODE_SALE"),
             env.TBK_POS_TICKET ?? "NODE02",
-            env.TBK_POS_MULTI_CODE_COMMERCE,
+            parseInteger("TBK_POS_MULTI_CODE_COMMERCE"),
             true,
             sendVoucher(),
             logIntermediate
