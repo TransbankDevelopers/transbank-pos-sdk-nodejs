@@ -1,3 +1,4 @@
+const { approvedLoadKeys } = require("../../support/assertions");
 const {
     DEFAULT_COMMAND_TIMEOUT_MS,
     setupCharacterization,
@@ -12,7 +13,7 @@ const {
 const APPROVED_RESPONSE = "0810|00|597029414300|IM750164";
 
 describe("Autoservicio characterization - load keys", () => {
-    const { connectAutoservicio, disconnect } = setupCharacterization();
+    const { connectAutoservicio, finish } = setupCharacterization();
 
     const startLoadKeys = async () => {
         const { pos, sim } = await connectAutoservicio();
@@ -24,21 +25,12 @@ describe("Autoservicio characterization - load keys", () => {
     it("sends the expected command and parses the approved response", async () => {
         const { pos, sim, loadKeys } = await startLoadKeys();
 
-        await sim.sendAck();
-        await sim.sendResponse(APPROVED_RESPONSE);
-        await sim.expectAck();
+        await sim.acknowledgeAndRespond(APPROVED_RESPONSE);
 
-        await expect(loadKeys).resolves.toStrictEqual({
-            functionCode: "0810",
-            responseCode: 0,
-            commerceCode: 597029414300,
-            terminalId: "IM750164",
-            responseMessage: "Aprobado",
-            success: true,
-            rawResponse: APPROVED_RESPONSE
-        });
-        await disconnect(pos);
-        await sim.assertNoMoreWrites();
+        await expect(loadKeys).resolves.toStrictEqual(
+            approvedLoadKeys(APPROVED_RESPONSE, "IM750164")
+        );
+        await finish(pos, sim);
     });
 
     it.failing(
@@ -47,17 +39,13 @@ describe("Autoservicio characterization - load keys", () => {
             const { pos, sim, loadKeys } = await startLoadKeys();
 
             await sim.sendAck();
-            await sim.sendBytes(buildFrameWithInvalidLrc(APPROVED_RESPONSE));
-            await sim.expectNack();
-            await sim.sendResponse(APPROVED_RESPONSE);
-            await sim.expectAck();
+            await sim.nackInvalidThenAcceptValid(APPROVED_RESPONSE);
 
             const response = await loadKeys;
             expect(response.functionCode).toBe("0810");
             expect(response.success).toBe(true);
             expect(response.terminalId).toBe("IM750164");
-            await disconnect(pos);
-            await sim.assertNoMoreWrites();
+            await finish(pos, sim);
         }
     );
 
@@ -66,13 +54,9 @@ describe("Autoservicio characterization - load keys", () => {
         async () => {
             const { sim, loadKeys } = await startLoadKeys();
             const frame = buildResponseFrame(APPROVED_RESPONSE);
-            const half = Math.floor(frame.length / 2);
 
             await sim.sendAck();
-            await sim.sendBytes(frame.subarray(0, half));
-            await sim.assertNoWriteWithin(1000);
-            await sim.sendBytes(frame.subarray(half));
-            await sim.expectAck();
+            await sim.sendFragmented(frame, 1000);
 
             expect((await loadKeys).terminalId).toBe("IM750164");
         }
@@ -93,8 +77,7 @@ describe("Autoservicio characterization - load keys", () => {
         expect(response.success).toBe(true);
         expect(response.functionCode).toBe("0810");
         expect(response.rawResponse).toBe(APPROVED_RESPONSE);
-        await disconnect(pos);
-        await sim.assertNoMoreWrites();
+        await finish(pos, sim);
     });
 
     it.failing(
@@ -113,8 +96,7 @@ describe("Autoservicio characterization - load keys", () => {
             await sim.expectAck();
 
             expect((await loadKeys).success).toBe(true);
-            await disconnect(pos);
-            await sim.assertNoMoreWrites();
+            await finish(pos, sim);
         }
     );
 
@@ -203,8 +185,7 @@ describe("Autoservicio characterization - load keys", () => {
             await sim.expectAck();
 
             expect((await loadKeys).functionCode).toBe("0810");
-            await disconnect(pos);
-            await sim.assertNoMoreWrites();
+            await finish(pos, sim);
         }
     );
 });
