@@ -103,7 +103,7 @@ Objetivo: fijar el comportamiento actual del SDK JS antes de tocar el código, u
 ### Fase 2: Node.js 24 y dependencias
 
 - `engines.node >= 24`, `.nvmrc` con 24, CI y `release.yml` en Node 24 y con acciones fijadas por SHA, como el agente web 2.
-- Actualizar `serialport`, `@serialport/*`, `jest` y el resto a su última versión. Quitar `@babel/runtime` si no se usa y reemplazar `lrc-calculator` por la implementación propia de la fase 4.
+- Actualizar `serialport`, `@serialport/*`, `jest` y el resto a su última versión. Quitar `@babel/runtime` si no se usa. `lrc-calculator` se mantiene hasta la fase 4, que trae la implementación propia del LRC.
 - Los tests de caracterización protegen el cambio: el resultado debe ser idéntico al de la fase 1.
 - **Impacto:** subir `engines` a 24 rompe a consumidores con Node 20 o 22; se publica en la versión mayor de la fase 9.
 
