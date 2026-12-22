@@ -4,7 +4,7 @@ SDK Oficial de Transbank para comunicarse con POS Verifone vx520, vx520c, Ingeni
 
 ## Requisitos
 
-- Node.js 20+
+- Node.js 24+
 - Python 3
 - NPM
 
