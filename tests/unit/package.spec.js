@@ -3,10 +3,9 @@ const Transbank = require("../../src/index");
 
 describe("package entry point", () => {
     it("exports only the two POS classes", () => {
-        expect(Object.keys(Transbank).sort()).toEqual([
-            "POSAutoservicio",
-            "POSIntegrado"
-        ]);
+        const exportedNames = Object.keys(Transbank).sort();
+
+        expect(exportedNames).toEqual(["POSAutoservicio", "POSIntegrado"]);
     });
 
     it("keeps the CommonJS shape used by default imports", () => {
