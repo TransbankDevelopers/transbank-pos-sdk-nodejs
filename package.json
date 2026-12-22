@@ -3,6 +3,10 @@
   "version": "4.0.0",
   "description": "SDK Web para POS Integrado en Node.js",
   "main": "dist/transbank.js",
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
   "scripts": {
     "prepublish": "npm run build",
     "dev": "node ./examples/index.js --watch",
