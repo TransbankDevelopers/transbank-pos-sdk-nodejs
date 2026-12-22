@@ -111,7 +111,7 @@ export default class POSBase extends EventEmitter {
             } else {
                 printableString +=
                     32 <= char && char < 126
-                        ? String.fromCharCode(char)
+                        ? String.fromCodePoint(char)
                         : `{0x${char.toString(16).padStart(2, "0")}}`;
             }
         });
