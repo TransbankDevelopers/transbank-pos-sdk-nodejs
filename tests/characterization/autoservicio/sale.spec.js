@@ -377,10 +377,9 @@ describe("Autoservicio characterization - sale - validation", () => {
             );
             expect(accepted.success).toBe(true);
 
-            await expectRejectedBeforeWriting(
-                sim,
-                track(pos.sale(1000, "A".repeat(21)))
-            );
+            const longTicket = "A".repeat(21);
+            const rejected = track(pos.sale(1000, longTicket));
+            await expectRejectedBeforeWriting(sim, rejected);
         }
     );
 
