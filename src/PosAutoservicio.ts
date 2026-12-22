@@ -1,5 +1,10 @@
 import POSBase, { type IntermediateCallback } from "./PosBase";
 import { normalizeEmptyField, parseNumber } from "./helpers/fieldParser";
+import {
+    parseCardFields,
+    parseFunctionCode,
+    parseVoucher
+} from "./helpers/responseFields";
 
 const FUNCTION_CODE_SALE_REQUEST = "0200";
 const FUNCTION_CODE_MULTICODE_SALE_REQUEST = "0270";
@@ -90,9 +95,7 @@ export default class POSAutoservicio extends POSBase {
             const chunks = data.split("|");
             const responseCode = parseNumber(chunks[1]);
             return {
-                functionCode: normalizeEmptyField(
-                    (chunks[0] ?? "").replaceAll(/\D+/g, "")
-                ),
+                functionCode: parseFunctionCode(chunks),
                 responseCode: responseCode,
                 commerceCode: parseNumber(chunks[2]),
                 terminalId: normalizeEmptyField(chunks[3]),
@@ -151,31 +154,14 @@ export default class POSAutoservicio extends POSBase {
         const responseCode = parseNumber(chunks[1]);
 
         return {
-            functionCode: normalizeEmptyField(
-                (chunks[0] ?? "").replaceAll(/\D+/g, "")
-            ),
+            functionCode: parseFunctionCode(chunks),
             responseCode: responseCode,
             responseMessage: this.getResponseMessage(responseCode),
             commerceCode: parseNumber(chunks[2]),
             terminalId: normalizeEmptyField(chunks[3]),
             success: responseCode === 0,
-            ticket: normalizeEmptyField(chunks[4]),
-            authorizationCode: normalizeEmptyField(chunks[5]),
-            amount: parseNumber(chunks[6]),
-            last4Digits: parseNumber(chunks[7]),
-            operationNumber: parseNumber(chunks[8]),
-            cardType: normalizeEmptyField(chunks[9]),
-            accountingDate: normalizeEmptyField(chunks[10]),
-            accountNumber: normalizeEmptyField(chunks[11]),
-            cardBrand: normalizeEmptyField(chunks[12]),
-            realDate: normalizeEmptyField(chunks[13]),
-            realTime: normalizeEmptyField(chunks[14]),
-            printingField: chunks[15]?.match(/.{1,40}/g) ?? null,
-            rawVoucher: normalizeEmptyField(chunks[15], false),
-            installmentsType: parseNumber(chunks[16]),
-            installmentsNumber: parseNumber(chunks[17]),
-            installmentsAmount: parseNumber(chunks[18]),
-            installmentsTypeDescription: normalizeEmptyField(chunks[19]),
+            ...parseCardFields(chunks),
+            ...this.voucherFields(chunks, 15),
             rawResponse: normalizeEmptyField(payload, false)
         };
     }
@@ -185,33 +171,26 @@ export default class POSAutoservicio extends POSBase {
         const responseCode = parseNumber(chunks[1]);
 
         return {
-            functionCode: normalizeEmptyField(
-                (chunks[0] ?? "").replaceAll(/\D+/g, "")
-            ),
+            functionCode: parseFunctionCode(chunks),
             responseCode: responseCode,
             responseMessage: this.getResponseMessage(responseCode),
             success: responseCode === 0,
             commerceCode: parseNumber(chunks[2]),
             terminalId: normalizeEmptyField(chunks[3]),
-            ticket: normalizeEmptyField(chunks[4]),
-            authorizationCode: normalizeEmptyField(chunks[5]),
-            amount: parseNumber(chunks[6]),
-            last4Digits: parseNumber(chunks[7]),
-            operationNumber: parseNumber(chunks[8]),
-            cardType: normalizeEmptyField(chunks[9]),
-            accountingDate: normalizeEmptyField(chunks[10]),
-            accountNumber: normalizeEmptyField(chunks[11]),
-            cardBrand: normalizeEmptyField(chunks[12]),
-            realDate: normalizeEmptyField(chunks[13]),
-            realTime: normalizeEmptyField(chunks[14]),
+            ...parseCardFields(chunks),
             commerceProviderCode: parseNumber(chunks[15]),
-            printingField: chunks[16]?.match(/.{1,40}/g) ?? null,
-            rawVoucher: normalizeEmptyField(chunks[16], false),
-            installmentsType: parseNumber(chunks[17]),
-            installmentsNumber: parseNumber(chunks[18]),
-            installmentsAmount: parseNumber(chunks[19]),
-            installmentsTypeDescription: normalizeEmptyField(chunks[20]),
+            ...this.voucherFields(chunks, 16),
             rawResponse: normalizeEmptyField(payload, false)
+        };
+    }
+
+    private voucherFields(chunks: readonly string[], index: number) {
+        return {
+            ...parseVoucher(chunks, index),
+            installmentsType: parseNumber(chunks[index + 1]),
+            installmentsNumber: parseNumber(chunks[index + 2]),
+            installmentsAmount: parseNumber(chunks[index + 3]),
+            installmentsTypeDescription: normalizeEmptyField(chunks[index + 4])
         };
     }
 }

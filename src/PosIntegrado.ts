@@ -1,5 +1,10 @@
 import POSBase, { type IntermediateCallback } from "./PosBase";
 import { normalizeEmptyField, parseNumber } from "./helpers/fieldParser";
+import {
+    parseCardFields,
+    parseFunctionCode,
+    parseVoucher
+} from "./helpers/responseFields";
 
 const FUNCTION_CODE_MULTICODE_SALE_REQUEST = "0270";
 const FUNCTION_CODE_SALE_REQUEST = "0200";
@@ -19,9 +24,7 @@ export default class POSIntegrado extends POSBase {
             const chunks = data.split("|");
             const responseCode = parseNumber(chunks[1]);
             return {
-                functionCode: normalizeEmptyField(
-                    (chunks[0] ?? "").replaceAll(/\D+/g, "")
-                ),
+                functionCode: parseFunctionCode(chunks),
                 responseCode: responseCode,
                 commerceCode: parseNumber(chunks[2]),
                 terminalId: normalizeEmptyField(chunks[3]),
@@ -49,9 +52,7 @@ export default class POSIntegrado extends POSBase {
             const chunks = data.split("|");
             const responseCode = parseNumber(chunks[1]);
             return {
-                functionCode: normalizeEmptyField(
-                    (chunks[0] ?? "").replaceAll(/\D+/g, "")
-                ),
+                functionCode: parseFunctionCode(chunks),
                 responseCode: responseCode,
                 txCount: parseNumber(chunks[2]),
                 txTotal: parseNumber(chunks[3]),
@@ -134,9 +135,7 @@ export default class POSIntegrado extends POSBase {
             const chunks = data.split("|");
             const responseCode = parseNumber(chunks[1]);
             return {
-                functionCode: normalizeEmptyField(
-                    (chunks[0] ?? "").replaceAll(/\D+/g, "")
-                ),
+                functionCode: parseFunctionCode(chunks),
                 responseCode: responseCode,
                 commerceCode: parseNumber(chunks[2]),
                 terminalId: normalizeEmptyField(chunks[3]),
@@ -219,26 +218,10 @@ export default class POSIntegrado extends POSBase {
 
     saleDetailResponse(payload: string) {
         const chunks = payload.split("|");
-        const responseCode = parseNumber(chunks[1]);
 
         return {
-            functionCode: normalizeEmptyField(chunks[0]),
-            responseCode: parseNumber(chunks[1]),
-            commerceCode: parseNumber(chunks[2]),
-            terminalId: normalizeEmptyField(chunks[3]),
-            responseMessage: this.getResponseMessage(responseCode),
-            success: responseCode === SUCCESSFUL_RESPONSE_CODE,
-            ticket: normalizeEmptyField(chunks[4]),
-            authorizationCode: normalizeEmptyField(chunks[5]),
-            amount: parseNumber(chunks[6]),
-            last4Digits: parseNumber(chunks[7]),
-            operationNumber: parseNumber(chunks[8]),
-            cardType: normalizeEmptyField(chunks[9]),
-            accountingDate: normalizeEmptyField(chunks[10]),
-            accountNumber: normalizeEmptyField(chunks[11]),
-            cardBrand: normalizeEmptyField(chunks[12]),
-            realDate: normalizeEmptyField(chunks[13]),
-            realTime: normalizeEmptyField(chunks[14]),
+            ...this.saleHeader(chunks, normalizeEmptyField(chunks[0])),
+            ...parseCardFields(chunks),
             employeeId: parseNumber(chunks[15]),
             tip: parseNumber(chunks[16]),
             installmentsAmount: parseNumber(chunks[17]),
@@ -249,66 +232,22 @@ export default class POSIntegrado extends POSBase {
 
     saleResponse(payload: string) {
         const chunks = payload.split("|");
-        const responseCode = parseNumber(chunks[1]);
+
         return {
-            functionCode: normalizeEmptyField(
-                (chunks[0] ?? "").replaceAll(/\D+/g, "")
-            ),
-            responseCode: responseCode,
-            commerceCode: parseNumber(chunks[2]),
-            terminalId: normalizeEmptyField(chunks[3]),
-            responseMessage: this.getResponseMessage(responseCode),
-            success: responseCode === 0,
-            ticket: normalizeEmptyField(chunks[4]),
-            authorizationCode: normalizeEmptyField(chunks[5]),
-            amount: parseNumber(chunks[6]),
-            installmentsNumber: parseNumber(chunks[7]),
-            installmentsAmount: parseNumber(chunks[8]),
-            last4Digits: parseNumber(chunks[9]),
-            operationNumber: parseNumber(chunks[10]),
-            cardType: normalizeEmptyField(chunks[11]),
-            accountingDate: normalizeEmptyField(chunks[12]),
-            accountNumber: normalizeEmptyField(chunks[13]),
-            cardBrand: normalizeEmptyField(chunks[14]),
-            realDate: normalizeEmptyField(chunks[15]),
-            realTime: normalizeEmptyField(chunks[16]),
-            employeeId: parseNumber(chunks[17]),
-            tip: parseNumber(chunks[18]),
-            printingField: chunks[19]?.match(/.{1,40}/g) ?? null,
-            rawVoucher: normalizeEmptyField(chunks[19], false),
+            ...this.saleHeader(chunks, parseFunctionCode(chunks)),
+            ...this.saleFields(chunks),
+            ...parseVoucher(chunks, 19),
             rawResponse: normalizeEmptyField(payload, false)
         };
     }
 
     multicodeSaleResponse(payload: string) {
         const chunks = payload.split("|");
-        const responseCode = parseNumber(chunks[1]);
+
         return {
-            functionCode: normalizeEmptyField(
-                (chunks[0] ?? "").replaceAll(/\D+/g, "")
-            ),
-            responseCode: responseCode,
-            commerceCode: parseNumber(chunks[2]),
-            terminalId: normalizeEmptyField(chunks[3]),
-            responseMessage: this.getResponseMessage(responseCode),
-            success: responseCode === 0,
-            ticket: normalizeEmptyField(chunks[4]),
-            authorizationCode: normalizeEmptyField(chunks[5]),
-            amount: parseNumber(chunks[6]),
-            installmentsNumber: parseNumber(chunks[7]),
-            installmentsAmount: parseNumber(chunks[8]),
-            last4Digits: parseNumber(chunks[9]),
-            operationNumber: parseNumber(chunks[10]),
-            cardType: normalizeEmptyField(chunks[11]),
-            accountingDate: normalizeEmptyField(chunks[12]),
-            accountNumber: normalizeEmptyField(chunks[13]),
-            cardBrand: normalizeEmptyField(chunks[14]),
-            realDate: normalizeEmptyField(chunks[15]),
-            realTime: normalizeEmptyField(chunks[16]),
-            employeeId: parseNumber(chunks[17]),
-            tip: parseNumber(chunks[18]),
-            printingField: chunks[19]?.match(/.{1,40}/g) ?? null,
-            rawVoucher: normalizeEmptyField(chunks[19], false),
+            ...this.saleHeader(chunks, parseFunctionCode(chunks)),
+            ...this.saleFields(chunks),
+            ...parseVoucher(chunks, 19),
             change: parseNumber(chunks[20]),
             commerceProviderCode: parseNumber(chunks[21]),
             rawResponse: normalizeEmptyField(payload, false)
@@ -317,15 +256,29 @@ export default class POSIntegrado extends POSBase {
 
     lastSaleResponse(payload: string) {
         const chunks = payload.split("|");
+
+        return {
+            ...this.saleHeader(chunks, normalizeEmptyField(chunks[0])),
+            ...this.saleFields(chunks),
+            rawResponse: normalizeEmptyField(payload, false)
+        };
+    }
+
+    private saleHeader(chunks: readonly string[], functionCode: string | null) {
         const responseCode = parseNumber(chunks[1]);
 
         return {
-            functionCode: normalizeEmptyField(chunks[0]),
+            functionCode: functionCode,
             responseCode: responseCode,
             commerceCode: parseNumber(chunks[2]),
             terminalId: normalizeEmptyField(chunks[3]),
             responseMessage: this.getResponseMessage(responseCode),
-            success: responseCode === SUCCESSFUL_RESPONSE_CODE,
+            success: responseCode === SUCCESSFUL_RESPONSE_CODE
+        };
+    }
+
+    private saleFields(chunks: readonly string[]) {
+        return {
             ticket: normalizeEmptyField(chunks[4]),
             authorizationCode: normalizeEmptyField(chunks[5]),
             amount: parseNumber(chunks[6]),
@@ -340,8 +293,7 @@ export default class POSIntegrado extends POSBase {
             realDate: normalizeEmptyField(chunks[15]),
             realTime: normalizeEmptyField(chunks[16]),
             employeeId: parseNumber(chunks[17]),
-            tip: parseNumber(chunks[18]),
-            rawResponse: normalizeEmptyField(payload, false)
+            tip: parseNumber(chunks[18])
         };
     }
 }
