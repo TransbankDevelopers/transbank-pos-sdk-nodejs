@@ -9,3 +9,5 @@ tests
 index.js
 package.sh
 webpack.config.js
+docs
+.nvmrc
