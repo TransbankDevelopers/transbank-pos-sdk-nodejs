@@ -15,7 +15,8 @@
     "test": "jest",
     "test:e2e": "jest tests/e2e",
     "test:hardware": "jest --config tests/hardware/jest.config.js --runInBand",
-    "test:bundle": "jest --config tests/bundle/jest.config.js"
+    "test:bundle": "jest --config tests/bundle/jest.config.js",
+    "test:coverage": "jest --coverage"
   },
   "keywords": [
     "POS",
@@ -33,15 +34,15 @@
   ],
   "license": "BSD-3-Clause",
   "dependencies": {
-    "@serialport/parser-inter-byte-timeout": "^13.0.0",
-    "serialport": "^13.0.0"
+    "@serialport/parser-inter-byte-timeout": "13.0.0",
+    "serialport": "13.0.0"
   },
   "devDependencies": {
-    "@inquirer/prompts": "^10.0.2",
-    "jest": "^30.5.2",
-    "prettier": "^3.10.3",
-    "webpack": "^5.114.2",
-    "webpack-cli": "^7.3.3"
+    "@inquirer/prompts": "10.0.2",
+    "jest": "30.5.2",
+    "prettier": "3.10.3",
+    "webpack": "5.114.2",
+    "webpack-cli": "7.3.3"
   },
   "jest": {
     "testEnvironment": "node",
@@ -51,7 +52,15 @@
     "testMatch": [
       "**/tests/**/*.spec.js"
     ],
-    "testTimeout": 15000
+    "testTimeout": 15000,
+    "collectCoverageFrom": [
+      "index.js",
+      "src/**/*.js"
+    ],
+    "coverageReporters": [
+      "lcov",
+      "text-summary"
+    ]
   },
   "engines": {
     "node": ">=24"
