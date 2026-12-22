@@ -1,4 +1,4 @@
-const LRC = require("lrc-calculator")
+const { buildCommandFrame } = require("./helpers/lrc");
 const { SerialPort } = require("serialport")
 const EventEmitter = require('events');
 const { InterByteTimeoutParser } = require("@serialport/parser-inter-byte-timeout")
@@ -264,7 +264,7 @@ module.exports = class POSBase extends EventEmitter {
             }
 
             // Prepare the message
-            let buffer = Buffer.from(LRC.asStxEtx(payload))
+            let buffer = buildCommandFrame(payload)
 
             this.debug(`OUT --> ${this.bufferToPrintableString(buffer)}`)
 

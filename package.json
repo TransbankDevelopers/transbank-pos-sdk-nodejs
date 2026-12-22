@@ -3,6 +3,10 @@
   "version": "4.0.0",
   "description": "SDK Web para POS Integrado en Node.js",
   "main": "dist/transbank.js",
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
   "scripts": {
     "prepublish": "npm run build",
     "dev": "node ./examples/index.js --watch",
@@ -10,7 +14,8 @@
     "start": "webpack --watch",
     "test": "jest",
     "test:e2e": "jest tests/e2e",
-    "test:hardware": "jest --config tests/hardware/jest.config.js --runInBand"
+    "test:hardware": "jest --config tests/hardware/jest.config.js --runInBand",
+    "test:bundle": "jest --config tests/bundle/jest.config.js"
   },
   "keywords": [
     "POS",
@@ -28,17 +33,15 @@
   ],
   "license": "BSD-3-Clause",
   "dependencies": {
-    "@babel/runtime": "^7.28.6",
     "@serialport/parser-inter-byte-timeout": "^13.0.0",
-    "lrc-calculator": "^0.1.1",
     "serialport": "^13.0.0"
   },
   "devDependencies": {
-    "inquirer": "^13.3.0",
-    "jest": "^30.2.0",
-    "prettier": "^3.8.1",
-    "webpack": "^5.105.2",
-    "webpack-cli": "^6.0.1"
+    "@inquirer/prompts": "^10.0.2",
+    "jest": "^30.5.2",
+    "prettier": "^3.10.3",
+    "webpack": "^5.114.2",
+    "webpack-cli": "^7.3.3"
   },
   "jest": {
     "testEnvironment": "node",
@@ -51,6 +54,6 @@
     "testTimeout": 15000
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=24"
   }
 }
