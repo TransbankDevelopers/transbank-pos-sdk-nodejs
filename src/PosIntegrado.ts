@@ -1,34 +1,26 @@
-const POSBase = require("./PosBase");
-const { normalizeEmptyField, parseNumber } = require("./helpers/fieldParser");
+import POSBase, { type IntermediateCallback } from "./PosBase";
+import { normalizeEmptyField, parseNumber } from "./helpers/fieldParser";
+
 const FUNCTION_CODE_MULTICODE_SALE_REQUEST = "0270";
 const FUNCTION_CODE_SALE_REQUEST = "0200";
 const CONSECUTIVE_EMPTY_AUTHCODE_LIMIT = 2;
 const SUCCESSFUL_RESPONSE_CODE = 0;
 
-module.exports = class POSIntegrado extends POSBase {
-    /*
-     |--------------------------------------------------------------------------
-     | Auxiliary Methods
-     |--------------------------------------------------------------------------
-     */
+type Amount = number | string;
+type CommerceCode = number | string | null;
 
-    getBooleanFlag(value) {
+export default class POSIntegrado extends POSBase {
+    getBooleanFlag(value: unknown): "1" | "0" {
         return value ? "1" : "0";
     }
 
-    /*
-     |--------------------------------------------------------------------------
-     | POS Methods
-     |--------------------------------------------------------------------------
-     */
-
     closeDay() {
         return this.send("0500||").then((data) => {
-            let chunks = data.split("|");
+            const chunks = data.split("|");
             const responseCode = parseNumber(chunks[1]);
             return {
                 functionCode: normalizeEmptyField(
-                    chunks[0].replaceAll(/\D+/g, "")
+                    (chunks[0] ?? "").replaceAll(/\D+/g, "")
                 ),
                 responseCode: responseCode,
                 commerceCode: parseNumber(chunks[2]),
@@ -45,18 +37,20 @@ module.exports = class POSIntegrado extends POSBase {
             try {
                 return this.lastSaleResponse(data);
             } catch (e) {
-                throw new Error(e.getMessage());
+                throw new Error(
+                    (e as { getMessage: () => string }).getMessage()
+                );
             }
         });
     }
 
     getTotals() {
         return this.send("0700||").then((data) => {
-            let chunks = data.split("|");
+            const chunks = data.split("|");
             const responseCode = parseNumber(chunks[1]);
             return {
                 functionCode: normalizeEmptyField(
-                    chunks[0].replaceAll(/\D+/g, "")
+                    (chunks[0] ?? "").replaceAll(/\D+/g, "")
                 ),
                 responseCode: responseCode,
                 txCount: parseNumber(chunks[2]),
@@ -68,34 +62,39 @@ module.exports = class POSIntegrado extends POSBase {
         });
     }
 
-    salesDetail(printOnPos = false) {
+    salesDetail(
+        printOnPos: boolean | string = false
+    ): Promise<SaleDetail[] | true> {
         return new Promise((resolve, reject) => {
             if (
                 typeof printOnPos !== "boolean" &&
                 typeof printOnPos !== "string"
             ) {
-                return reject(new Error("printOnPos must be of type boolean."));
+                reject(new Error("printOnPos must be of type boolean."));
+                return;
             }
 
-            if (typeof printOnPos === "string") {
-                printOnPos = printOnPos === "true" || printOnPos === "1";
-            }
+            const shouldPrint =
+                typeof printOnPos === "string"
+                    ? printOnPos === "true" || printOnPos === "1"
+                    : printOnPos;
+            const print = shouldPrint ? "0" : "1";
 
-            let print = printOnPos ? "0" : "1";
-
-            if (printOnPos) {
+            if (shouldPrint) {
                 this.send(`0260|${print}|`, false)
                     .then(() => resolve(true))
                     .catch(reject);
                 return;
             }
 
-            let sales = [];
+            const sales: SaleDetail[] = [];
             let consecutiveEmptyAuthCodes = 0;
             const command = `0260|${print}|`;
 
-            const processDetailResponse = (responsePayload) => {
-                let detail = this.saleDetailResponse(responsePayload);
+            const processDetailResponse = (
+                responsePayload: string
+            ): boolean => {
+                const detail = this.saleDetailResponse(responsePayload);
 
                 if (
                     detail.authorizationCode === "" ||
@@ -117,31 +116,33 @@ module.exports = class POSIntegrado extends POSBase {
                 .then(() => {
                     resolve(sales);
                 })
-                .catch((error) => {
+                .catch((error: unknown) => {
                     reject(error);
                 });
         });
     }
 
-    refund(operationId) {
+    refund(operationId?: number | string) {
         if (operationId === undefined) {
             throw new Error(
                 "Operation ID not provided when calling refund method."
             );
         }
 
-        operationId = operationId.toString().slice(0, 6);
-        return this.send(`1200|${operationId}|`).then((data) => {
-            let chunks = data.split("|");
+        const truncatedOperationId = operationId.toString().slice(0, 6);
+        return this.send(`1200|${truncatedOperationId}|`).then((data) => {
+            const chunks = data.split("|");
             const responseCode = parseNumber(chunks[1]);
             return {
                 functionCode: normalizeEmptyField(
-                    chunks[0].replaceAll(/\D+/g, "")
+                    (chunks[0] ?? "").replaceAll(/\D+/g, "")
                 ),
                 responseCode: responseCode,
                 commerceCode: parseNumber(chunks[2]),
                 terminalId: normalizeEmptyField(chunks[3]),
-                authorizationCode: normalizeEmptyField(chunks[4].trim()),
+                authorizationCode: normalizeEmptyField(
+                    (chunks[4] as string).trim()
+                ),
                 operationId: parseNumber(chunks[5]),
                 responseMessage: this.getResponseMessage(responseCode),
                 success: responseCode === 0,
@@ -155,13 +156,13 @@ module.exports = class POSIntegrado extends POSBase {
     }
 
     buildSaleCommand(
-        functionCode,
-        amount,
-        ticket,
-        sendStatus,
-        sendVoucher,
-        commerceCode = null
-    ) {
+        functionCode: string,
+        amount: Amount,
+        ticket: string,
+        sendStatus: boolean,
+        sendVoucher: boolean,
+        commerceCode: CommerceCode = null
+    ): string {
         const statusStr = this.getBooleanFlag(sendStatus);
         const voucherStr = this.getBooleanFlag(sendVoucher);
 
@@ -177,11 +178,11 @@ module.exports = class POSIntegrado extends POSBase {
     }
 
     sale(
-        amount,
-        ticket,
+        amount: Amount,
+        ticket: string,
         sendStatus = false,
         sendVoucher = false,
-        callback = null
+        callback: IntermediateCallback | null = null
     ) {
         const command = this.buildSaleCommand(
             FUNCTION_CODE_SALE_REQUEST,
@@ -196,12 +197,12 @@ module.exports = class POSIntegrado extends POSBase {
     }
 
     multicodeSale(
-        amount,
-        ticket,
-        commerceCode = null,
+        amount: Amount,
+        ticket: string,
+        commerceCode: CommerceCode = null,
         sendStatus = false,
         sendVoucher = false,
-        callback = null
+        callback: IntermediateCallback | null = null
     ) {
         const command = this.buildSaleCommand(
             FUNCTION_CODE_MULTICODE_SALE_REQUEST,
@@ -216,14 +217,8 @@ module.exports = class POSIntegrado extends POSBase {
         });
     }
 
-    /*
-     |--------------------------------------------------------------------------
-     | Responses
-     |--------------------------------------------------------------------------
-     */
-
-    saleDetailResponse(payload) {
-        let chunks = payload.split("|");
+    saleDetailResponse(payload: string) {
+        const chunks = payload.split("|");
         const responseCode = parseNumber(chunks[1]);
 
         return {
@@ -252,11 +247,13 @@ module.exports = class POSIntegrado extends POSBase {
         };
     }
 
-    saleResponse(payload) {
+    saleResponse(payload: string) {
         const chunks = payload.split("|");
         const responseCode = parseNumber(chunks[1]);
         return {
-            functionCode: normalizeEmptyField(chunks[0].replaceAll(/\D+/g, "")),
+            functionCode: normalizeEmptyField(
+                (chunks[0] ?? "").replaceAll(/\D+/g, "")
+            ),
             responseCode: responseCode,
             commerceCode: parseNumber(chunks[2]),
             terminalId: normalizeEmptyField(chunks[3]),
@@ -283,11 +280,13 @@ module.exports = class POSIntegrado extends POSBase {
         };
     }
 
-    multicodeSaleResponse(payload) {
+    multicodeSaleResponse(payload: string) {
         const chunks = payload.split("|");
         const responseCode = parseNumber(chunks[1]);
-        const response = {
-            functionCode: normalizeEmptyField(chunks[0].replaceAll(/\D+/g, "")),
+        return {
+            functionCode: normalizeEmptyField(
+                (chunks[0] ?? "").replaceAll(/\D+/g, "")
+            ),
             responseCode: responseCode,
             commerceCode: parseNumber(chunks[2]),
             terminalId: normalizeEmptyField(chunks[3]),
@@ -314,11 +313,9 @@ module.exports = class POSIntegrado extends POSBase {
             commerceProviderCode: parseNumber(chunks[21]),
             rawResponse: normalizeEmptyField(payload, false)
         };
-
-        return response;
     }
 
-    lastSaleResponse(payload) {
+    lastSaleResponse(payload: string) {
         const chunks = payload.split("|");
         const responseCode = parseNumber(chunks[1]);
 
@@ -347,4 +344,6 @@ module.exports = class POSIntegrado extends POSBase {
             rawResponse: normalizeEmptyField(payload, false)
         };
     }
-};
+}
+
+export type SaleDetail = ReturnType<POSIntegrado["saleDetailResponse"]>;

@@ -1,5 +1,5 @@
 const { SerialPortMock } = require("serialport");
-const Transbank = require("../../index");
+const Transbank = require("../../src/index");
 const { MODEL, PosSimulator, settle } = require("./posSimulator");
 
 const PORT_PATH = "/dev/mock-pos";

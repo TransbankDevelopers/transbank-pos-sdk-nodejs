@@ -1,34 +1,26 @@
-const POSBase = require("./PosBase");
-const { normalizeEmptyField, parseNumber } = require("./helpers/fieldParser");
+import POSBase, { type IntermediateCallback } from "./PosBase";
+import { normalizeEmptyField, parseNumber } from "./helpers/fieldParser";
+
 const FUNCTION_CODE_SALE_REQUEST = "0200";
 const FUNCTION_CODE_MULTICODE_SALE_REQUEST = "0270";
 const SUCCESSFUL_INITIALIZATION_CODE = 90;
 
-module.exports = class POSAutoservicio extends POSBase {
-    /*
-     |--------------------------------------------------------------------------
-     | Auxiliary Methods
-     |--------------------------------------------------------------------------
-     */
+type Amount = number | string;
+type CommerceCode = number | string | null;
 
-    getBooleanFlag(value) {
+export default class POSAutoservicio extends POSBase {
+    getBooleanFlag(value: unknown): "1" | "0" {
         return value ? "1" : "0";
     }
 
-    /*
-     |--------------------------------------------------------------------------
-     | POS Methods
-     |--------------------------------------------------------------------------
-     */
-
     buildSaleCommand(
-        functionCode,
-        amount,
-        ticket,
-        sendVoucher,
-        sendStatus,
-        commerceCode = null
-    ) {
+        functionCode: string,
+        amount: Amount,
+        ticket: string,
+        sendVoucher: boolean,
+        sendStatus: boolean,
+        commerceCode: CommerceCode = null
+    ): string {
         const statusStr = this.getBooleanFlag(sendStatus);
         const voucherStr = this.getBooleanFlag(sendVoucher);
 
@@ -41,11 +33,11 @@ module.exports = class POSAutoservicio extends POSBase {
     }
 
     sale(
-        amount,
-        ticket,
+        amount: Amount,
+        ticket: string,
         sendStatus = false,
         sendVoucher = false,
-        callback = null
+        callback: IntermediateCallback | null = null
     ) {
         const command = this.buildSaleCommand(
             FUNCTION_CODE_SALE_REQUEST,
@@ -60,12 +52,12 @@ module.exports = class POSAutoservicio extends POSBase {
     }
 
     multicodeSale(
-        amount,
-        ticket,
-        commerceCode,
+        amount: Amount,
+        ticket: string,
+        commerceCode: CommerceCode,
         sendVoucher = false,
         sendStatus = false,
-        callback = null
+        callback: IntermediateCallback | null = null
     ) {
         const command = this.buildSaleCommand(
             FUNCTION_CODE_MULTICODE_SALE_REQUEST,
@@ -81,28 +73,32 @@ module.exports = class POSAutoservicio extends POSBase {
     }
 
     getLastSale(sendVoucher = false) {
-        let voucher = sendVoucher ? "1" : "0";
+        const voucher = sendVoucher ? "1" : "0";
         return this.send(`0250|${voucher}`).then((data) => {
             try {
                 return this.saleResponse(data);
             } catch (e) {
-                throw new Error(e.getMessage());
+                throw new Error(
+                    (e as { getMessage: () => string }).getMessage()
+                );
             }
         });
     }
 
     refund() {
         return this.send(`1200`).then((data) => {
-            let chunks = data.split("|");
+            const chunks = data.split("|");
             const responseCode = parseNumber(chunks[1]);
             return {
                 functionCode: normalizeEmptyField(
-                    chunks[0].replaceAll(/\D+/g, "")
+                    (chunks[0] ?? "").replaceAll(/\D+/g, "")
                 ),
                 responseCode: responseCode,
                 commerceCode: parseNumber(chunks[2]),
                 terminalId: normalizeEmptyField(chunks[3]),
-                authorizationCode: normalizeEmptyField(chunks[4].trim()),
+                authorizationCode: normalizeEmptyField(
+                    (chunks[4] as string).trim()
+                ),
                 operationId: normalizeEmptyField(chunks[5]),
                 responseMessage: this.getResponseMessage(responseCode),
                 success: responseCode === 0,
@@ -112,9 +108,9 @@ module.exports = class POSAutoservicio extends POSBase {
     }
 
     closeDay(sendVoucher = false) {
-        let voucher = sendVoucher ? "1" : "0";
+        const voucher = sendVoucher ? "1" : "0";
         return this.send(`0500|${voucher}`).then((data) => {
-            let chunks = data.split("|");
+            const chunks = data.split("|");
             const responseCode = parseNumber(chunks[1]);
             return {
                 functionCode: normalizeEmptyField(chunks[0]),
@@ -134,15 +130,9 @@ module.exports = class POSAutoservicio extends POSBase {
         return this.send("0070", false);
     }
 
-    /*
-     |--------------------------------------------------------------------------
-     | Responses
-     |--------------------------------------------------------------------------
-     */
-
     initializationResponse() {
         return this.send("0080").then((data) => {
-            let chunks = data.split("|");
+            const chunks = data.split("|");
             const responseCode = parseNumber(chunks[1]);
             return {
                 functionCode: normalizeEmptyField(chunks[0]),
@@ -156,12 +146,14 @@ module.exports = class POSAutoservicio extends POSBase {
         });
     }
 
-    saleResponse(payload) {
-        let chunks = payload.split("|");
+    saleResponse(payload: string) {
+        const chunks = payload.split("|");
         const responseCode = parseNumber(chunks[1]);
 
         return {
-            functionCode: normalizeEmptyField(chunks[0].replaceAll(/\D+/g, "")),
+            functionCode: normalizeEmptyField(
+                (chunks[0] ?? "").replaceAll(/\D+/g, "")
+            ),
             responseCode: responseCode,
             responseMessage: this.getResponseMessage(responseCode),
             commerceCode: parseNumber(chunks[2]),
@@ -188,12 +180,14 @@ module.exports = class POSAutoservicio extends POSBase {
         };
     }
 
-    multicodeSaleResponse(payload) {
+    multicodeSaleResponse(payload: string) {
         const chunks = payload.split("|");
         const responseCode = parseNumber(chunks[1]);
 
         return {
-            functionCode: normalizeEmptyField(chunks[0].replaceAll(/\D+/g, "")),
+            functionCode: normalizeEmptyField(
+                (chunks[0] ?? "").replaceAll(/\D+/g, "")
+            ),
             responseCode: responseCode,
             responseMessage: this.getResponseMessage(responseCode),
             success: responseCode === 0,
@@ -220,4 +214,4 @@ module.exports = class POSAutoservicio extends POSBase {
             rawResponse: normalizeEmptyField(payload, false)
         };
     }
-};
+}

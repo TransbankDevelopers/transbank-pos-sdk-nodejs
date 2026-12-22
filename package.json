@@ -2,16 +2,18 @@
   "name": "transbank-pos-sdk",
   "version": "4.0.0",
   "description": "SDK Web para POS Integrado en Node.js",
-  "main": "dist/transbank.js",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
   "files": [
     "dist",
     "CHANGELOG.md"
   ],
   "scripts": {
     "prepublish": "npm run build",
-    "dev": "node ./examples/index.js --watch",
-    "build": "webpack",
-    "start": "webpack --watch",
+    "dev": "npm run build && node ./examples/index.js",
+    "build": "tsc",
+    "start": "tsc --watch",
+    "typecheck": "tsc --noEmit",
     "test": "jest",
     "test:e2e": "jest tests/e2e",
     "test:hardware": "jest --config tests/hardware/jest.config.js --runInBand",
@@ -39,13 +41,22 @@
   },
   "devDependencies": {
     "@inquirer/prompts": "10.0.2",
+    "@types/node": "24.19.5",
     "jest": "30.5.2",
     "prettier": "3.10.3",
-    "webpack": "5.114.2",
-    "webpack-cli": "7.3.3"
+    "ts-jest": "29.4.15",
+    "typescript": "6.0.3"
   },
   "jest": {
     "testEnvironment": "node",
+    "transform": {
+      "^.+\\.ts$": [
+        "ts-jest",
+        {
+          "tsconfig": "tsconfig.json"
+        }
+      ]
+    },
     "setupFilesAfterEnv": [
       "<rootDir>/tests/e2e/jest.setup.js"
     ],
@@ -54,8 +65,7 @@
     ],
     "testTimeout": 15000,
     "collectCoverageFrom": [
-      "index.js",
-      "src/**/*.js"
+      "src/**/*.ts"
     ],
     "coverageReporters": [
       "lcov",

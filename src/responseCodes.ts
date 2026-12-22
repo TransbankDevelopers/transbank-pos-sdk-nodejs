@@ -1,4 +1,4 @@
-module.exports = {
+const responseMessages: Readonly<Record<number, string>> = {
     0: "Aprobado",
     1: "Rechazado",
     2: "Host no Responde",
@@ -56,3 +56,5 @@ module.exports = {
     94: "Error al Procesar Respuesta",
     95: "Error al Imprimir TASA"
 };
+
+export default responseMessages;

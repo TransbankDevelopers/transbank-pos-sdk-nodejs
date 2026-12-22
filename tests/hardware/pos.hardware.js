@@ -1,4 +1,4 @@
-const Transbank = require("../../index");
+const Transbank = require("../../src/index");
 
 const SHORT_TIMEOUT_MS = 10000;
 const HOST_TIMEOUT_MS = 60000;
