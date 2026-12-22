@@ -120,12 +120,12 @@ describe("Autoservicio characterization - last sale - vouchers", () => {
             const frame = buildResponseFrame(payload);
             const { pos, sim } = await connectAutoservicio();
 
-            const lastSale = track(pos.getLastSale(true));
+            const pending = track(pos.getLastSale(true));
             await sim.expectCommand("0250|1");
             await sim.sendAck();
             await sim.sendFragmented(frame, 200);
 
-            const response = await lastSale;
+            const response = await pending;
             expect(response.authorizationCode).toBe("575354");
             expect(response.accountingDate).toBeNull();
             expect(response.realDate).toBe("17032026");
