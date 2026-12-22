@@ -53,8 +53,8 @@ function setupCharacterization() {
     });
 
     afterEach(async () => {
-        while (opened.length > 0) {
-            await closePos(opened.pop());
+        for (const pos of opened.splice(0).reverse()) {
+            await closePos(pos);
         }
 
         jest.clearAllTimers();
