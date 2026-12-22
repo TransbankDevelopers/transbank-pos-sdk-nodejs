@@ -103,7 +103,7 @@ Objetivo: fijar el comportamiento actual del SDK JS antes de tocar el código, u
 ### Fase 2: Node.js 24 y dependencias
 
 - `engines.node >= 24`, `.nvmrc` con 24, CI y `release.yml` en Node 24 y con acciones fijadas por SHA, como el agente web 2.
-- Actualizar `serialport`, `@serialport/*`, `jest` y el resto a su última versión. Quitar `@babel/runtime` si no se usa y reemplazar `lrc-calculator` por la implementación propia de la fase 4.
+- Actualizar `serialport`, `@serialport/*`, `jest` y el resto a su última versión. Quitar `@babel/runtime` si no se usa y reemplazar `lrc-calculator` por `src/helpers/lrc.js`, una implementación propia del LRC con los mismos bytes de salida.
 - Los tests de caracterización protegen el cambio: el resultado debe ser idéntico al de la fase 1.
 - **Impacto:** subir `engines` a 24 rompe a consumidores con Node 20 o 22; se publica en la versión mayor de la fase 9.
 
@@ -128,7 +128,7 @@ Objetivo: fijar el comportamiento actual del SDK JS antes de tocar el código, u
 
 ### Fase 4: capa de protocolo *sans-IO*
 
-- `src/link/protocol/frame.ts`: trama de comando y LRC de respuesta por modelo.
+- `src/link/protocol/frame.ts`: trama de comando (a partir de `src/helpers/lrc.js`) y LRC de respuesta por modelo.
 - `src/link/protocol/decoder.ts`: máquina de estados `Idle → Payload → Lrc`, descarte sobre 64 KiB.
 - `src/link/protocol/index.ts`: ACK/NACK automáticos, `0900`, reenvíos y temporizador del ACK pedido como acción.
 - Sin `serialport`, `node:` ni timers. Tests unitarios y de propiedades (`fast-check`, dependencia nueva).

@@ -1,4 +1,4 @@
-const LRC = require("lrc-calculator");
+const { buildCommandFrame } = require("../../support/frames");
 
 const ACK_BYTE = 0x06;
 const PORT_PATH = "/dev/mock-pos";
@@ -13,7 +13,7 @@ function isAck(buffer) {
 }
 
 function buildMessage(payload) {
-    return Buffer.from(LRC.asStxEtx(payload));
+    return buildCommandFrame(payload);
 }
 
 const expectResponseFields = (response, expectedFields) => {
