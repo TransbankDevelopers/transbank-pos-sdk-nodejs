@@ -16,13 +16,13 @@ const { connectIntegrado, disconnect } = setupCharacterization();
 
 const startTotals = async () => {
     const { pos, sim } = await connectIntegrado();
-    const totals = track(pos.getTotals());
+    const pending = track(pos.getTotals());
     await sim.expectCommand(LEGACY_TOTALS_COMMAND);
-    return { pos, sim, totals };
+    return { pos, sim, pending };
 };
 
 const totals = async (response) => {
-    const { pos, sim, totals: pending } = await startTotals();
+    const { pos, sim, pending } = await startTotals();
 
     await sim.sendAck();
     await sim.sendResponse(response);
@@ -80,7 +80,7 @@ describe("Integrado characterization - totals - protocol", () => {
     it.failing(
         "fails as malformed when the response code is missing",
         async () => {
-            const { sim, totals: pending } = await startTotals();
+            const { sim, pending } = await startTotals();
 
             await sim.sendAck();
             await sim.sendResponse("0710");
@@ -93,7 +93,7 @@ describe("Integrado characterization - totals - protocol", () => {
     it.failing(
         "sends NACK and keeps waiting when the response LRC is invalid",
         async () => {
-            const { sim, totals: pending } = await startTotals();
+            const { sim, pending } = await startTotals();
 
             await sim.sendAck();
             await sim.sendBytes(buildFrameWithInvalidLrc(WITH_SALES));
@@ -106,7 +106,7 @@ describe("Integrado characterization - totals - protocol", () => {
     );
 
     it.failing("is retransmitted when the POS does not ACK", async () => {
-        const { sim, totals: pending } = await startTotals();
+        const { sim, pending } = await startTotals();
 
         await sim.elapse(ACK_TIMEOUT_MS);
         await sim.expectCommand(LEGACY_TOTALS_COMMAND);

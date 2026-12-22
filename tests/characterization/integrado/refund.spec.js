@@ -17,17 +17,13 @@ const { connectIntegrado, disconnect } = setupCharacterization();
 
 const startRefund = async (operationId, command) => {
     const { pos, sim } = await connectIntegrado();
-    const refund = track(pos.refund(operationId));
+    const pending = track(pos.refund(operationId));
     await sim.expectCommand(command);
-    return { pos, sim, refund };
+    return { pos, sim, pending };
 };
 
 const refund = async (operationId, command, response) => {
-    const {
-        pos,
-        sim,
-        refund: pending
-    } = await startRefund(operationId, command);
+    const { pos, sim, pending } = await startRefund(operationId, command);
 
     await sim.sendAck();
     await sim.sendResponse(response);
@@ -79,10 +75,7 @@ describe("Integrado characterization - refund - protocol", () => {
     it.failing(
         "fails as malformed when the response code is not numeric",
         async () => {
-            const { sim, refund: pending } = await startRefund(
-                142,
-                "1200|142|"
-            );
+            const { sim, pending } = await startRefund(142, "1200|142|");
 
             await sim.sendAck();
             await sim.sendResponse("1210|XX|597029414300|IT750050||142||");
@@ -95,10 +88,7 @@ describe("Integrado characterization - refund - protocol", () => {
     it.failing(
         "sends NACK and keeps waiting when the response LRC is invalid",
         async () => {
-            const { sim, refund: pending } = await startRefund(
-                142,
-                "1200|142|"
-            );
+            const { sim, pending } = await startRefund(142, "1200|142|");
 
             await sim.sendAck();
             await sim.sendBytes(buildFrameWithInvalidLrc(CREDIT_APPROVED));
