@@ -77,8 +77,7 @@ const open = async (timeoutMs) => {
 };
 
 const closeOpened = async () => {
-    while (opened.length > 0) {
-        const pos = opened.pop();
+    for (const pos of opened.splice(0).reverse()) {
         if (pos.isConnected()) {
             await pos.disconnect();
         }
