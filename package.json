@@ -10,7 +10,8 @@
     "start": "webpack --watch",
     "test": "jest",
     "test:e2e": "jest tests/e2e",
-    "test:hardware": "jest --config tests/hardware/jest.config.js --runInBand"
+    "test:hardware": "jest --config tests/hardware/jest.config.js --runInBand",
+    "test:bundle": "jest --config tests/bundle/jest.config.js"
   },
   "keywords": [
     "POS",
