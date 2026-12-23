@@ -64,7 +64,10 @@ const main = async function () {
     }
 };
 
-const handleConnectedOperations = async function (shouldExit, isConnected) {
+const handleConnectedOperations = async function (exitRequested, connected) {
+    let shouldExit = exitRequested;
+    let isConnected = connected;
+
     while (!shouldExit && isConnected) {
         const option = await showMenu(selectedPosType);
         const operationResult = await executeOption(option);
