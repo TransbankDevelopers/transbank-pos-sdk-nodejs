@@ -42,6 +42,12 @@ export type SendCallback = {
 
 type DataHandler = (data: Buffer) => void;
 
+const frameToText = (frame: Buffer): string => frame.toString().slice(1, -2);
+
+export type DebugLogger = {
+    log: (...args: unknown[]) => void;
+};
+
 export default class POSBase extends EventEmitter {
     currentPort: string | null = null;
     connected = false;
@@ -49,6 +55,7 @@ export default class POSBase extends EventEmitter {
     ackTimeout = 2000;
     posTimeout = 150000;
     debugEnabled = false;
+    logger: DebugLogger = console;
     port: SerialPort | null = null;
     parser: InterByteTimeoutParser | undefined;
     responseAsString = true;
@@ -65,7 +72,7 @@ export default class POSBase extends EventEmitter {
 
     debug(...args: unknown[]): void {
         if (this.debugEnabled) {
-            console.log(...args);
+            this.logger.log(...args);
         }
     }
 
@@ -126,7 +133,7 @@ export default class POSBase extends EventEmitter {
         this.debug("Connecting to " + portName + " @" + baudRate);
 
         return new Promise((resolve, reject) => {
-            if (this.connecting === true) {
+            if (this.connecting) {
                 reject(
                     new Error(
                         "Another connect command was already sent and it is still waiting"
@@ -154,19 +161,46 @@ export default class POSBase extends EventEmitter {
                 return;
             }
 
+            if (portName === null || portName === "") {
+                reject(
+                    new Error("A port name is required to connect to the POS.")
+                );
+
+                return;
+            }
+
             this.connecting = true;
 
-            const port = new SerialPort({
-                path: portName as string,
-                baudRate: baudRate,
-                autoOpen: false
-            });
+            let port: SerialPort;
+
+            try {
+                port = new SerialPort({
+                    path: portName,
+                    baudRate: baudRate,
+                    autoOpen: false
+                });
+            } catch (error) {
+                this.connecting = false;
+                reject(
+                    new Error("Could not open serial connection...", {
+                        cause: error
+                    })
+                );
+
+                return;
+            }
+
             this.port = port;
 
             port.open((err) => {
                 if (err) {
                     this.debug("Error opening port", err);
-                    reject(new Error("Could not open serial connection..."));
+                    this.connecting = false;
+                    reject(
+                        new Error("Could not open serial connection...", {
+                            cause: err
+                        })
+                    );
                 }
             });
 
@@ -200,11 +234,12 @@ export default class POSBase extends EventEmitter {
                         resolve(true);
                     })
                     .catch(async (e: unknown) => {
+                        this.connecting = false;
                         this.connected = false;
                         this.waiting = false;
                         this.currentPort = null;
 
-                        if (this.port?.isOpen) {
+                        if (this.port?.isOpen === true) {
                             await this.disconnect();
                         }
 
@@ -228,7 +263,7 @@ export default class POSBase extends EventEmitter {
         return new Promise((resolve, reject) => {
             const port = this.port;
 
-            if (!port?.isOpen) {
+            if (port?.isOpen !== true) {
                 resolve(true);
 
                 return;
@@ -249,7 +284,7 @@ export default class POSBase extends EventEmitter {
     async autoconnect(
         baudrate = this.defaultBaudRate
     ): Promise<PortInfo | false> {
-        if (this.connecting === true) {
+        if (this.connecting) {
             this.debug(
                 "It is already trying to connect. Please wait for it to finish"
             );
@@ -269,7 +304,7 @@ export default class POSBase extends EventEmitter {
                 return port;
             } catch (e) {
                 this.debug("Error to connect " + port.path);
-                console.log(e);
+                this.debug(e);
             }
         }
 
@@ -289,32 +324,65 @@ export default class POSBase extends EventEmitter {
         payload: string,
         waitResponse?: true,
         callback?: SendCallback | null
-    ): Promise<string>;
+    ): Promise<string | Buffer>;
 
     send(
         payload: string,
         waitResponse?: boolean,
         callback?: SendCallback | null
-    ): Promise<string | true>;
+    ): Promise<string | Buffer | true>;
 
     send(
         payload: string,
         waitResponse = true,
         callback: SendCallback | null = null
-    ): Promise<string | true> {
+    ): Promise<string | Buffer | true> {
+        if (!waitResponse) {
+            return this.transmit(payload, false, callback);
+        }
+
+        return this.transmit(payload, true, callback).then((frame) =>
+            this.responseAsString ? frameToText(frame) : frame
+        );
+    }
+
+    protected sendText(
+        payload: string,
+        callback: SendCallback | null = null
+    ): Promise<string> {
+        return this.transmit(payload, true, callback).then(frameToText);
+    }
+
+    private transmit(
+        payload: string,
+        waitResponse: false,
+        callback: SendCallback | null
+    ): Promise<true>;
+
+    private transmit(
+        payload: string,
+        waitResponse: true,
+        callback: SendCallback | null
+    ): Promise<Buffer>;
+
+    private transmit(
+        payload: string,
+        waitResponse: boolean,
+        callback: SendCallback | null
+    ): Promise<Buffer | true> {
         return new Promise((resolve, reject) => {
             if (!this.connected) {
                 reject(
                     new Error(
                         "You have to connect to a POS to send this message: " +
-                            payload.toString()
+                            payload
                     )
                 );
 
                 return;
             }
 
-            if (this.waiting === true) {
+            if (this.waiting) {
                 reject(
                     new Error(
                         "Another message was already sent and it is still waiting for a response from the POS"
@@ -370,9 +438,7 @@ export default class POSBase extends EventEmitter {
 
             this.responseCallback = (data: Buffer) => {
                 clearTimeout(responseTimeout);
-                const response = (
-                    this.responseAsString ? data.toString().slice(1, -2) : data
-                ) as string;
+                const response = frameToText(data);
                 const functionCode = data.toString().slice(1, 5);
 
                 if (functionCode === FUNCTION_CODE_INTERMEDIATE_MESSAGE) {
@@ -396,10 +462,10 @@ export default class POSBase extends EventEmitter {
                     if (typeof callback === "function") {
                         const isFinished = callback(response, data);
 
-                        if (isFinished) {
+                        if (isFinished === true) {
                             clearTimeout(responseTimeout);
                             this.waiting = false;
-                            resolve(response);
+                            resolve(data);
                         }
 
                         return;
@@ -409,7 +475,7 @@ export default class POSBase extends EventEmitter {
                 }
 
                 this.waiting = false;
-                resolve(response);
+                resolve(data);
             };
         });
     }
@@ -431,7 +497,7 @@ export default class POSBase extends EventEmitter {
     }
 
     loadKeys(): Promise<LoadKeysResponse> {
-        return this.send("0800").then((data) => {
+        return this.sendText("0800").then((data) => {
             const chunks = data.split("|");
             const responseCode = parseNumber(chunks[1]);
 

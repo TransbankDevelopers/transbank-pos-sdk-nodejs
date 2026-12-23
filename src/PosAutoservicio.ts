@@ -1,5 +1,9 @@
 import POSBase, { type IntermediateCallback } from "./PosBase";
-import { normalizeEmptyField, parseNumber } from "./helpers/fieldParser";
+import {
+    hasCommerceCode,
+    normalizeEmptyField,
+    parseNumber
+} from "./helpers/fieldParser";
 import {
     parseCardFields,
     parseFunctionCode,
@@ -15,7 +19,9 @@ type CommerceCode = number | string | null;
 
 export default class POSAutoservicio extends POSBase {
     getBooleanFlag(value: unknown): "1" | "0" {
-        return value ? "1" : "0";
+        const enabled = Boolean(value);
+
+        return enabled ? "1" : "0";
     }
 
     buildSaleCommand(
@@ -30,7 +36,7 @@ export default class POSAutoservicio extends POSBase {
         const voucherStr = this.getBooleanFlag(sendVoucher);
 
         if (functionCode === FUNCTION_CODE_MULTICODE_SALE_REQUEST) {
-            const code = commerceCode || "0";
+            const code = hasCommerceCode(commerceCode) ? commerceCode : "0";
 
             return `${functionCode}|${amount}|${ticket}|${voucherStr}|${statusStr}|${code}`;
         }
@@ -53,7 +59,7 @@ export default class POSAutoservicio extends POSBase {
             sendStatus
         );
 
-        return this.send(command, true, callback).then((data) => {
+        return this.sendText(command, callback).then((data) => {
             return this.saleResponse(data);
         });
     }
@@ -75,7 +81,7 @@ export default class POSAutoservicio extends POSBase {
             commerceCode
         );
 
-        return this.send(command, true, callback).then((data) => {
+        return this.sendText(command, callback).then((data) => {
             return this.multicodeSaleResponse(data);
         });
     }
@@ -83,19 +89,13 @@ export default class POSAutoservicio extends POSBase {
     getLastSale(sendVoucher = false) {
         const voucher = sendVoucher ? "1" : "0";
 
-        return this.send(`0250|${voucher}`).then((data) => {
-            try {
-                return this.saleResponse(data);
-            } catch (e) {
-                throw new Error(
-                    (e as { getMessage: () => string }).getMessage()
-                );
-            }
-        });
+        return this.sendText(`0250|${voucher}`).then((data) =>
+            this.saleResponse(data)
+        );
     }
 
     refund() {
-        return this.send(`1200`).then((data) => {
+        return this.sendText(`1200`).then((data) => {
             const chunks = data.split("|");
             const responseCode = parseNumber(chunks[1]);
 
@@ -104,9 +104,7 @@ export default class POSAutoservicio extends POSBase {
                 responseCode: responseCode,
                 commerceCode: parseNumber(chunks[2]),
                 terminalId: normalizeEmptyField(chunks[3]),
-                authorizationCode: normalizeEmptyField(
-                    (chunks[4] as string).trim()
-                ),
+                authorizationCode: normalizeEmptyField(chunks[4]),
                 operationId: normalizeEmptyField(chunks[5]),
                 responseMessage: this.getResponseMessage(responseCode),
                 success: responseCode === 0,
@@ -118,7 +116,7 @@ export default class POSAutoservicio extends POSBase {
     closeDay(sendVoucher = false) {
         const voucher = sendVoucher ? "1" : "0";
 
-        return this.send(`0500|${voucher}`).then((data) => {
+        return this.sendText(`0500|${voucher}`).then((data) => {
             const chunks = data.split("|");
             const responseCode = parseNumber(chunks[1]);
 
@@ -141,7 +139,7 @@ export default class POSAutoservicio extends POSBase {
     }
 
     initializationResponse() {
-        return this.send("0080").then((data) => {
+        return this.sendText("0080").then((data) => {
             const chunks = data.split("|");
             const responseCode = parseNumber(chunks[1]);
 

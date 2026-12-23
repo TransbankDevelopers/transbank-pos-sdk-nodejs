@@ -4,7 +4,7 @@ Resultado de la fase 1 de la migración a TypeScript. Los e2e del comportamiento
 
 - **Test verde:** un comportamiento que el SDK JS ya cumple, o el valor que devuelve hoy cuando la diferencia es solo de representación.
 - **Test `it.failing`:** una regla esperada que el SDK JS no cumple. El test pasa mientras la divergencia exista. Cuando se corrige, el test falla y hay que quitarle `.failing`.
-- **Verificación:** se quitó `.failing` a los 82 tests y los 82 fallaron, cada uno por la regla que documenta.
+- **Verificación:** se quitó `.failing` a los 81 tests y los 81 fallaron, cada uno por la regla que documenta.
 
 ```bash
 npx jest tests/characterization
@@ -23,16 +23,17 @@ El simulador (`tests/support/posSimulator.js`) usa tiempos falsos. Cada envío a
 | Autoservicio | lastSale | 8 | 7 | 1 | 0 |
 | Autoservicio | multicodeSale | 12 | 9 | 3 | 0 |
 | Autoservicio | close | 8 | 7 | 1 | 0 |
+| Autoservicio | refund | 2 | 2 | 0 | 0 |
 | Autoservicio | retry | 11 | 4 | 7 | 0 |
 | Integrado | core | 12 | 4 | 7 | 1 |
 | Integrado | loadKeys | 10 | 3 | 7 | 0 |
 | Integrado | sale (incluye last sale) | 26 | 16 | 11 | 0 |
 | Integrado | multicodeSale (incluye multicode last sale) | 19 | 10 | 7 | 2 |
 | Integrado | details | 17 | 6 | 10 | 1 |
-| Integrado | refund | 9 | 4 | 4 | 1 |
+| Integrado | refund | 9 | 5 | 3 | 1 |
 | Integrado | totals | 9 | 5 | 4 | 1 |
 | Integrado | close | 6 | 4 | 2 | 0 |
-| **Total** | | **194** | **107** | **82** | **7** |
+| **Total** | | **196** | **110** | **81** | **7** |
 
 - En Integrado sale y totals se agregó un test que solo verifica la trama del comando. El resto de esos specs usa la trama que escribe hoy el SDK JS, para que cada test falle solo por su propia regla.
 - Los casos omitidos prueban textos de error y nombres de comando de la API nueva, que el SDK JS actual no tiene.
@@ -62,7 +63,6 @@ Agrupado por regla. Cada fila corresponde a uno o más tests `it.failing`.
 | Sin ACK, el comando espera hasta su timeout (150 s o el configurado) | Rechaza a los 2 s (`ackTimeout`). `posTimeout` no aplica a la espera del ACK | core, retry, sale, multicodeSale, refund y close |
 | Si el puerto se cierra, el comando en curso falla de inmediato | La promesa queda pendiente hasta el `ackTimeout` | core de ambos modelos |
 | Código de respuesta ausente o no numérico → error de respuesta malformada | Resuelve con `responseCode: null` y `success: false` | loadKeys, initializationResponse, close, totals, refund, details |
-| `1210\|05` (refund sin campos) se parsea con campos vacíos | Rechaza con `TypeError`: `chunks[4].trim()` sobre `undefined` en `src/PosIntegrado.js` | integrado/refund |
 
 ### Validación de requests
 

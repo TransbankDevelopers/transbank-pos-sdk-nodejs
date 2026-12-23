@@ -38,3 +38,10 @@ export const parseNumber = (value: RawField): number | null => {
 
     return Number.parseInt(normalizedValue, 10);
 };
+
+export const hasCommerceCode = (
+    code: number | string | null
+): code is number | string =>
+    code !== null && code !== "" && code !== 0 && !Number.isNaN(code);
+
+export const isMissing = (value: unknown): boolean => value === undefined;
