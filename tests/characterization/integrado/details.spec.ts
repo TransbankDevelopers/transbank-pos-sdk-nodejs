@@ -178,19 +178,20 @@ describe("Integrado characterization - details - late frames and installments", 
     it.failing("parses installments", async () => {
         const responses = await details(false, "0260|1|", [INSTALLMENTS, END]);
 
-        const [detail] = responses;
-        expect(detail?.last4Digits).toBe(9480);
-        expect(detail?.operationNumber).toBe(135);
-        expect(detail?.cardType).toBe("CR");
-        expect(detail?.accountingDate).toBe("22102025");
-        expect(detail?.accountNumber).toBe("0000000000000000000");
-        expect(detail?.cardBrand).toBe("MC");
-        expect(detail?.realDate).toBe("22102025");
-        expect(detail?.realTime).toBe("114016");
-        expect(detail?.employeeId).toBe(7);
-        expect(detail?.tip).toBe(500);
-        expect(detail?.installmentsAmount).toBe(3334);
-        expect(detail?.installmentsNumber).toBe(3);
+        expect(responses[0]).toMatchObject({
+            last4Digits: 9480,
+            operationNumber: 135,
+            cardType: "CR",
+            accountingDate: "22102025",
+            accountNumber: "0000000000000000000",
+            cardBrand: "MC",
+            realDate: "22102025",
+            realTime: "114016",
+            employeeId: 7,
+            tip: 500,
+            installmentsAmount: 3334,
+            installmentsNumber: 3
+        });
     });
 });
 
@@ -318,15 +319,19 @@ describe("Integrado characterization - details - real POS", () => {
         ]);
 
         expect(responses).toHaveLength(2);
-        expect(responses[0]?.ticket).toBe("NODE09");
-        expect(responses[0]?.accountNumber).toBeNull();
-        expect(responses[0]?.installmentsNumber).toBe(0);
-        expect(responses[1]?.authorizationCode).toBe("783034");
-        expect(responses[1]?.installmentsAmount).toBe(1670);
-        expect(responses[1]?.installmentsNumber).toBe(6);
-        expect(responses[1]?.accountingDate).toBe("006000");
-        expect(responses[1]?.realDate).toBe("04122026");
-        expect(responses[1]?.realTime).toBe("135018");
+        expect(responses[0]).toMatchObject({
+            ticket: "NODE09",
+            accountNumber: null,
+            installmentsNumber: 0
+        });
+        expect(responses[1]).toMatchObject({
+            authorizationCode: "783034",
+            installmentsAmount: 1670,
+            installmentsNumber: 6,
+            accountingDate: "006000",
+            realDate: "04122026",
+            realTime: "135018"
+        });
     });
 
     it.failing(
