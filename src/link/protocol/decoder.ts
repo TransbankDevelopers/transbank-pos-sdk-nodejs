@@ -8,7 +8,7 @@ export type Decoded =
     | { type: "nack" }
     | { type: "frame"; payload: Uint8Array; lrcIsValid: boolean };
 
-type State = "idle" | "payload" | "lrc";
+type State = "idle" | "payload" | "lrc" | "discarding" | "discardedLrc";
 
 export class Decoder {
     private readonly responseLrc: ResponseLrc;
@@ -21,6 +21,15 @@ export class Decoder {
         this.responseLrc = responseLrc;
     }
 
+    isReceivingFrame(): boolean {
+        return this.state !== "idle";
+    }
+
+    reset(): void {
+        this.payload = [];
+        this.state = "idle";
+    }
+
     push(byte: number): Decoded | null {
         switch (this.state) {
             case "idle":
@@ -31,12 +40,19 @@ export class Decoder {
                 return null;
             case "lrc":
                 return this.completeFrame(byte);
+            case "discarding":
+                this.state = byte === ETX ? "discardedLrc" : "discarding";
+
+                return null;
+            case "discardedLrc":
+                this.reset();
+
+                return null;
         }
     }
 
     private pushOutsideFrame(byte: number): Decoded | null {
         if (byte === STX) {
-            this.payload = [];
             this.state = "payload";
 
             return null;
@@ -63,13 +79,12 @@ export class Decoder {
         }
 
         this.payload = [];
-        this.state = "idle";
+        this.state = "discarding";
     }
 
     private completeFrame(lrc: number): Decoded {
         const payload = Uint8Array.from(this.payload);
-        this.payload = [];
-        this.state = "idle";
+        this.reset();
 
         return {
             type: "frame",

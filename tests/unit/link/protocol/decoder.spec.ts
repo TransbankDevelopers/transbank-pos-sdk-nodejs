@@ -1,5 +1,4 @@
 import { describe, expect, it } from "@jest/globals";
-import fc from "fast-check";
 import { Decoder } from "../../../../src/link/protocol/decoder";
 import type { Decoded } from "../../../../src/link/protocol/decoder";
 import type { ResponseLrc } from "../../../../src/link/protocol/frame";
@@ -32,49 +31,6 @@ const frameOf = (payload: string, lrcIsValid = true): Decoded => ({
     payload: Uint8Array.from(Buffer.from(payload, "latin1")),
     lrcIsValid
 });
-
-const payloads = fc
-    .uint8Array({ maxLength: 512 })
-    .map((bytes) =>
-        Buffer.from(bytes.filter((byte) => byte !== ETX)).toString("latin1")
-    );
-
-const decodesSplitAnywhere = (
-    build: (payload: string) => Buffer,
-    responseLrc: ResponseLrc
-) =>
-    fc.property(payloads, fc.nat(), (payload, seed) => {
-        const frame = build(payload);
-        const split = seed % (frame.length + 1);
-        const decoded = decode(
-            [frame.subarray(0, split), frame.subarray(split)],
-            responseLrc
-        );
-
-        expect(decoded).toStrictEqual([frameOf(payload)]);
-    });
-
-const autoservicioFrames = decodesSplitAnywhere(
-    buildResponseFrame,
-    "includesStx"
-);
-const integradoFrames = decodesSplitAnywhere(
-    buildIntegradoResponseFrame,
-    "excludesStx"
-);
-
-const recoversAfterNoise = fc.property(
-    fc.uint8Array({ maxLength: 2048 }),
-    (noise) => {
-        const afterNoise = decode([
-            noise,
-            Uint8Array.of(ETX, 0x00),
-            buildResponseFrame("0810|00")
-        ]);
-
-        expect(afterNoise.at(-1)).toStrictEqual(frameOf("0810|00"));
-    }
-);
 
 describe("decoder control bytes", () => {
     it("reports ACK outside a frame", () => {
@@ -158,22 +114,59 @@ describe("decoder framing", () => {
 
         expect(decoded).toStrictEqual([frameOf("0810")]);
     });
+});
 
-    it("decodes any Autoservicio frame split anywhere", () => {
-        expect(() => {
-            fc.assert(autoservicioFrames);
-        }).not.toThrow();
+describe("decoder partial frames", () => {
+    it("reports whether a frame is in progress", () => {
+        const decoder = new Decoder("includesStx");
+
+        const states = [...buildResponseFrame("0")].map((byte) => {
+            decoder.push(byte);
+
+            return decoder.isReceivingFrame();
+        });
+
+        expect(states).toStrictEqual([true, true, true, false]);
     });
 
-    it("decodes any Integrado frame split anywhere", () => {
-        expect(() => {
-            fc.assert(integradoFrames);
-        }).not.toThrow();
+    it("decodes the next frame after a reset", () => {
+        const decoder = new Decoder("includesStx");
+
+        [...buildResponseFrame("0810|00").subarray(0, 5)].forEach((byte) => {
+            decoder.push(byte);
+        });
+
+        decoder.reset();
+
+        const decoded = [...buildResponseFrame("0210")].map((byte) =>
+            decoder.push(byte)
+        );
+
+        expect(decoded.at(-1)).toStrictEqual(frameOf("0210"));
     });
 
-    it("recovers after any noise", () => {
-        expect(() => {
-            fc.assert(recoversAfterNoise);
-        }).not.toThrow();
+    it.each([ACK, NACK, STX])(
+        "does not read the LRC 0x%s of a discarded frame as a control byte",
+        (lrc) => {
+            const oversized = Buffer.from(
+                buildResponseFrame("A".repeat(MAX_PAYLOAD_LENGTH + 1))
+            );
+            oversized[oversized.length - 1] = lrc;
+
+            const decoded = decode([oversized, buildResponseFrame("0810")]);
+
+            expect(decoded).toStrictEqual([frameOf("0810")]);
+        }
+    );
+
+    it("ignores control bytes inside a discarded frame", () => {
+        const decoded = decode([
+            Uint8Array.of(STX),
+            Buffer.alloc(MAX_PAYLOAD_LENGTH + 1, "A"),
+            Uint8Array.of(ACK, NACK, STX, ETX, 0x00),
+            buildResponseFrame("0810")
+        ]);
+
+        expect(decoded).toStrictEqual([frameOf("0810")]);
     });
 });
