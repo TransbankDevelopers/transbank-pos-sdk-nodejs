@@ -14,26 +14,39 @@ export const listSerialPorts = (): Promise<SerialPortInfo[]> =>
     SerialPort.list();
 
 export class SerialTransport implements Transport {
-    readonly serialPort: SerialPort;
+    private readonly options: SerialOptions;
+
+    private port: SerialPort | null = null;
 
     constructor(options: SerialOptions) {
-        this.serialPort = new SerialPort({ ...options, autoOpen: false });
+        this.options = options;
+    }
+
+    get serialPort(): SerialPort | null {
+        return this.port;
     }
 
     open({ onData, onClose }: TransportHandlers): Promise<void> {
-        const port = this.serialPort;
-        port.on("data", onData);
-
-        port.on("close", (error?: Error | null) => {
-            onClose(error ?? null);
-        });
-
-        port.on("error", () => undefined);
-
         return new Promise((resolve, reject) => {
+            if (this.port?.isOpen === true || this.port?.opening === true) {
+                reject(new Error("The serial port is already open."));
+
+                return;
+            }
+
+            const port = new SerialPort({ ...this.options, autoOpen: false });
+            this.port = port;
+
+            port.on("data", onData);
+
+            port.once("close", (error?: Error | null) => {
+                onClose(error ?? null);
+            });
+
+            port.on("error", () => undefined);
+
             port.open((error) => {
                 if (error) {
-                    port.removeAllListeners();
                     reject(error);
 
                     return;
@@ -46,13 +59,13 @@ export class SerialTransport implements Transport {
 
     write(bytes: Uint8Array): Promise<void> {
         return new Promise((resolve, reject) => {
-            if (!this.serialPort.isOpen) {
+            if (this.port?.isOpen !== true) {
                 reject(new Error("The serial port is not open."));
 
                 return;
             }
 
-            this.serialPort.write(Buffer.from(bytes), (error) => {
+            this.port.write(Buffer.from(bytes), (error) => {
                 if (error) {
                     reject(error);
 
@@ -66,13 +79,13 @@ export class SerialTransport implements Transport {
 
     close(): Promise<void> {
         return new Promise((resolve, reject) => {
-            if (!this.serialPort.isOpen) {
+            if (this.port?.isOpen !== true) {
                 resolve();
 
                 return;
             }
 
-            this.serialPort.close((error) => {
+            this.port.close((error) => {
                 if (error) {
                     reject(error);
 
