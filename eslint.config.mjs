@@ -1,4 +1,5 @@
 import js from "@eslint/js";
+import { defineConfig } from "eslint/config";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 import prettierRecommended from "eslint-plugin-prettier/recommended";
@@ -116,7 +117,7 @@ const strictConditionRules = {
     "@typescript-eslint/no-unnecessary-condition": "error"
 };
 
-export default tseslint.config(
+export default defineConfig(
     {
         name: "tbk/ignores",
         ignores: ["dist/**", "coverage/**", "node_modules/**"]
