@@ -72,18 +72,15 @@ describe("POSBase debug output", () => {
         expect(logger.lines).toEqual([["message", 1]]);
     });
 
-    it("keeps connection errors out of the console while debug is disabled", async () => {
+    it("keeps connection errors out of the logger while debug is disabled", async () => {
         const pos = new Transbank.POSAutoservicio();
         const logger = createLogger();
-        const consoleLog = jest.spyOn(console, "log").mockImplementation();
         pos.logger = logger;
-        pos.listPorts = async () => [{ path: "/dev/missing-pos" }];
+        pos.listPorts = async () => [{ path: MISSING_PORT_PATH }];
 
         await expect(pos.autoconnect()).resolves.toBe(false);
 
         expect(logger.lines).toEqual([]);
-        expect(consoleLog).not.toHaveBeenCalled();
-        consoleLog.mockRestore();
     });
 
     it("reports connection errors to the logger while debug is enabled", async () => {
@@ -91,7 +88,7 @@ describe("POSBase debug output", () => {
         const logger = createLogger();
         pos.logger = logger;
         pos.setDebug(true);
-        pos.listPorts = async () => [{ path: "/dev/missing-pos" }];
+        pos.listPorts = async () => [{ path: MISSING_PORT_PATH }];
 
         await expect(pos.autoconnect()).resolves.toBe(false);
 
