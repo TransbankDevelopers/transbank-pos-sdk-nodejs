@@ -2,6 +2,7 @@ import js from "@eslint/js";
 import { defineConfig } from "eslint/config";
 import globals from "globals";
 import tseslint from "typescript-eslint";
+import jestPlugin from "eslint-plugin-jest";
 import prettierRecommended from "eslint-plugin-prettier/recommended";
 import separatedBlockStatements from "./eslint-rules/separated-block-statements.cjs";
 
@@ -26,6 +27,7 @@ const correctnessRules = {
     "no-unused-labels": "error",
     "no-unused-private-class-members": "error",
     "no-useless-concat": "error",
+    "no-underscore-dangle": "error",
     "require-yield": "error",
     "lines-between-class-members": [
         "error",
@@ -117,6 +119,16 @@ const strictConditionRules = {
     "@typescript-eslint/no-unnecessary-condition": "error"
 };
 
+const testHygieneRules = {
+    "jest/no-focused-tests": "error",
+    "jest/no-disabled-tests": "error",
+    "jest/no-identical-title": "error",
+    "jest/consistent-test-it": ["error", { fn: "it" }],
+    "jest/no-conditional-in-test": "error",
+    "jest/prefer-strict-equal": "error",
+    "jest/valid-title": "error"
+};
+
 export default defineConfig(
     {
         name: "tbk/ignores",
@@ -135,7 +147,7 @@ export default defineConfig(
         files: ["**/*.js", "**/*.cjs"],
         languageOptions: {
             sourceType: "commonjs",
-            globals: { ...globals.node, ...globals.jest }
+            globals: globals.node
         }
     },
     {
@@ -166,6 +178,19 @@ export default defineConfig(
         name: "tbk/source",
         files: ["src/**/*.ts"],
         rules: { ...safeTypingRules, ...strictConditionRules }
+    },
+    {
+        name: "tbk/tests",
+        files: ["tests/**/*.ts"],
+        plugins: { jest: jestPlugin },
+        rules: {
+            ...safeTypingRules,
+            ...testHygieneRules,
+            "@typescript-eslint/no-require-imports": [
+                "error",
+                { allowAsImport: true }
+            ]
+        }
     },
     {
         name: "tbk/console-output",
