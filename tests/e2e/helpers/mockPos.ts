@@ -115,7 +115,13 @@ export const connectWithPollAck = async (pos: AnyPos): Promise<void> => {
     const connected = pos.connect(PORT_PATH);
 
     const answered = new Promise<void>((resolve, reject) => {
-        pos.raw_serial_port()?.on("open", () => {
+        const serialPort = pos.raw_serial_port();
+
+        if (!serialPort) {
+            throw new Error("The POS did not create a serial port");
+        }
+
+        serialPort.on("open", () => {
             answerPoll(pos).then(resolve, reject);
         });
     });
