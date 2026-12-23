@@ -18,6 +18,30 @@ const currentBinding = (transport: SerialTransport) => {
     return port.port;
 };
 
+const createSession = () => {
+    const transport = new SerialTransport({
+        path: PORT_PATH,
+        baudRate: 19200
+    });
+    const session = new Session(
+        transport,
+        {
+            ackTimeoutMs: 1000,
+            ackRetries: 3,
+            frameTimeoutMs: 2000,
+            responseLrc: "includesStx"
+        },
+        { clock: new ManualClock() }
+    );
+    const events: string[] = [];
+
+    session.subscribe((event) => {
+        events.push(event.type);
+    });
+
+    return { transport, session, events };
+};
+
 beforeEach(() => {
     SerialPortMock.binding.reset();
     SerialPortMock.binding.createPort(PORT_PATH, { echo: false, record: true });
@@ -25,26 +49,7 @@ beforeEach(() => {
 
 describe("session over the serial transport", () => {
     it("publishes and answers each frame once after reconnecting", async () => {
-        const transport = new SerialTransport({
-            path: PORT_PATH,
-            baudRate: 19200
-        });
-        const session = new Session(
-            transport,
-            {
-                ackTimeoutMs: 1000,
-                ackRetries: 3,
-                frameTimeoutMs: 2000,
-                responseLrc: "includesStx"
-            },
-            { clock: new ManualClock() }
-        );
-        const events: string[] = [];
-
-        session.subscribe((event) => {
-            events.push(event.type);
-        });
-
+        const { transport, session, events } = createSession();
         await session.open();
         await session.close();
         await session.open();
@@ -64,5 +69,31 @@ describe("session over the serial transport", () => {
             "frame",
             "disconnected"
         ]);
+    });
+
+    it("ends closed when it is closed while it opens", async () => {
+        const { transport, session, events } = createSession();
+        const opening = session.open();
+
+        await session.close();
+        await opening;
+
+        expect(session.isOpen()).toBe(false);
+        expect(transport.serialPort?.isOpen).toBe(false);
+        expect(events).toStrictEqual(["disconnected"]);
+    });
+
+    it("ends closed when the port is lost without closing", async () => {
+        const { transport, session, events } = createSession();
+        await session.open();
+        const binding = currentBinding(transport);
+        binding.close = () => Promise.reject(new Error("Driver error"));
+        binding.read = () => Promise.reject(new Error("USB lost"));
+
+        binding.emitData(Buffer.from([ACK]));
+        await settle();
+
+        expect(session.isOpen()).toBe(false);
+        expect(events.at(-1)).toBe("disconnected");
     });
 });
