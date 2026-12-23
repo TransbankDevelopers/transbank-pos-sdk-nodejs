@@ -324,32 +324,23 @@ export default class POSBase extends EventEmitter {
         payload: string,
         waitResponse?: true,
         callback?: SendCallback | null
-    ): Promise<string | Buffer>;
+    ): Promise<string>;
 
     send(
         payload: string,
         waitResponse?: boolean,
         callback?: SendCallback | null
-    ): Promise<string | Buffer | true>;
+    ): Promise<string | true>;
 
     send(
         payload: string,
         waitResponse = true,
         callback: SendCallback | null = null
-    ): Promise<string | Buffer | true> {
+    ): Promise<string | true> {
         if (!waitResponse) {
             return this.transmit(payload, false, callback);
         }
 
-        return this.transmit(payload, true, callback).then((frame) =>
-            this.responseAsString ? frameToText(frame) : frame
-        );
-    }
-
-    protected sendText(
-        payload: string,
-        callback: SendCallback | null = null
-    ): Promise<string> {
         return this.transmit(payload, true, callback).then(frameToText);
     }
 
@@ -497,7 +488,7 @@ export default class POSBase extends EventEmitter {
     }
 
     loadKeys(): Promise<LoadKeysResponse> {
-        return this.sendText("0800").then((data) => {
+        return this.send("0800").then((data) => {
             const chunks = data.split("|");
             const responseCode = parseNumber(chunks[1]);
 

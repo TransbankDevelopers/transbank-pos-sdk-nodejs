@@ -168,7 +168,7 @@ Este método devuelve una promesa. Si `waitResponse` es `false` esta promesa se 
 correctamente por el POS (se recibe ack). Si `waitResponse` es `true` la promesa se resuelve cuando llega un mensaje de
 respuesta del POS (ejemplo, cuando la venta termina y el POS envía el resultado de esta venta).
 
-`payload` es el mensaje a enviar. Puede ser un string (`"0200"`) o un Array de bytes en hexadecimal (`[0x20, 0x32, 0x10]`).
+`payload` es el mensaje a enviar, como string (`"0200"`). La respuesta siempre se resuelve como texto. `getResponsesAsHexArray()` se mantiene por compatibilidad, pero ya no cambia lo que se resuelve; para ver los bytes enviados y recibidos usa `setDebug(true)`.
 
 Si `callback` es una función, esta se ejecutará cada vez que el POS envíe algo. Se usa para obtener los status intermedios de una venta que se envían antes de que llegue la respuesta final.
 

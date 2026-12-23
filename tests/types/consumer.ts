@@ -20,8 +20,17 @@ const onIntermediate: Transbank.IntermediateCallback = (
 const detailTotal = (details: Transbank.SaleDetail[]): number =>
     details.reduce((total, detail) => total + (detail.amount ?? 0), 0);
 
+const lastSaleText = (): Promise<string> => integrado.send("0250|");
+
 export type RefundNeedsOperationId = Expect<
     RequiresArgument<Transbank.POSIntegrado["refund"]>
 >;
 
-export { autoservicio, printPort, readKeys, onIntermediate, detailTotal };
+export {
+    autoservicio,
+    printPort,
+    readKeys,
+    onIntermediate,
+    detailTotal,
+    lastSaleText
+};
