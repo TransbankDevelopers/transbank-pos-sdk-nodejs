@@ -166,6 +166,19 @@ describe("POSBase sales detail callback", () => {
     });
 });
 
+describe("POSIntegrado refund validation", () => {
+    it.each([undefined, null])(
+        "rejects a missing operation id (%p)",
+        (operationId) => {
+            const pos = new Transbank.POSIntegrado();
+
+            expect(() => pos.refund(operationId)).toThrow(
+                "Operation ID not provided when calling refund method."
+            );
+        }
+    );
+});
+
 describe("POSBase debug output", () => {
     it("writes debug messages to the configured logger", () => {
         const pos = new Transbank.POSIntegrado();

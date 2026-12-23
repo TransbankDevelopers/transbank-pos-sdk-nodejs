@@ -125,8 +125,11 @@ export default class POSIntegrado extends POSBase {
         });
     }
 
-    refund(operationId: number | string | undefined) {
-        if (operationId === undefined) {
+    refund(operationId: number | string) {
+        if (
+            typeof operationId !== "number" &&
+            typeof operationId !== "string"
+        ) {
             throw new Error(
                 "Operation ID not provided when calling refund method."
             );
