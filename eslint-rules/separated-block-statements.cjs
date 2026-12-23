@@ -35,41 +35,32 @@ const multilineDeclarationTypes = new Set([
     "TSModuleDeclaration"
 ]);
 
+const skippedKeys = new Set(["parent", "loc", "range", "tokens", "comments"]);
+
+function isNode(value) {
+    return Boolean(value) && typeof value.type === "string";
+}
+
+function isMultilineFunctionNode(node) {
+    return (
+        ["ArrowFunctionExpression", "FunctionExpression"].includes(node.type) &&
+        node.loc.start.line < node.loc.end.line
+    );
+}
+
+function childNodes(node) {
+    return Object.entries(node)
+        .filter(([key]) => !skippedKeys.has(key))
+        .flatMap(([, value]) => (Array.isArray(value) ? value : [value]))
+        .filter(isNode);
+}
+
 function containsMultilineFunction(node) {
     if (!node || typeof node !== "object") return false;
 
-    if (
-        ["ArrowFunctionExpression", "FunctionExpression"].includes(node.type) &&
-        node.loc.start.line < node.loc.end.line
-    ) {
-        return true;
-    }
+    if (isMultilineFunctionNode(node)) return true;
 
-    for (const [key, value] of Object.entries(node)) {
-        if (["parent", "loc", "range", "tokens", "comments"].includes(key))
-            continue;
-
-        if (Array.isArray(value)) {
-            if (
-                value.some(
-                    (child) =>
-                        child &&
-                        typeof child.type === "string" &&
-                        containsMultilineFunction(child)
-                )
-            ) {
-                return true;
-            }
-        } else if (
-            value &&
-            typeof value.type === "string" &&
-            containsMultilineFunction(value)
-        ) {
-            return true;
-        }
-    }
-
-    return false;
+    return childNodes(node).some(containsMultilineFunction);
 }
 
 function isMultilineFunctionStatement(statement) {
@@ -124,6 +115,209 @@ function requiresSeparation(previous, current) {
     );
 }
 
+function findLeadingComments(comments, previous, current) {
+    const firstIndex = comments.findIndex(
+        (comment) => comment.range[0] >= previous.range[1]
+    );
+    const leadingComments = [];
+
+    if (firstIndex === -1) return leadingComments;
+
+    for (let index = firstIndex; index < comments.length; index += 1) {
+        const comment = comments[index];
+
+        if (comment.range[0] > current.range[0]) break;
+
+        if (
+            comment.range[1] <= current.range[0] &&
+            comment.loc.start.line >= previous.loc.end.line
+        ) {
+            leadingComments.push(comment);
+        }
+    }
+
+    return leadingComments;
+}
+
+function countBlankLines(sourceCode, fromLine, toLine) {
+    return sourceCode.lines
+        .slice(fromLine, toLine - 1)
+        .filter((line) => line.trim() === "").length;
+}
+
+function getIndentation(sourceCode, line) {
+    return sourceCode.lines[line - 1].match(/^\s*/)?.[0] ?? "";
+}
+
+function describeCommentSpacing(
+    sourceCode,
+    previous,
+    current,
+    leadingComments
+) {
+    const leadingComment = leadingComments[0];
+    const lastLeadingComment = leadingComments.at(-1);
+    const commentLine = leadingComment.loc.start.line;
+
+    return {
+        leadingComment,
+        lastLeadingComment,
+        commentLine,
+        commentIsInline: commentLine === previous.loc.end.line,
+        blankLinesBeforeComment: countBlankLines(
+            sourceCode,
+            previous.loc.end.line,
+            commentLine
+        ),
+        blankLinesAfterComment: countBlankLines(
+            sourceCode,
+            lastLeadingComment.loc.end.line,
+            current.loc.start.line
+        )
+    };
+}
+
+function buildCommentFixes(sourceCode, fixer, previous, current, spacing) {
+    const currentLine = current.loc.start.line;
+    const fixes = [];
+
+    if (spacing.commentIsInline) {
+        fixes.push(
+            fixer.replaceTextRange(
+                [spacing.lastLeadingComment.range[1], current.range[0]],
+                `\n\n${getIndentation(sourceCode, currentLine)}`
+            )
+        );
+    } else if (spacing.blankLinesBeforeComment !== 1) {
+        fixes.push(
+            fixer.replaceTextRange(
+                [previous.range[1], spacing.leadingComment.range[0]],
+                `\n\n${getIndentation(sourceCode, spacing.commentLine)}`
+            )
+        );
+    }
+
+    if (
+        !spacing.commentIsInline &&
+        spacing.blankLinesBeforeComment === 0 &&
+        spacing.blankLinesAfterComment > 0
+    ) {
+        fixes.push(
+            fixer.replaceTextRange(
+                [spacing.lastLeadingComment.range[1], current.range[0]],
+                `\n${getIndentation(sourceCode, currentLine)}`
+            )
+        );
+    }
+
+    return fixes;
+}
+
+function checkCommentedSeparation(context, previous, current, leadingComments) {
+    const sourceCode = context.sourceCode;
+    const spacing = describeCommentSpacing(
+        sourceCode,
+        previous,
+        current,
+        leadingComments
+    );
+    const inlineSpacingNeedsFix =
+        spacing.commentIsInline && spacing.blankLinesAfterComment !== 1;
+    const leadingSpacingNeedsFix =
+        !spacing.commentIsInline && spacing.blankLinesBeforeComment !== 1;
+
+    if (!inlineSpacingNeedsFix && !leadingSpacingNeedsFix) return;
+
+    context.report({
+        node: current,
+        messageId: "missingBlankLine",
+        fix: (fixer) =>
+            buildCommentFixes(sourceCode, fixer, previous, current, spacing)
+    });
+}
+
+function buildExcessBlankLinesFix(sourceCode, fixer, previous, current) {
+    const blankLineNumbers = [];
+
+    for (
+        let line = previous.loc.end.line + 1;
+        line < current.loc.start.line;
+        line += 1
+    ) {
+        if (sourceCode.lines[line - 1].trim() === "")
+            blankLineNumbers.push(line);
+    }
+
+    return blankLineNumbers.slice(1).map((line) => {
+        const start = sourceCode.getIndexFromLoc({ line, column: 0 });
+        const end = sourceCode.getIndexFromLoc({ line: line + 1, column: 0 });
+
+        return fixer.removeRange([start, end]);
+    });
+}
+
+function buildMissingBlankLineFix(sourceCode, fixer, current) {
+    const lineStart = sourceCode.getIndexFromLoc({
+        line: current.loc.start.line,
+        column: 0
+    });
+
+    return fixer.insertTextBeforeRange([lineStart, lineStart], "\n");
+}
+
+function checkBlankLines(context, previous, current) {
+    const sourceCode = context.sourceCode;
+    const blankLineCount = countBlankLines(
+        sourceCode,
+        previous.loc.end.line,
+        current.loc.start.line
+    );
+    const consecutiveMultilineBlocks =
+        isMultilineBlock(previous) && isMultilineBlock(current);
+    const exactSpacingRequired =
+        consecutiveMultilineBlocks || current.type === "ReturnStatement";
+
+    if (blankLineCount === 1 || (blankLineCount > 1 && !exactSpacingRequired))
+        return;
+
+    const excess = blankLineCount > 1;
+
+    context.report({
+        node: current,
+        messageId: excess ? "excessBlankLines" : "missingBlankLine",
+        fix: (fixer) =>
+            excess
+                ? buildExcessBlankLinesFix(sourceCode, fixer, previous, current)
+                : buildMissingBlankLineFix(sourceCode, fixer, current)
+    });
+}
+
+function checkStatements(context, comments, statements) {
+    for (let index = 1; index < statements.length; index += 1) {
+        const previous = statements[index - 1];
+        const current = statements[index];
+
+        if (!requiresSeparation(previous, current)) continue;
+
+        const leadingComments = findLeadingComments(
+            comments,
+            previous,
+            current
+        );
+
+        if (leadingComments.length > 0) {
+            checkCommentedSeparation(
+                context,
+                previous,
+                current,
+                leadingComments
+            );
+        } else {
+            checkBlankLines(context, previous, current);
+        }
+    }
+}
+
 const rule = {
     meta: {
         type: "layout",
@@ -141,224 +335,17 @@ const rule = {
         }
     },
     create(context) {
-        const sourceCode = context.sourceCode;
-        const comments = sourceCode.getAllComments();
+        const comments = context.sourceCode.getAllComments();
 
-        function findLeadingComments(previous, current) {
-            let lowerBound = 0;
-            let upperBound = comments.length;
-
-            while (lowerBound < upperBound) {
-                const middle = Math.floor((lowerBound + upperBound) / 2);
-
-                if (comments[middle].range[0] < previous.range[1]) {
-                    lowerBound = middle + 1;
-                } else {
-                    upperBound = middle;
-                }
-            }
-
-            const leadingComments = [];
-
-            for (let index = lowerBound; index < comments.length; index += 1) {
-                const comment = comments[index];
-
-                if (comment.range[0] > current.range[0]) break;
-
-                if (
-                    comment.range[1] <= current.range[0] &&
-                    comment.loc.start.line >= previous.loc.end.line
-                ) {
-                    leadingComments.push(comment);
-                }
-            }
-
-            return leadingComments;
-        }
-
-        function countBlankLines(fromLine, toLine) {
-            return sourceCode.lines
-                .slice(fromLine, toLine - 1)
-                .filter((line) => line.trim() === "").length;
-        }
-
-        function getIndentation(line) {
-            return sourceCode.lines[line - 1].match(/^\s*/)?.[0] ?? "";
-        }
-
-        function buildCommentFixes(fixer, previous, current, leadingComments) {
-            const leadingComment = leadingComments[0];
-            const lastLeadingComment = leadingComments.at(-1);
-            const currentLine = current.loc.start.line;
-            const commentLine = leadingComment.loc.start.line;
-            const commentIsInline = commentLine === previous.loc.end.line;
-            const blankLinesBeforeComment = countBlankLines(
-                previous.loc.end.line,
-                commentLine
-            );
-            const blankLinesAfterComment = countBlankLines(
-                lastLeadingComment.loc.end.line,
-                currentLine
-            );
-            const fixes = [];
-
-            if (commentIsInline) {
-                fixes.push(
-                    fixer.replaceTextRange(
-                        [lastLeadingComment.range[1], current.range[0]],
-                        `\n\n${getIndentation(currentLine)}`
-                    )
-                );
-            } else if (blankLinesBeforeComment !== 1) {
-                fixes.push(
-                    fixer.replaceTextRange(
-                        [previous.range[1], leadingComment.range[0]],
-                        `\n\n${getIndentation(commentLine)}`
-                    )
-                );
-            }
-
-            if (
-                !commentIsInline &&
-                blankLinesBeforeComment === 0 &&
-                blankLinesAfterComment > 0
-            ) {
-                fixes.push(
-                    fixer.replaceTextRange(
-                        [lastLeadingComment.range[1], current.range[0]],
-                        `\n${getIndentation(currentLine)}`
-                    )
-                );
-            }
-
-            return fixes;
-        }
-
-        function checkCommentedSeparation(previous, current, leadingComments) {
-            const lastLeadingComment = leadingComments.at(-1);
-            const commentLine = leadingComments[0].loc.start.line;
-            const commentIsInline = commentLine === previous.loc.end.line;
-            const blankLinesBeforeComment = countBlankLines(
-                previous.loc.end.line,
-                commentLine
-            );
-            const blankLinesAfterComment = countBlankLines(
-                lastLeadingComment.loc.end.line,
-                current.loc.start.line
-            );
-            const inlineSpacingNeedsFix =
-                commentIsInline && blankLinesAfterComment !== 1;
-            const leadingSpacingNeedsFix =
-                !commentIsInline && blankLinesBeforeComment !== 1;
-
-            if (!inlineSpacingNeedsFix && !leadingSpacingNeedsFix) return;
-
-            context.report({
-                node: current,
-                messageId: "missingBlankLine",
-                fix: (fixer) =>
-                    buildCommentFixes(fixer, previous, current, leadingComments)
-            });
-        }
-
-        function buildExcessBlankLinesFix(fixer, previous, current) {
-            const blankLineNumbers = [];
-
-            for (
-                let line = previous.loc.end.line + 1;
-                line < current.loc.start.line;
-                line += 1
-            ) {
-                if (sourceCode.lines[line - 1].trim() === "")
-                    blankLineNumbers.push(line);
-            }
-
-            return blankLineNumbers.slice(1).map((line) => {
-                const start = sourceCode.getIndexFromLoc({ line, column: 0 });
-                const end = sourceCode.getIndexFromLoc({
-                    line: line + 1,
-                    column: 0
-                });
-
-                return fixer.removeRange([start, end]);
-            });
-        }
-
-        function buildMissingBlankLineFix(fixer, current) {
-            const lineStart = sourceCode.getIndexFromLoc({
-                line: current.loc.start.line,
-                column: 0
-            });
-
-            return fixer.insertTextBeforeRange([lineStart, lineStart], "\n");
-        }
-
-        function checkBlankLines(previous, current) {
-            const blankLineCount = countBlankLines(
-                previous.loc.end.line,
-                current.loc.start.line
-            );
-            const consecutiveMultilineBlocks =
-                isMultilineBlock(previous) && isMultilineBlock(current);
-            const exactSpacingRequired =
-                consecutiveMultilineBlocks ||
-                current.type === "ReturnStatement";
-
-            if (
-                blankLineCount === 1 ||
-                (blankLineCount > 1 && !exactSpacingRequired)
-            )
-                return;
-
-            const excess = blankLineCount > 1;
-
-            context.report({
-                node: current,
-                messageId: excess ? "excessBlankLines" : "missingBlankLine",
-                fix: (fixer) =>
-                    excess
-                        ? buildExcessBlankLinesFix(fixer, previous, current)
-                        : buildMissingBlankLineFix(fixer, current)
-            });
-        }
-
-        function checkStatements(statements) {
-            for (let index = 1; index < statements.length; index += 1) {
-                const previous = statements[index - 1];
-                const current = statements[index];
-
-                if (!requiresSeparation(previous, current)) continue;
-
-                const leadingComments = findLeadingComments(previous, current);
-
-                if (leadingComments.length > 0) {
-                    checkCommentedSeparation(
-                        previous,
-                        current,
-                        leadingComments
-                    );
-                } else {
-                    checkBlankLines(previous, current);
-                }
-            }
-        }
+        const check = (statements) =>
+            checkStatements(context, comments, statements);
 
         return {
-            Program(node) {
-                checkStatements(node.body);
-            },
-            BlockStatement(node) {
-                checkStatements(node.body);
-            },
-            SwitchCase(node) {
-                checkStatements(node.consequent);
-            },
-            StaticBlock(node) {
-                checkStatements(node.body);
-            },
-            TSModuleBlock(node) {
-                checkStatements(node.body);
-            }
+            Program: (node) => check(node.body),
+            BlockStatement: (node) => check(node.body),
+            SwitchCase: (node) => check(node.consequent),
+            StaticBlock: (node) => check(node.body),
+            TSModuleBlock: (node) => check(node.body)
         };
     }
 };
