@@ -19,6 +19,11 @@ ruleTester.run("separated-block-statements", rule, {
     ],
     invalid: [
         {
+            code: "const a = 1; // trailing\n// describes the block\nif (a) {\n    f();\n}",
+            output: "const a = 1; // trailing\n\n// describes the block\nif (a) {\n    f();\n}",
+            errors: [{ messageId: "missingBlankLine" }]
+        },
+        {
             code: "function f() {\n    const a = 1;\n    return a;\n}",
             output: "function f() {\n    const a = 1;\n\n    return a;\n}",
             errors: [{ messageId: "missingBlankLine" }]

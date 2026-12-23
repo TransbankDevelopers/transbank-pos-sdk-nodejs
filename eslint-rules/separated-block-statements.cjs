@@ -304,8 +304,21 @@ function checkStatements(context, comments, statements) {
             previous,
             current
         );
+        const ownLineComments = leadingComments.filter(
+            (comment) => comment.loc.start.line > previous.loc.end.line
+        );
+        const trailingComments = leadingComments.filter(
+            (comment) => comment.loc.start.line === previous.loc.end.line
+        );
 
-        if (leadingComments.length > 0) {
+        if (ownLineComments.length > 0 && trailingComments.length > 0) {
+            checkCommentedSeparation(
+                context,
+                trailingComments.at(-1),
+                current,
+                ownLineComments
+            );
+        } else if (leadingComments.length > 0) {
             checkCommentedSeparation(
                 context,
                 previous,
