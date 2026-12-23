@@ -172,7 +172,10 @@ describe("POSIntegrado refund validation", () => {
         (operationId) => {
             const pos = new Transbank.POSIntegrado();
 
-            expect(() => pos.refund(operationId)).toThrow(
+            const refund = () => pos.refund(operationId);
+
+            expect(refund).toThrow(TypeError);
+            expect(refund).toThrow(
                 "Operation ID not provided when calling refund method."
             );
         }

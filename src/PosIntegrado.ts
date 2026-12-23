@@ -130,7 +130,7 @@ export default class POSIntegrado extends POSBase {
             typeof operationId !== "number" &&
             typeof operationId !== "string"
         ) {
-            throw new Error(
+            throw new TypeError(
                 "Operation ID not provided when calling refund method."
             );
         }
