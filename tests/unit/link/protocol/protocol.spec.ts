@@ -1,8 +1,10 @@
 import { describe, expect, it } from "@jest/globals";
+import fc from "fast-check";
 import { Protocol } from "../../../../src/link/protocol";
-import type { Output } from "../../../../src/link/protocol";
+import type { Output, ResponseLrc } from "../../../../src/link/protocol";
 import {
     ACK,
+    ETX,
     NACK,
     buildCommandFrame,
     buildFrameWithInvalidLrc,
@@ -29,6 +31,11 @@ const transmission = (payload: string): Output[] => [
     { type: "armAckTimer" }
 ];
 
+const transmittedBytes = (outputs: Output[]): Uint8Array[] =>
+    outputs.flatMap((output) =>
+        output.type === "transmit" ? [output.bytes] : []
+    );
+
 const sendAck = transmit(Uint8Array.of(ACK));
 const sendNack = transmit(Uint8Array.of(NACK));
 
@@ -42,6 +49,101 @@ const frameEvent = (payload: string): Output => ({
 const intermediateEvent = (payload: string): Output => ({
     type: "event",
     event: { type: "intermediate", payload: bytesOf(payload) }
+});
+
+const unacknowledged = (reason: "nack" | "ackTimeout"): Output => ({
+    type: "event",
+    event: { type: "unacknowledged", reason }
+});
+
+const splitAt = (bytes: Buffer, sizes: number[]): Buffer[] => {
+    const chunks: Buffer[] = [];
+    let start = 0;
+
+    for (const size of sizes) {
+        chunks.push(bytes.subarray(start, start + size));
+        start += size;
+    }
+
+    return [...chunks, bytes.subarray(start)];
+};
+
+const payloads = fc
+    .uint8Array({ maxLength: 64 })
+    .map((bytes) =>
+        Buffer.from(bytes.filter((byte) => byte !== ETX)).toString("latin1")
+    );
+
+const publishesFramesSplitAnywhere = (
+    build: (payload: string) => Buffer,
+    responseLrc: ResponseLrc
+) =>
+    fc.property(
+        fc.array(payloads, { minLength: 1, maxLength: 4 }),
+        fc.array(fc.nat({ max: 40 }), { maxLength: 12 }),
+        (sent, sizes) => {
+            const protocol = new Protocol({ ackRetries: 3, responseLrc });
+            const bytes = Buffer.concat(sent.map(build));
+
+            const outputs = splitAt(bytes, sizes).flatMap((chunk) =>
+                protocol.receive(chunk)
+            );
+
+            expect(outputs).toStrictEqual(
+                sent.flatMap((payload) => [
+                    sendAck,
+                    {
+                        type: "event",
+                        event: {
+                            type: "frame",
+                            payload: Uint8Array.from(
+                                Buffer.from(payload, "latin1")
+                            )
+                        }
+                    }
+                ])
+            );
+        }
+    );
+
+const autoservicioFrames = publishesFramesSplitAnywhere(
+    buildResponseFrame,
+    "includesStx"
+);
+const integradoFrames = publishesFramesSplitAnywhere(
+    buildIntegradoResponseFrame,
+    "excludesStx"
+);
+
+const recoversFromNoise = fc.property(
+    fc.uint8Array({ maxLength: 512 }),
+    (noise) => {
+        const protocol = createProtocol();
+        protocol.receive(noise);
+        protocol.discardPartialFrame();
+
+        const outputs = protocol.receive(buildResponseFrame("0810|00"));
+
+        expect(outputs).toStrictEqual([sendAck, frameEvent("0810|00")]);
+    }
+);
+
+describe("protocol configuration", () => {
+    it.each([-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
+        "rejects %p ACK retries",
+        (ackRetries) => {
+            expect(() => createProtocol(ackRetries)).toThrow(RangeError);
+        }
+    );
+
+    it("does not retransmit without retries", () => {
+        const protocol = createProtocol(0);
+        protocol.send(bytesOf("0100"), REPEATABLE);
+
+        expect(protocol.ackTimedOut()).toStrictEqual([
+            unacknowledged("ackTimeout")
+        ]);
+    });
 });
 
 describe("protocol commands", () => {
@@ -94,8 +196,22 @@ describe("protocol retransmissions", () => {
 
         expect(protocol.ackTimedOut()).toStrictEqual(transmission("0100"));
         expect(protocol.ackTimedOut()).toStrictEqual(transmission("0100"));
-        expect(protocol.ackTimedOut()).toStrictEqual([]);
+        expect(protocol.ackTimedOut()).toStrictEqual([
+            unacknowledged("ackTimeout")
+        ]);
         expect(protocol.isAwaitingAck()).toBe(false);
+    });
+
+    it("retransmits the original frame when the caller changes the bytes", () => {
+        const protocol = createProtocol();
+        const [sent] = transmittedBytes(
+            protocol.send(bytesOf("0100"), REPEATABLE)
+        );
+        sent?.fill(0);
+        const [retransmitted] = transmittedBytes(protocol.ackTimedOut());
+        retransmitted?.fill(0);
+
+        expect(protocol.ackTimedOut()).toStrictEqual(transmission("0100"));
     });
 
     it("retransmits on NACK until the retries run out", () => {
@@ -104,7 +220,7 @@ describe("protocol retransmissions", () => {
         const nack = Uint8Array.of(NACK);
 
         expect(protocol.receive(nack)).toStrictEqual(transmission("0100"));
-        expect(protocol.receive(nack)).toStrictEqual([]);
+        expect(protocol.receive(nack)).toStrictEqual([unacknowledged("nack")]);
         expect(protocol.isAwaitingAck()).toBe(false);
     });
 
@@ -112,7 +228,9 @@ describe("protocol retransmissions", () => {
         const protocol = createProtocol();
         protocol.send(bytesOf("0200|1000|1|0|0"), NOT_REPEATABLE);
 
-        expect(protocol.ackTimedOut()).toStrictEqual([]);
+        expect(protocol.ackTimedOut()).toStrictEqual([
+            unacknowledged("ackTimeout")
+        ]);
         expect(protocol.isAwaitingAck()).toBe(false);
     });
 
@@ -162,6 +280,15 @@ describe("protocol frames", () => {
         expect(outputs).toStrictEqual([sendNack]);
     });
 
+    it("keeps the pending command after a frame with an invalid LRC", () => {
+        const protocol = createProtocol();
+        protocol.send(bytesOf("0800"), REPEATABLE);
+
+        protocol.receive(buildFrameWithInvalidLrc("0810"));
+
+        expect(protocol.isAwaitingAck()).toBe(true);
+    });
+
     it("validates the LRC of the configured model", () => {
         const protocol = new Protocol({
             ackRetries: 3,
@@ -187,6 +314,62 @@ describe("protocol frames", () => {
     });
 });
 
+describe("protocol frames split across reads", () => {
+    it("publishes any Autoservicio frames", () => {
+        expect(() => {
+            fc.assert(autoservicioFrames);
+        }).not.toThrow();
+    });
+
+    it("publishes any Integrado frames", () => {
+        expect(() => {
+            fc.assert(integradoFrames);
+        }).not.toThrow();
+    });
+});
+
+describe("protocol partial frames", () => {
+    it("reports a frame in progress until it ends or is discarded", () => {
+        const protocol = createProtocol();
+        protocol.receive(buildResponseFrame("0810").subarray(0, 3));
+        expect(protocol.isReceivingFrame()).toBe(true);
+
+        protocol.discardPartialFrame();
+
+        expect(protocol.isReceivingFrame()).toBe(false);
+    });
+
+    it("completes the next command after discarding a partial response", () => {
+        const protocol = createProtocol();
+        protocol.receive(buildResponseFrame("0810|00").subarray(0, 5));
+        protocol.finish();
+        protocol.discardPartialFrame();
+        protocol.send(bytesOf("0200|1000|1|0|0"), NOT_REPEATABLE);
+
+        const ack = protocol.receive(Uint8Array.of(ACK));
+        const response = protocol.receive(buildResponseFrame("0210|00"));
+
+        expect(ack).toStrictEqual([ackEvent]);
+        expect(response).toStrictEqual([sendAck, frameEvent("0210|00")]);
+    });
+
+    it("keeps the pending command when a partial frame is discarded", () => {
+        const protocol = createProtocol();
+        protocol.send(bytesOf("0800"), REPEATABLE);
+        protocol.receive(buildResponseFrame("0810").subarray(0, 3));
+
+        protocol.discardPartialFrame();
+
+        expect(protocol.isAwaitingAck()).toBe(true);
+    });
+
+    it("recovers from any noise once it is discarded", () => {
+        expect(() => {
+            fc.assert(recoversFromNoise);
+        }).not.toThrow();
+    });
+});
+
 describe("protocol intermediate messages", () => {
     it("publishes them without answering", () => {
         const outputs = createProtocol().receive(buildResponseFrame("0900|78"));
@@ -208,6 +391,12 @@ describe("protocol intermediate messages", () => {
         );
 
         expect(outputs).toStrictEqual([intermediateEvent(" 0900 |78")]);
+    });
+
+    it("recognizes a message that only has the function code", () => {
+        const outputs = createProtocol().receive(buildResponseFrame("0900"));
+
+        expect(outputs).toStrictEqual([intermediateEvent("0900")]);
     });
 
     it("answers a frame that only contains the code in another field", () => {

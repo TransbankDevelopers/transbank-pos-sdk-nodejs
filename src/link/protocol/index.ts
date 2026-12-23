@@ -17,8 +17,11 @@ export type SendOptions = {
     retransmitOnAckTimeout: boolean;
 };
 
+export type UnacknowledgedReason = "nack" | "ackTimeout";
+
 export type ProtocolEvent =
     | { type: "ack" }
+    | { type: "unacknowledged"; reason: UnacknowledgedReason }
     | { type: "frame"; payload: Uint8Array }
     | { type: "intermediate"; payload: Uint8Array };
 
@@ -56,12 +59,24 @@ export class Protocol {
     private pending: PendingCommand | null = null;
 
     constructor({ ackRetries, responseLrc }: ProtocolConfig) {
+        if (!Number.isInteger(ackRetries) || ackRetries < 0) {
+            throw new RangeError("ackRetries must be a non-negative integer.");
+        }
+
         this.decoder = new Decoder(responseLrc);
         this.ackRetries = ackRetries;
     }
 
     isAwaitingAck(): boolean {
         return this.pending !== null;
+    }
+
+    isReceivingFrame(): boolean {
+        return this.decoder.isReceivingFrame();
+    }
+
+    discardPartialFrame(): void {
+        this.decoder.reset();
     }
 
     send(
@@ -75,7 +90,7 @@ export class Protocol {
             retransmitOnAckTimeout
         };
 
-        return [transmit(frame), { type: "armAckTimer" }];
+        return [transmit(frame.slice()), { type: "armAckTimer" }];
     }
 
     finish(): void {
@@ -83,13 +98,15 @@ export class Protocol {
     }
 
     ackTimedOut(): Output[] {
-        if (this.pending?.retransmitOnAckTimeout !== true) {
-            this.pending = null;
-
+        if (this.pending === null) {
             return [];
         }
 
-        return this.retransmit();
+        if (!this.pending.retransmitOnAckTimeout) {
+            return this.giveUp("ackTimeout");
+        }
+
+        return this.retransmit("ackTimeout");
     }
 
     receive(bytes: Uint8Array): Output[] {
@@ -113,7 +130,7 @@ export class Protocol {
 
                 return [publish({ type: "ack" })];
             case "nack":
-                return this.retransmit();
+                return this.retransmit("nack");
             case "frame":
                 return this.handleFrame(decoded);
         }
@@ -136,19 +153,23 @@ export class Protocol {
         ];
     }
 
-    private retransmit(): Output[] {
+    private retransmit(reason: UnacknowledgedReason): Output[] {
         if (this.pending === null) {
             return [];
         }
 
         if (this.pending.retriesLeft === 0) {
-            this.pending = null;
-
-            return [];
+            return this.giveUp(reason);
         }
 
         this.pending.retriesLeft -= 1;
 
-        return [transmit(this.pending.frame), { type: "armAckTimer" }];
+        return [transmit(this.pending.frame.slice()), { type: "armAckTimer" }];
+    }
+
+    private giveUp(reason: UnacknowledgedReason): Output[] {
+        this.pending = null;
+
+        return [publish({ type: "unacknowledged", reason })];
     }
 }
