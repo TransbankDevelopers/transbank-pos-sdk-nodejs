@@ -143,28 +143,28 @@ export default class POSBase extends EventEmitter {
                 return;
             }
 
+            if (portName === null || portName === "") {
+                reject(
+                    new Error("A port name is required to connect to the POS.")
+                );
+
+                return;
+            }
+
             if (this.connected) {
                 this.debug(
                     "Trying to connect to a port while its already connected. Disconnecting... "
                 );
 
-                this.disconnect()
-                    .then(() => {
-                        resolve(this.connect(portName, baudRate));
-                    })
-                    .catch(() => {
-                        resolve(this.connect(portName, baudRate));
-                    });
+                this.connecting = true;
 
-                this.connecting = false;
+                const reconnect = () => {
+                    this.connecting = false;
+                    this.connected = false;
+                    resolve(this.connect(portName, baudRate));
+                };
 
-                return;
-            }
-
-            if (portName === null || portName === "") {
-                reject(
-                    new Error("A port name is required to connect to the POS.")
-                );
+                this.disconnect().then(reconnect, reconnect);
 
                 return;
             }
@@ -251,15 +251,17 @@ export default class POSBase extends EventEmitter {
                     resolve(true);
                 })
                 .catch(async (e: unknown) => {
-                    this.connecting = false;
                     this.connected = false;
                     this.waiting = false;
                     this.currentPort = null;
 
                     if (this.port?.isOpen === true) {
-                        await this.disconnect();
+                        await this.disconnect().catch((error: unknown) => {
+                            this.debug("Error closing port", error);
+                        });
                     }
 
+                    this.connecting = false;
                     reject(e);
                 });
         });
@@ -313,7 +315,6 @@ export default class POSBase extends EventEmitter {
 
             try {
                 await this.connect(port.path, baudrate);
-                this.connecting = false;
 
                 return port;
             } catch (e) {
@@ -322,7 +323,6 @@ export default class POSBase extends EventEmitter {
             }
         }
 
-        this.connecting = false;
         this.debug("Autoconnection failed");
 
         return false;

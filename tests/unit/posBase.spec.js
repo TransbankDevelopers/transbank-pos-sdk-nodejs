@@ -1,6 +1,6 @@
 const Transbank = require("../../src/index");
 const { setupCharacterization, track } = require("../support/characterization");
-const { MODEL, PosSimulator } = require("../support/posSimulator");
+const { MODEL, PosSimulator, settle } = require("../support/posSimulator");
 
 const PORT_PATH = "/dev/mock-pos";
 const MISSING_PORT_PATH = "/dev/missing-pos";
@@ -9,6 +9,27 @@ const { connectAutoservicio, connectIntegrado, finish } =
     setupCharacterization();
 
 const LOAD_KEYS_APPROVED = "0810|00|597029414300|IM750164";
+const SALE_APPROVED =
+    "0210|00|597029414300|IT750050|ABC123|925171|1200|00|0|3331|000072|DB|000000|0000000000000000331|P|16032026|120653||||";
+const DETAIL_SALE =
+    "0261|00|597029414300|IT750050|ABC123|708410|8000|3331|000143|DB|000000|  ********331      |DB|07042026|085034||0|0|00|";
+const DETAIL_END = "0261|00|597029414300|IT750050||||||||||||||||";
+const DETAIL_END_WINDOW_MS = 1000;
+const ACK_TIMEOUT_MS = 2000;
+
+const MAX_PORT_TURNS = 50;
+
+const waitForNewPort = async (pos, previousPort) => {
+    for (
+        let turn = 0;
+        turn < MAX_PORT_TURNS && pos.raw_serial_port() === previousPort;
+        turn += 1
+    ) {
+        await settle();
+    }
+
+    expect(pos.raw_serial_port()).not.toBe(previousPort);
+};
 
 const createLogger = () => {
     const lines = [];
@@ -56,6 +77,76 @@ describe("POSBase connection", () => {
         await sim.sendAck();
         await expect(first).resolves.toBe(true);
         expect(pos.connecting).toBe(false);
+        await finish(pos, sim);
+    });
+});
+
+describe("POSBase connection state", () => {
+    it("rejects a second reconnection while the first is in progress", async () => {
+        const { pos } = await connectIntegrado();
+        const previousPort = pos.raw_serial_port();
+
+        const first = track(pos.connect(PORT_PATH));
+        const second = track(pos.connect(PORT_PATH));
+
+        await expect(second).rejects.toThrow(
+            "Another connect command was already sent and it is still waiting"
+        );
+        await waitForNewPort(pos, previousPort);
+        const sim = new PosSimulator(pos, MODEL.INTEGRADO);
+        await sim.expectCommand("0100");
+        await sim.sendAck();
+        await expect(first).resolves.toBe(true);
+        expect(pos.connecting).toBe(false);
+        await finish(pos, sim);
+    });
+
+    it("keeps the connection when connect is called without a port name", async () => {
+        const { pos, sim } = await connectIntegrado();
+
+        await expect(pos.connect()).rejects.toThrow(
+            "A port name is required to connect to the POS."
+        );
+
+        expect(pos.isConnected()).toBe(true);
+        await finish(pos, sim);
+    });
+
+    it("rejects the connection when closing the port fails after a failed poll", async () => {
+        const pos = new Transbank.POSIntegrado();
+        const sim = new PosSimulator(pos, MODEL.INTEGRADO);
+        pos.disconnect = () => Promise.reject(new Error("Close failed"));
+
+        const connecting = track(pos.connect(PORT_PATH));
+        await sim.expectCommand("0100");
+        await sim.elapse(ACK_TIMEOUT_MS);
+
+        expect(connecting.state.settled).toBe(true);
+        expect(connecting.state.error.message).toBe(
+            "ACK has not been received in 2000 ms."
+        );
+        expect(pos.connecting).toBe(false);
+    });
+
+    it("leaves a connection in progress untouched when autoconnect finds no ports", async () => {
+        const pos = new Transbank.POSIntegrado();
+        const sim = new PosSimulator(pos, MODEL.INTEGRADO);
+        let releasePorts = () => undefined;
+
+        pos.listPorts = () =>
+            new Promise((resolve) => {
+                releasePorts = resolve;
+            });
+
+        const autoconnecting = track(pos.autoconnect());
+        const connecting = track(pos.connect(PORT_PATH));
+        releasePorts([]);
+
+        await expect(autoconnecting).resolves.toBe(false);
+        expect(pos.connecting).toBe(true);
+        await sim.expectCommand("0100");
+        await sim.sendAck();
+        await expect(connecting).resolves.toBe(true);
         await finish(pos, sim);
     });
 });
@@ -120,13 +211,6 @@ describe("POSBase last sale errors", () => {
         await finish(pos, sim);
     });
 });
-
-const SALE_APPROVED =
-    "0210|00|597029414300|IT750050|ABC123|925171|1200|00|0|3331|000072|DB|000000|0000000000000000331|P|16032026|120653||||";
-const DETAIL_SALE =
-    "0261|00|597029414300|IT750050|ABC123|708410|8000|3331|000143|DB|000000|  ********331      |DB|07042026|085034||0|0|00|";
-const DETAIL_END = "0261|00|597029414300|IT750050||||||||||||||||";
-const DETAIL_END_WINDOW_MS = 1000;
 
 describe("POSBase hexadecimal mode", () => {
     it("parses command responses", async () => {
