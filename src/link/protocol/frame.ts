@@ -24,5 +24,11 @@ export const responseLrcOf = (
     return responseLrc === "includesStx" ? lrc ^ STX : lrc;
 };
 
-export const encodeCommand = (payload: Uint8Array): Uint8Array =>
-    Uint8Array.of(STX, ...payload, ETX, xorOf(payload) ^ ETX);
+export const encodeCommand = (payload: Uint8Array): Uint8Array => {
+    const frame = new Uint8Array(payload.length + 3);
+    frame.set([STX]);
+    frame.set(payload, 1);
+    frame.set([ETX, xorOf(payload) ^ ETX], payload.length + 1);
+
+    return frame;
+};

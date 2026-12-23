@@ -40,6 +40,16 @@ describe("command frame", () => {
     });
 });
 
+describe("large command frame", () => {
+    it("encodes a payload of one megabyte", () => {
+        const payload = new Uint8Array(1024 * 1024).fill(0x41);
+        const frame = encodeCommand(payload);
+
+        expect(frame).toHaveLength(payload.length + 3);
+        expect([...frame.subarray(-3)]).toStrictEqual([0x41, 0x03, 0x03]);
+    });
+});
+
 describe("LRC", () => {
     it("is zero without bytes", () => {
         expect(xorOf([])).toBe(0);
