@@ -14,6 +14,7 @@ import {
 import type Transbank from "../../../src/index";
 import type { PosSimulator } from "../../support/posSimulator";
 import type { Tracked } from "../../support/characterization";
+import { callUntyped } from "../../support/untyped";
 
 const COMMERCE = 597029414303;
 const DEBIT_WITHOUT_VOUCHER =
@@ -218,6 +219,24 @@ describe("Autoservicio characterization - multicode sale - commerce codes", () =
 
             await multicodeSale(
                 [1000, "123456", 0],
+                "0270|1000|123456|0|0|",
+                DEBIT_WITHOUT_VOUCHER
+            );
+        }
+    );
+
+    it.failing(
+        "sends an empty commerce code when a JavaScript caller omits it",
+        async () => {
+            const { pos, sim } = await connectAutoservicio();
+
+            await completeSale(
+                sim,
+                track(
+                    Promise.resolve(
+                        callUntyped(pos, "multicodeSale", 1000, "123456")
+                    )
+                ),
                 "0270|1000|123456|0|0|",
                 DEBIT_WITHOUT_VOUCHER
             );
