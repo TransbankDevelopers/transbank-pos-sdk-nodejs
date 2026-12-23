@@ -151,6 +151,21 @@ describe("POSBase connection state", () => {
     });
 });
 
+describe("POSBase sales detail callback", () => {
+    it("finishes when the callback returns a truthy value", async () => {
+        const { pos, sim } = await connectIntegrado();
+
+        const pending = track(pos.send("0260|1|", true, () => 1));
+        await sim.expectCommand("0260|1|");
+        await sim.sendAck();
+        await sim.sendResponse(DETAIL_SALE);
+        await sim.expectAck();
+
+        await expect(pending).resolves.toBe(DETAIL_SALE);
+        await finish(pos, sim);
+    });
+});
+
 describe("POSBase debug output", () => {
     it("writes debug messages to the configured logger", () => {
         const pos = new Transbank.POSIntegrado();

@@ -444,9 +444,9 @@ export default class POSBase extends EventEmitter {
                     }, this.posTimeout);
 
                     if (typeof callback === "function") {
-                        const isFinished = callback(response, data);
+                        const isFinished = Boolean(callback(response, data));
 
-                        if (isFinished === true) {
+                        if (isFinished) {
                             clearTimeout(responseTimeout);
                             this.waiting = false;
                             resolve(data);
