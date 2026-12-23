@@ -239,7 +239,9 @@ export class Session {
     }
 
     private publish(event: SessionEvent): void {
-        for (const listener of [...this.listeners]) {
+        const currentListeners = Array.from(this.listeners);
+
+        for (const listener of currentListeners) {
             listener(event);
         }
     }

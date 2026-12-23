@@ -120,6 +120,26 @@ describe("session exchange", () => {
         expect(events).toStrictEqual([]);
     });
 
+    it("does not deliver the current event to a listener added by another", async () => {
+        const { session, transport } = await openSession();
+        const late: string[] = [];
+
+        const recordLate = (event: SessionEvent): void => {
+            late.push(describeEvent(event));
+        };
+
+        session.subscribe(() => {
+            session.subscribe(recordLate);
+        });
+
+        transport.receive(buildResponseFrame("0810|00"));
+        const duringFirst = late.splice(0);
+        transport.receive(Uint8Array.of(ACK));
+
+        expect(duringFirst).toStrictEqual([]);
+        expect(late).toStrictEqual(["ack"]);
+    });
+
     it("lets a listener send the next command", async () => {
         const { session, transport } = await openSession();
 
