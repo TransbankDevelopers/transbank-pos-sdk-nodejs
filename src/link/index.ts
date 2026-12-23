@@ -196,7 +196,7 @@ export class Session {
             this.logger.debug("no ACK in time");
             const outputs = this.protocol.ackTimedOut();
 
-            if (this.protocol.isAwaitingAck()) {
+            if (outputs.some(({ type }) => type === "transmit")) {
                 this.logger.debug("command retransmitted");
             }
 

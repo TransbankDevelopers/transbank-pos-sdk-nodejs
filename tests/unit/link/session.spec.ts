@@ -206,6 +206,21 @@ describe("session ACK timer", () => {
         ]);
     });
 
+    it("keeps a sale response that is arriving when the timer expires", async () => {
+        const { session, transport, clock, events, logger } =
+            await openSession();
+        const response = buildResponseFrame("0210|00");
+        send(session, SALE, NOT_REPEATABLE);
+        transport.receive(response.subarray(0, 5));
+
+        clock.advance(ACK_TIMEOUT_MS);
+        transport.receive(response.subarray(5));
+
+        expect(events).toStrictEqual(["frame 0210|00"]);
+        expect(transport.writes).toStrictEqual([commandHex(SALE), ACK_HEX]);
+        expect(logger.entries).not.toContain("debug command retransmitted");
+    });
+
     it("stops when the ACK arrives", async () => {
         const { session, transport, clock } = await openSession();
         send(session, "0100");

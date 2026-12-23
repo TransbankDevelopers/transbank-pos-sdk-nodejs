@@ -59,6 +59,8 @@ export class Protocol {
 
     private pending: PendingCommand | null = null;
 
+    private hasFrameFromBeforeCommand = false;
+
     constructor({ ackRetries, responseLrc }: ProtocolConfig) {
         if (!Number.isInteger(ackRetries) || ackRetries < 0) {
             throw new RangeError("ackRetries must be a non-negative integer.");
@@ -82,6 +84,7 @@ export class Protocol {
             retriesLeft: this.ackRetries,
             retransmitOnAckTimeout
         };
+        this.hasFrameFromBeforeCommand = this.decoder.isReceivingFrame();
 
         return [transmit(frame.slice()), { type: "armAckTimer" }];
     }
@@ -95,7 +98,13 @@ export class Protocol {
             return [];
         }
 
-        this.decoder.reset();
+        if (this.decoder.isReceivingFrame()) {
+            if (!this.hasFrameFromBeforeCommand) {
+                return [{ type: "armAckTimer" }];
+            }
+
+            this.frameTimedOut();
+        }
 
         if (!this.pending.retransmitOnAckTimeout) {
             return this.giveUp("ackTimeout");
@@ -106,6 +115,7 @@ export class Protocol {
 
     frameTimedOut(): void {
         this.decoder.reset();
+        this.hasFrameFromBeforeCommand = false;
     }
 
     receive(bytes: Uint8Array): Output[] {
@@ -113,6 +123,10 @@ export class Protocol {
 
         for (const byte of bytes) {
             const decoded = this.decoder.push(byte);
+
+            if (!this.decoder.isReceivingFrame()) {
+                this.hasFrameFromBeforeCommand = false;
+            }
 
             if (decoded !== null) {
                 outputs.push(...this.handle(decoded));

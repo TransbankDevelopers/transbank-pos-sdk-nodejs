@@ -407,6 +407,79 @@ describe("protocol partial frames", () => {
     });
 });
 
+describe("protocol ACK timeout during a response", () => {
+    it("keeps the response of a sale whose ACK was lost", () => {
+        const protocol = createProtocol();
+        const response = buildResponseFrame("0210|00");
+        protocol.send(bytesOf("0200|1000|1|0|0"), NOT_REPEATABLE);
+        protocol.receive(response.subarray(0, 5));
+
+        const timedOut = protocol.ackTimedOut();
+        const outputs = protocol.receive(response.subarray(5));
+
+        expect(timedOut).toStrictEqual([{ type: "armAckTimer" }]);
+        expect(outputs).toStrictEqual([sendAck, frameEvent("0210|00")]);
+    });
+
+    it("waits for the response instead of repeating the command", () => {
+        const protocol = createProtocol(1);
+        protocol.send(bytesOf("0800"), REPEATABLE);
+        protocol.receive(buildResponseFrame("0810|00").subarray(0, 5));
+
+        const whileReceiving = protocol.ackTimedOut();
+        protocol.frameTimedOut();
+        const afterDiscarding = protocol.ackTimedOut();
+
+        expect(whileReceiving).toStrictEqual([{ type: "armAckTimer" }]);
+        expect(afterDiscarding).toStrictEqual(transmission("0800"));
+    });
+
+    it("keeps a response that starts after an older frame ends", () => {
+        const protocol = createProtocol();
+        const older = buildResponseFrame("0510|00");
+        const response = buildResponseFrame("0210|00");
+        protocol.receive(older.subarray(0, 5));
+        protocol.send(bytesOf("0200|1000|1|0|0"), NOT_REPEATABLE);
+        protocol.receive(older.subarray(5));
+        protocol.receive(response.subarray(0, 5));
+
+        protocol.ackTimedOut();
+        const outputs = protocol.receive(response.subarray(5));
+
+        expect(outputs).toStrictEqual([sendAck, frameEvent("0210|00")]);
+    });
+
+    it("keeps a response that starts after an older frame is discarded", () => {
+        const protocol = createProtocol();
+        const response = buildResponseFrame("0210|00");
+        protocol.receive(Uint8Array.of(STX));
+        protocol.send(bytesOf("0200|1000|1|0|0"), NOT_REPEATABLE);
+        protocol.frameTimedOut();
+        protocol.receive(response.subarray(0, 5));
+
+        protocol.ackTimedOut();
+        const outputs = protocol.receive(response.subarray(5));
+
+        expect(outputs).toStrictEqual([sendAck, frameEvent("0210|00")]);
+    });
+
+    it("keeps a response that starts in the same read as the end of an older frame", () => {
+        const protocol = createProtocol();
+        const older = buildResponseFrame("0510|00");
+        const response = buildResponseFrame("0210|00");
+        protocol.receive(older.subarray(0, 5));
+        protocol.send(bytesOf("0200|1000|1|0|0"), NOT_REPEATABLE);
+        protocol.receive(
+            Buffer.concat([older.subarray(5), response.subarray(0, 5)])
+        );
+
+        protocol.ackTimedOut();
+        const outputs = protocol.receive(response.subarray(5));
+
+        expect(outputs).toStrictEqual([sendAck, frameEvent("0210|00")]);
+    });
+});
+
 describe("protocol stray STX", () => {
     it("receives the ACK of the retransmission", () => {
         const protocol = createProtocol();
