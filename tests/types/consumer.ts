@@ -13,9 +13,13 @@ const printPort = (port: Transbank.PortInfo): string => port.path;
 const readKeys = async (): Promise<Transbank.LoadKeysResponse> =>
     integrado.loadKeys();
 
+const messages: (string | null)[] = [];
+
 const onIntermediate: Transbank.IntermediateCallback = (
     response: Transbank.IntermediateResponse
-) => response.responseMessage;
+) => {
+    messages.push(response.responseMessage);
+};
 
 const detailTotal = (details: Transbank.SaleDetail[]): number =>
     details.reduce((total, detail) => total + (detail.amount ?? 0), 0);
