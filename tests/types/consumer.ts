@@ -22,6 +22,9 @@ const detailTotal = (details: Transbank.SaleDetail[]): number =>
 
 const lastSaleText = (): Promise<string> => integrado.send("0250|");
 
+const silentLogger: Transbank.DebugLogger = { log: () => undefined };
+integrado.logger = silentLogger;
+
 export type RefundNeedsOperationId = Expect<
     RequiresArgument<Transbank.POSIntegrado["refund"]>
 >;
