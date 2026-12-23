@@ -10,7 +10,7 @@ Resultado de la fase 1 de la migración a TypeScript. Los e2e del comportamiento
 npx jest tests/characterization
 ```
 
-El simulador (`tests/support/posSimulator.js`) usa tiempos falsos. Cada envío avanza 100 ms, el intervalo de silencio con el que el parser `InterByteTimeoutParser` del SDK JS da una trama por terminada.
+El simulador (`tests/support/posSimulator.ts`) usa tiempos falsos. Cada envío avanza 100 ms, el intervalo de silencio con el que el parser `InterByteTimeoutParser` del SDK JS da una trama por terminada.
 
 ## Resumen
 
@@ -125,7 +125,7 @@ Los tests verifican el valor que devuelve hoy el SDK JS. Estas diferencias se re
 
 ## Pruebas con un POS real
 
-`tests/hardware/pos.hardware.js` tiene 23 tests y se ejecuta con `npm run test:hardware` (ver el README).
+`tests/hardware/pos.hardware.ts` tiene 23 tests y se ejecuta con `npm run test:hardware` (ver el README).
 
 - Los tests de comandos que el SDK JS no tiene (`multicodeLastSale`, `multicodeSalesDetail`) quedan `it.failing`.
 - El resto se escribió con el comportamiento esperado, sin marcar. Sus resultados contra el POS real completan esta caracterización.
