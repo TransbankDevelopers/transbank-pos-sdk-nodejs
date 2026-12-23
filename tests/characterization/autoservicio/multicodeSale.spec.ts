@@ -230,13 +230,11 @@ describe("Autoservicio characterization - multicode sale - commerce codes", () =
         async () => {
             const { pos, sim } = await connectAutoservicio();
 
+            const sale = callUntyped(pos, "multicodeSale", 1000, "123456");
+
             await completeSale(
                 sim,
-                track(
-                    Promise.resolve(
-                        callUntyped(pos, "multicodeSale", 1000, "123456")
-                    )
-                ),
+                track(Promise.resolve(sale)),
                 "0270|1000|123456|0|0|",
                 DEBIT_WITHOUT_VOUCHER
             );

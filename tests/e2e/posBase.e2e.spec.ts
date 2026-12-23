@@ -44,7 +44,9 @@ describe.each(models)("%s", (title, createPos) => {
         it("checks connection with error result", async () => {
             const pos = createPos();
 
-            await expect(pos.poll()).rejects.toThrow(
+            const pollPromise = pos.poll();
+
+            await expect(pollPromise).rejects.toThrow(
                 "You have to connect to a POS"
             );
         });
