@@ -18,6 +18,7 @@ const startLoadKeys = async () => {
     const { pos, sim } = await connectAutoservicio();
     const loadKeys = track(pos.loadKeys());
     await sim.expectCommand("0800");
+
     return { pos, sim, loadKeys };
 };
 

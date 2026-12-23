@@ -31,6 +31,7 @@ export default class POSAutoservicio extends POSBase {
 
         if (functionCode === FUNCTION_CODE_MULTICODE_SALE_REQUEST) {
             const code = commerceCode || "0";
+
             return `${functionCode}|${amount}|${ticket}|${voucherStr}|${statusStr}|${code}`;
         }
 
@@ -51,6 +52,7 @@ export default class POSAutoservicio extends POSBase {
             sendVoucher,
             sendStatus
         );
+
         return this.send(command, true, callback).then((data) => {
             return this.saleResponse(data);
         });
@@ -72,6 +74,7 @@ export default class POSAutoservicio extends POSBase {
             sendStatus,
             commerceCode
         );
+
         return this.send(command, true, callback).then((data) => {
             return this.multicodeSaleResponse(data);
         });
@@ -79,6 +82,7 @@ export default class POSAutoservicio extends POSBase {
 
     getLastSale(sendVoucher = false) {
         const voucher = sendVoucher ? "1" : "0";
+
         return this.send(`0250|${voucher}`).then((data) => {
             try {
                 return this.saleResponse(data);
@@ -94,6 +98,7 @@ export default class POSAutoservicio extends POSBase {
         return this.send(`1200`).then((data) => {
             const chunks = data.split("|");
             const responseCode = parseNumber(chunks[1]);
+
             return {
                 functionCode: parseFunctionCode(chunks),
                 responseCode: responseCode,
@@ -112,9 +117,11 @@ export default class POSAutoservicio extends POSBase {
 
     closeDay(sendVoucher = false) {
         const voucher = sendVoucher ? "1" : "0";
+
         return this.send(`0500|${voucher}`).then((data) => {
             const chunks = data.split("|");
             const responseCode = parseNumber(chunks[1]);
+
             return {
                 functionCode: normalizeEmptyField(chunks[0]),
                 responseCode: responseCode,
@@ -137,6 +144,7 @@ export default class POSAutoservicio extends POSBase {
         return this.send("0080").then((data) => {
             const chunks = data.split("|");
             const responseCode = parseNumber(chunks[1]);
+
             return {
                 functionCode: normalizeEmptyField(chunks[0]),
                 responseCode: responseCode,

@@ -50,6 +50,7 @@ const details = async (printOnPos, command, frames) => {
     expect(salesDetail.state.settled).toBe(true);
     await disconnect(pos);
     await sim.assertNoMoreWrites();
+
     return salesDetail;
 };
 
@@ -63,6 +64,7 @@ const multicodeDetails = async (printOnPos, command, frames) => {
     await sim.elapse(SECOND_END_FRAME_WINDOW_MS);
 
     expect(salesDetail.state.settled).toBe(true);
+
     return salesDetail;
 };
 

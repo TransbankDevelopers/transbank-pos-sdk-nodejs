@@ -13,6 +13,7 @@ const TERMINAL_ID = "TEST7500";
 const createConnectedPos = async (createPos) => {
     const pos = createPos();
     await connectWithPollAck(pos);
+
     return pos;
 };
 

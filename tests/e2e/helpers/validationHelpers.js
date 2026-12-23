@@ -77,6 +77,7 @@ const validateAccountFields = (
 const validateVoucherContent = (voucher, expectedLines) => {
     expect(voucher.every((line) => line.length === 40)).toBe(true);
     const voucherText = voucher.join("\n");
+
     expectedLines.forEach((expectedLine) => {
         expect(voucherText).toContain(expectedLine);
     });

@@ -19,6 +19,7 @@ const startRefund = async (operationId, command) => {
     const { pos, sim } = await connectIntegrado();
     const pending = track(pos.refund(operationId));
     await sim.expectCommand(command);
+
     return { pos, sim, pending };
 };
 
@@ -31,6 +32,7 @@ const refund = async (operationId, command, response) => {
 
     await disconnect(pos);
     await sim.assertNoMoreWrites();
+
     return pending;
 };
 

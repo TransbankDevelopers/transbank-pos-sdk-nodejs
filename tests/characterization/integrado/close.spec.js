@@ -14,6 +14,7 @@ describe("Integrado characterization - close batch", () => {
         const { pos, sim } = await connectIntegrado();
         const closeBatch = track(pos.closeDay());
         await sim.expectCommand("0500||");
+
         return { pos, sim, closeBatch };
     };
 
@@ -26,6 +27,7 @@ describe("Integrado characterization - close batch", () => {
 
         await disconnect(pos);
         await sim.assertNoMoreWrites();
+
         return pending;
     };
 

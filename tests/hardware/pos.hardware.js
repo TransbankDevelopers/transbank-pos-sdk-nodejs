@@ -51,6 +51,7 @@ const logDetail = (detail) => log("venta del detalle", detail);
 
 const parseInteger = (name) => {
     const value = env[name] ?? "";
+
     if (!/^\d+$/.test(value)) {
         throw new Error(`${name} debe ser un entero positivo, no "${value}"`);
     }
@@ -73,6 +74,7 @@ const open = async (timeoutMs) => {
     opened.push(pos);
     pos.posTimeout = timeoutMs;
     await pos.connect(port, baudRate());
+
     return pos;
 };
 

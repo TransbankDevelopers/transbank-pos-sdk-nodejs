@@ -191,6 +191,7 @@ const handleGetLastSale = async function () {
         const sendVoucher = await askYesNo(
             "¿Desea incluir voucher en la respuesta?"
         );
+
         await pos
             .getLastSale(sendVoucher)
             .then((response) =>
@@ -199,6 +200,7 @@ const handleGetLastSale = async function () {
             .catch((error) =>
                 console.log("Error al obtener última venta:", error)
             );
+
         return;
     }
 
@@ -233,6 +235,7 @@ const handleCloseDay = async function () {
         const sendVoucher = await askYesNo(
             "¿Desea incluir voucher de cierre en la respuesta?"
         );
+
         await pos
             .closeDay(sendVoucher)
             .then((response) => {
@@ -241,6 +244,7 @@ const handleCloseDay = async function () {
             .catch((error) => {
                 console.log("Error al cerrar el día:", error);
             });
+
         return;
     }
 
@@ -270,16 +274,19 @@ const handleClosePort = async function () {
 
     if (result) {
         console.log("Puerto desconectado");
+
         return CLOSE_PORT;
     }
 
     console.log("No se logro cerrar el puerto");
+
     return null;
 };
 
 const handleExit = async function () {
     console.log("Saliendo...");
     await pos.disconnect();
+
     return EXIT_CODE;
 };
 
@@ -288,6 +295,7 @@ const executeOption = async function (option) {
 
     if (!handler) {
         console.log("Opción no válida. Inténtalo de nuevo.");
+
         return;
     }
 
@@ -301,8 +309,10 @@ const executeConnectionOption = async function (option) {
 
         case "listPort": {
             const portList = await pos.listPorts();
+
             if (portList.length === 0) {
                 console.log("No hay puertos disponibles");
+
                 return;
             }
 
@@ -313,6 +323,7 @@ const executeConnectionOption = async function (option) {
 
                 if (result) {
                     console.log("Puerto conectado");
+
                     return PORT_OPEN;
                 }
             } catch (error) {
@@ -326,6 +337,7 @@ const executeConnectionOption = async function (option) {
         case "exit":
             console.log("Saliendo...");
             await pos.disconnect();
+
             return EXIT_CODE;
 
         default:
@@ -421,6 +433,7 @@ const multicodeSaleOperation = async function () {
             .catch((error) => {
                 console.log("Error en la venta multicódigo:", error);
             });
+
         return;
     }
 
@@ -455,6 +468,7 @@ const refundOperation = async function () {
             .catch((error) => {
                 console.log("Error en la devolución:", error);
             });
+
         return;
     }
 

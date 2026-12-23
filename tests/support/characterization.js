@@ -12,10 +12,12 @@ const createPos = (model) =>
 
 const track = (promise) => {
     const state = { settled: false, value: undefined, error: undefined };
+
     const tracked = promise.then(
         (value) => {
             state.settled = true;
             state.value = value;
+
             return value;
         },
         (error) => {
@@ -24,7 +26,9 @@ const track = (promise) => {
             throw error;
         }
     );
+
     tracked.catch(() => undefined);
+
     return Object.assign(tracked, { state });
 };
 
@@ -69,6 +73,7 @@ function setupCharacterization() {
         await sim.expectCommand("0100");
         await sim.sendAck();
         await connecting;
+
         return { pos, sim };
     };
 

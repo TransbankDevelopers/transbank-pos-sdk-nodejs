@@ -12,9 +12,11 @@ export const normalizeEmptyField = (
 
     if (trim) {
         const trimmedValue = value.trim();
+
         if (trimmedValue === "") {
             return null;
         }
+
         return trimmedValue;
     }
 

@@ -1,6 +1,7 @@
 import Transbank from "transbank-pos-sdk";
 
 type Expect<T extends true> = T;
+
 type RequiresArgument<F extends (...args: never[]) => unknown> =
     [] extends Parameters<F> ? false : true;
 

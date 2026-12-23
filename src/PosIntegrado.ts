@@ -23,6 +23,7 @@ export default class POSIntegrado extends POSBase {
         return this.send("0500||").then((data) => {
             const chunks = data.split("|");
             const responseCode = parseNumber(chunks[1]);
+
             return {
                 functionCode: parseFunctionCode(chunks),
                 responseCode: responseCode,
@@ -51,6 +52,7 @@ export default class POSIntegrado extends POSBase {
         return this.send("0700||").then((data) => {
             const chunks = data.split("|");
             const responseCode = parseNumber(chunks[1]);
+
             return {
                 functionCode: parseFunctionCode(chunks),
                 responseCode: responseCode,
@@ -72,6 +74,7 @@ export default class POSIntegrado extends POSBase {
                 typeof printOnPos !== "string"
             ) {
                 reject(new Error("printOnPos must be of type boolean."));
+
                 return;
             }
 
@@ -85,6 +88,7 @@ export default class POSIntegrado extends POSBase {
                 this.send(`0260|${print}|`, false)
                     .then(() => resolve(true))
                     .catch(reject);
+
                 return;
             }
 
@@ -131,9 +135,11 @@ export default class POSIntegrado extends POSBase {
         }
 
         const truncatedOperationId = operationId.toString().slice(0, 6);
+
         return this.send(`1200|${truncatedOperationId}|`).then((data) => {
             const chunks = data.split("|");
             const responseCode = parseNumber(chunks[1]);
+
             return {
                 functionCode: parseFunctionCode(chunks),
                 responseCode: responseCode,
@@ -190,6 +196,7 @@ export default class POSIntegrado extends POSBase {
             sendStatus,
             sendVoucher
         );
+
         return this.send(command, true, callback).then((data) => {
             return this.saleResponse(data);
         });
@@ -211,6 +218,7 @@ export default class POSIntegrado extends POSBase {
             sendVoucher,
             commerceCode
         );
+
         return this.send(command, true, callback).then((data) => {
             return this.multicodeSaleResponse(data);
         });

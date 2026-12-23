@@ -54,6 +54,7 @@ const runSale = async (args, command, response) => {
     const result = await sale;
     await disconnect(pos);
     await sim.assertNoMoreWrites();
+
     return result;
 };
 
@@ -69,6 +70,7 @@ const attemptSale = async (sim, pos, amount, ticket) => {
         Promise.resolve().then(() => pos.sale(amount, ticket))
     );
     await sim.elapse(0);
+
     return { attempt };
 };
 
@@ -256,6 +258,7 @@ describe("Integrado characterization - sale - intermediate messages", () => {
             );
             await sim.expectCommand(legacySaleCommand(1200, "ABC123", 1, 1));
             await sim.sendAck();
+
             for (const payload of [
                 "0900|84",
                 "0900|83",
@@ -264,6 +267,7 @@ describe("Integrado characterization - sale - intermediate messages", () => {
             ]) {
                 await sim.sendResponse(payload);
             }
+
             await sim.sendResponse(DEBIT_RESPONSE);
             await sim.expectAck();
 
@@ -287,9 +291,11 @@ describe("Integrado characterization - sale - intermediate messages", () => {
         );
         await sim.expectCommand(legacySaleCommand(1200, "ABC123", 0, 1));
         await sim.sendAck();
+
         for (const payload of ["0900|84", "0900|", "0900|abc", "0900|82"]) {
             await sim.sendResponse(payload);
         }
+
         await sim.sendResponse(DEBIT_RESPONSE);
         await sim.expectAck();
 
@@ -538,6 +544,7 @@ describe("Integrado characterization - sale - real POS intermediates and signatu
         );
         await sim.expectCommand(legacySaleCommand(10000, "NODE04", 0, 1));
         await sim.sendAck();
+
         for (const payload of [
             "0900|78|",
             "0900|80|",
@@ -547,6 +554,7 @@ describe("Integrado characterization - sale - real POS intermediates and signatu
         ]) {
             await sim.sendResponse(payload);
         }
+
         await sim.sendResponse(REAL_POS_CREDIT_WITHOUT_VOUCHER);
         await sim.expectAck();
 

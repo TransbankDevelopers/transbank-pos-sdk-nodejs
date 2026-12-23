@@ -115,6 +115,7 @@ export default class POSBase extends EventEmitter {
                         : `{0x${char.toString(16).padStart(2, "0")}}`;
             }
         });
+
         return printableString;
     }
 
@@ -131,6 +132,7 @@ export default class POSBase extends EventEmitter {
                         "Another connect command was already sent and it is still waiting"
                     )
                 );
+
                 return;
             }
 
@@ -138,6 +140,7 @@ export default class POSBase extends EventEmitter {
                 this.debug(
                     "Trying to connect to a port while its already connected. Disconnecting... "
                 );
+
                 this.disconnect()
                     .then(() => {
                         resolve(this.connect(portName, baudRate));
@@ -145,7 +148,9 @@ export default class POSBase extends EventEmitter {
                     .catch(() => {
                         resolve(this.connect(portName, baudRate));
                     });
+
                 this.connecting = false;
+
                 return;
             }
 
@@ -164,6 +169,7 @@ export default class POSBase extends EventEmitter {
                     reject(new Error("Could not open serial connection..."));
                 }
             });
+
             const parser = port.pipe(
                 new InterByteTimeoutParser({ interval: 100 })
             );
@@ -174,6 +180,7 @@ export default class POSBase extends EventEmitter {
 
                 if (this.itsAnACK(data)) {
                     this.ackCallback(data);
+
                     return;
                 }
 
@@ -185,6 +192,7 @@ export default class POSBase extends EventEmitter {
             port.on("open", () => {
                 this.debug("Port opened");
                 this.connected = true;
+
                 this.poll()
                     .then(() => {
                         this.currentPort = portName;
@@ -195,9 +203,11 @@ export default class POSBase extends EventEmitter {
                         this.connected = false;
                         this.waiting = false;
                         this.currentPort = null;
+
                         if (this.port?.isOpen) {
                             await this.disconnect();
                         }
+
                         reject(e);
                     });
             });
@@ -217,8 +227,10 @@ export default class POSBase extends EventEmitter {
     disconnect(): Promise<boolean> {
         return new Promise((resolve, reject) => {
             const port = this.port;
+
             if (!port?.isOpen) {
                 resolve(true);
+
                 return;
             }
 
@@ -241,6 +253,7 @@ export default class POSBase extends EventEmitter {
             this.debug(
                 "It is already trying to connect. Please wait for it to finish"
             );
+
             return false;
         }
 
@@ -248,9 +261,11 @@ export default class POSBase extends EventEmitter {
 
         for (const port of ports) {
             this.debug("Trying to connect to " + port.path);
+
             try {
                 await this.connect(port.path, baudrate);
                 this.connecting = false;
+
                 return port;
             } catch (e) {
                 this.debug("Error to connect " + port.path);
@@ -260,6 +275,7 @@ export default class POSBase extends EventEmitter {
 
         this.connecting = false;
         this.debug("Autoconnection failed");
+
         return false;
     }
 
@@ -268,16 +284,19 @@ export default class POSBase extends EventEmitter {
         waitResponse: false,
         callback?: SendCallback | null
     ): Promise<true>;
+
     send(
         payload: string,
         waitResponse?: true,
         callback?: SendCallback | null
     ): Promise<string>;
+
     send(
         payload: string,
         waitResponse?: boolean,
         callback?: SendCallback | null
     ): Promise<string | true>;
+
     send(
         payload: string,
         waitResponse = true,
@@ -291,16 +310,20 @@ export default class POSBase extends EventEmitter {
                             payload.toString()
                     )
                 );
+
                 return;
             }
+
             if (this.waiting === true) {
                 reject(
                     new Error(
                         "Another message was already sent and it is still waiting for a response from the POS"
                     )
                 );
+
                 return;
             }
+
             this.waiting = true;
 
             const timeout = setTimeout(() => {
@@ -317,6 +340,7 @@ export default class POSBase extends EventEmitter {
 
             this.ackCallback = () => {
                 clearTimeout(timeout);
+
                 if (!waitResponse) {
                     clearTimeout(responseTimeout);
                     this.waiting = false;
@@ -355,6 +379,7 @@ export default class POSBase extends EventEmitter {
                     if (typeof callback === "function") {
                         callback(this.intermediateResponse(response), data);
                     }
+
                     return;
                 }
 
@@ -367,15 +392,19 @@ export default class POSBase extends EventEmitter {
                             )
                         );
                     }, this.posTimeout);
+
                     if (typeof callback === "function") {
                         const isFinished = callback(response, data);
+
                         if (isFinished) {
                             clearTimeout(responseTimeout);
                             this.waiting = false;
                             resolve(response);
                         }
+
                         return;
                     }
+
                     clearTimeout(responseTimeout);
                 }
 
@@ -405,6 +434,7 @@ export default class POSBase extends EventEmitter {
         return this.send("0800").then((data) => {
             const chunks = data.split("|");
             const responseCode = parseNumber(chunks[1]);
+
             return {
                 functionCode: normalizeEmptyField(chunks[0]),
                 responseCode: responseCode,
@@ -419,6 +449,7 @@ export default class POSBase extends EventEmitter {
 
     intermediateResponse(payload: string): IntermediateResponse {
         const chunks = payload.split("|");
+
         return {
             responseCode: parseNumber(chunks[1]),
             responseMessage: this.getResponseMessage(parseNumber(chunks[1])),

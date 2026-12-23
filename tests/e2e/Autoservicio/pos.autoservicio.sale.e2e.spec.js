@@ -23,6 +23,7 @@ const {
 const createConnectedPos = async (suite) => {
     const pos = suite.createAutoservicio();
     await connectWithPollAck(pos);
+
     return pos;
 };
 
@@ -119,6 +120,7 @@ describe("POS Autoservicio - Debit sale transaction", () => {
         validateAccountFields(response, "DB", "P", 3331, "00-00-00", "331");
     });
 });
+
 describe("POS Autoservicio - Credit sale transaction", () => {
     const suite = setupSuiteContext();
 

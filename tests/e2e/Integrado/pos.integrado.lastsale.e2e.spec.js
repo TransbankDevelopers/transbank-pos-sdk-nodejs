@@ -15,6 +15,7 @@ const {
 const createConnectedPos = async (suite) => {
     const pos = suite.createIntegrado();
     await connectWithPollAck(pos);
+
     return pos;
 };
 

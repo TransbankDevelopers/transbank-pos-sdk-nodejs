@@ -24,6 +24,7 @@ const DEBIT_VOUCHER_LINES = [
 
 const expectVoucherText = (response, lines) => {
     const text = response.printingField.join("");
+
     for (const expected of lines) {
         expect(text).toContain(expected);
     }
