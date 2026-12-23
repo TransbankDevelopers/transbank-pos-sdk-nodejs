@@ -53,6 +53,11 @@ const intermediateEvent = (payload: string): Output => ({
     event: { type: "intermediate", payload: bytesOf(payload) }
 });
 
+const armFrameTimer: Output = { type: "armFrameTimer" };
+
+const withoutFrameTimers = (outputs: Output[]): Output[] =>
+    outputs.filter(({ type }) => type !== "armFrameTimer");
+
 const unacknowledged = (reason: "nack" | "ackTimeout"): Output => ({
     type: "event",
     event: { type: "unacknowledged", reason }
@@ -91,7 +96,7 @@ const publishesFramesSplitAnywhere = (
                 protocol.receive(chunk)
             );
 
-            expect(outputs).toStrictEqual(
+            expect(withoutFrameTimers(outputs)).toStrictEqual(
                 sent.flatMap((payload) => [
                     sendAck,
                     {
@@ -122,7 +127,7 @@ const recoversFromNoise = fc.property(
     (noise) => {
         const protocol = createProtocol();
         protocol.receive(noise);
-        protocol.discardPartialFrame();
+        protocol.frameTimedOut();
 
         const outputs = protocol.receive(buildResponseFrame("0810|00"));
 
@@ -270,7 +275,7 @@ describe("protocol frames", () => {
         const first = protocol.receive(frame.subarray(0, 5));
         const second = protocol.receive(frame.subarray(5));
 
-        expect(first).toStrictEqual([]);
+        expect(first).toStrictEqual([armFrameTimer]);
         expect(second).toStrictEqual([sendAck, frameEvent("0810|00")]);
     });
 
@@ -331,21 +336,39 @@ describe("protocol frames split across reads", () => {
 });
 
 describe("protocol partial frames", () => {
-    it("reports a frame in progress until it ends or is discarded", () => {
+    it("asks for the frame timer after each read that leaves a frame open", () => {
         const protocol = createProtocol();
-        protocol.receive(buildResponseFrame("0810").subarray(0, 3));
-        expect(protocol.isReceivingFrame()).toBe(true);
+        const frame = buildResponseFrame("0810");
 
-        protocol.discardPartialFrame();
+        const first = protocol.receive(frame.subarray(0, 3));
+        const second = protocol.receive(frame.subarray(3, 5));
+        const last = protocol.receive(frame.subarray(5));
 
-        expect(protocol.isReceivingFrame()).toBe(false);
+        expect(first).toStrictEqual([armFrameTimer]);
+        expect(second).toStrictEqual([armFrameTimer]);
+        expect(last).toStrictEqual([sendAck, frameEvent("0810")]);
     });
 
-    it("completes the next command after discarding a partial response", () => {
+    it("asks for the frame timer when a read ends with the start of a frame", () => {
+        const read = Buffer.concat([
+            buildResponseFrame("0810"),
+            buildResponseFrame("0210").subarray(0, 2)
+        ]);
+
+        const outputs = createProtocol().receive(read);
+
+        expect(outputs).toStrictEqual([
+            sendAck,
+            frameEvent("0810"),
+            armFrameTimer
+        ]);
+    });
+
+    it("completes the next command after a partial response times out", () => {
         const protocol = createProtocol();
         protocol.receive(buildResponseFrame("0810|00").subarray(0, 5));
         protocol.finish();
-        protocol.discardPartialFrame();
+        protocol.frameTimedOut();
         protocol.send(bytesOf("0200|1000|1|0|0"), NOT_REPEATABLE);
 
         const ack = protocol.receive(Uint8Array.of(ACK));
@@ -355,17 +378,29 @@ describe("protocol partial frames", () => {
         expect(response).toStrictEqual([sendAck, frameEvent("0210|00")]);
     });
 
-    it("keeps the pending command when a partial frame is discarded", () => {
+    it("keeps the pending command when a partial frame times out", () => {
         const protocol = createProtocol();
         protocol.send(bytesOf("0800"), REPEATABLE);
         protocol.receive(buildResponseFrame("0810").subarray(0, 3));
 
-        protocol.discardPartialFrame();
+        protocol.frameTimedOut();
 
         expect(protocol.isAwaitingAck()).toBe(true);
     });
 
-    it("recovers from any noise once it is discarded", () => {
+    it("ignores the frame timer when the frame already ended", () => {
+        const protocol = createProtocol();
+        const frame = buildResponseFrame("0810");
+        protocol.receive(frame.subarray(0, 3));
+        protocol.receive(frame.subarray(3));
+
+        protocol.frameTimedOut();
+        const outputs = protocol.receive(buildResponseFrame("0210"));
+
+        expect(outputs).toStrictEqual([sendAck, frameEvent("0210")]);
+    });
+
+    it("recovers from any noise once the frame timer expires", () => {
         expect(() => {
             fc.assert(recoversFromNoise);
         }).not.toThrow();
@@ -382,7 +417,7 @@ describe("protocol stray STX", () => {
         const retransmission = protocol.ackTimedOut();
         const outputs = protocol.receive(Uint8Array.of(ACK));
 
-        expect(swallowed).toStrictEqual([]);
+        expect(swallowed).toStrictEqual([armFrameTimer]);
         expect(retransmission).toStrictEqual(transmission("0100"));
         expect(outputs).toStrictEqual([ackEvent]);
     });

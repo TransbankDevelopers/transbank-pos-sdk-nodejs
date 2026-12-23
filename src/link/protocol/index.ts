@@ -28,6 +28,7 @@ export type ProtocolEvent =
 export type Output =
     | { type: "transmit"; bytes: Uint8Array }
     | { type: "armAckTimer" }
+    | { type: "armFrameTimer" }
     | { type: "event"; event: ProtocolEvent };
 
 type PendingCommand = {
@@ -71,14 +72,6 @@ export class Protocol {
         return this.pending !== null;
     }
 
-    isReceivingFrame(): boolean {
-        return this.decoder.isReceivingFrame();
-    }
-
-    discardPartialFrame(): void {
-        this.decoder.reset();
-    }
-
     send(
         payload: Uint8Array,
         { retransmitOnAckTimeout }: SendOptions
@@ -102,13 +95,17 @@ export class Protocol {
             return [];
         }
 
-        this.discardPartialFrame();
+        this.decoder.reset();
 
         if (!this.pending.retransmitOnAckTimeout) {
             return this.giveUp("ackTimeout");
         }
 
         return this.retransmit("ackTimeout");
+    }
+
+    frameTimedOut(): void {
+        this.decoder.reset();
     }
 
     receive(bytes: Uint8Array): Output[] {
@@ -120,6 +117,10 @@ export class Protocol {
             if (decoded !== null) {
                 outputs.push(...this.handle(decoded));
             }
+        }
+
+        if (this.decoder.isReceivingFrame()) {
+            outputs.push({ type: "armFrameTimer" });
         }
 
         return outputs;
