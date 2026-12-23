@@ -19,6 +19,7 @@
     "test:hardware": "jest --config tests/hardware/jest.config.js --runInBand",
     "test:bundle": "jest --config tests/bundle/jest.config.js",
     "test:types": "tsc -p tests/types/tsconfig.json",
+    "lint": "eslint . --max-warnings 0",
     "test:coverage": "jest --coverage"
   },
   "keywords": [
@@ -41,12 +42,18 @@
     "serialport": "13.0.0"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@inquirer/prompts": "10.0.2",
     "@types/node": "24.19.5",
+    "eslint": "10.17.0",
+    "eslint-config-prettier": "10.2.0",
+    "eslint-plugin-prettier": "5.5.7",
+    "globals": "17.15.1",
     "jest": "30.5.2",
     "prettier": "3.10.3",
     "ts-jest": "29.4.15",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0"
   },
   "jest": {
     "testEnvironment": "node",
