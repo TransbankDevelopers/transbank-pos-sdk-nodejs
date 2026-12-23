@@ -1,7 +1,6 @@
 import POSBase, { type IntermediateCallback } from "./PosBase";
 import {
     hasCommerceCode,
-    isMissing,
     normalizeEmptyField,
     parseNumber
 } from "./helpers/fieldParser";
@@ -126,8 +125,8 @@ export default class POSIntegrado extends POSBase {
         });
     }
 
-    refund(operationId: number | string) {
-        if (isMissing(operationId)) {
+    refund(operationId: number | string | undefined) {
+        if (operationId === undefined) {
             throw new Error(
                 "Operation ID not provided when calling refund method."
             );
