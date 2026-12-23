@@ -70,6 +70,11 @@ export class PosSimulator {
         throw new Error("el cliente no abrió el puerto");
     }
 
+    async restart(): Promise<void> {
+        await settle();
+        this.cursor = 0;
+    }
+
     async expectCommand(payload: string): Promise<void> {
         await this.expectBytes(buildCommandFrame(payload), "trama de comando");
     }
