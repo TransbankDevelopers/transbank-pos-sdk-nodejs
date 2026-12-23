@@ -1,0 +1,154 @@
+import { Decoder } from "./decoder";
+import type { Decoded } from "./decoder";
+import { ACK, NACK, encodeCommand } from "./frame";
+import type { ResponseLrc } from "./frame";
+
+export type { ResponseLrc } from "./frame";
+
+const INTERMEDIATE_CODE = "0900";
+const FIELD_SEPARATOR = 0x7c;
+
+export type ProtocolConfig = {
+    ackRetries: number;
+    responseLrc: ResponseLrc;
+};
+
+export type SendOptions = {
+    retransmitOnAckTimeout: boolean;
+};
+
+export type ProtocolEvent =
+    | { type: "ack" }
+    | { type: "frame"; payload: Uint8Array }
+    | { type: "intermediate"; payload: Uint8Array };
+
+export type Output =
+    | { type: "transmit"; bytes: Uint8Array }
+    | { type: "armAckTimer" }
+    | { type: "event"; event: ProtocolEvent };
+
+type PendingCommand = {
+    frame: Uint8Array;
+    retriesLeft: number;
+    retransmitOnAckTimeout: boolean;
+};
+
+type DecodedFrame = Extract<Decoded, { type: "frame" }>;
+
+const transmit = (bytes: Uint8Array): Output => ({ type: "transmit", bytes });
+
+const publish = (event: ProtocolEvent): Output => ({ type: "event", event });
+
+const functionCodeOf = (payload: Uint8Array): string => {
+    const separator = payload.indexOf(FIELD_SEPARATOR);
+    const code = separator === -1 ? payload : payload.subarray(0, separator);
+
+    return Array.from(code, (byte) => String.fromCodePoint(byte))
+        .join("")
+        .trim();
+};
+
+export class Protocol {
+    private readonly decoder: Decoder;
+
+    private readonly ackRetries: number;
+
+    private pending: PendingCommand | null = null;
+
+    constructor({ ackRetries, responseLrc }: ProtocolConfig) {
+        this.decoder = new Decoder(responseLrc);
+        this.ackRetries = ackRetries;
+    }
+
+    isAwaitingAck(): boolean {
+        return this.pending !== null;
+    }
+
+    send(
+        payload: Uint8Array,
+        { retransmitOnAckTimeout }: SendOptions
+    ): Output[] {
+        const frame = encodeCommand(payload);
+        this.pending = {
+            frame,
+            retriesLeft: this.ackRetries,
+            retransmitOnAckTimeout
+        };
+
+        return [transmit(frame), { type: "armAckTimer" }];
+    }
+
+    finish(): void {
+        this.pending = null;
+    }
+
+    ackTimedOut(): Output[] {
+        if (this.pending?.retransmitOnAckTimeout !== true) {
+            this.pending = null;
+
+            return [];
+        }
+
+        return this.retransmit();
+    }
+
+    receive(bytes: Uint8Array): Output[] {
+        const outputs: Output[] = [];
+
+        for (const byte of bytes) {
+            const decoded = this.decoder.push(byte);
+
+            if (decoded !== null) {
+                outputs.push(...this.handle(decoded));
+            }
+        }
+
+        return outputs;
+    }
+
+    private handle(decoded: Decoded): Output[] {
+        switch (decoded.type) {
+            case "ack":
+                this.pending = null;
+
+                return [publish({ type: "ack" })];
+            case "nack":
+                return this.retransmit();
+            case "frame":
+                return this.handleFrame(decoded);
+        }
+    }
+
+    private handleFrame({ payload, lrcIsValid }: DecodedFrame): Output[] {
+        if (functionCodeOf(payload) === INTERMEDIATE_CODE) {
+            this.pending = null;
+
+            return [publish({ type: "intermediate", payload })];
+        }
+
+        if (!lrcIsValid) {
+            return [transmit(Uint8Array.of(NACK))];
+        }
+
+        return [
+            transmit(Uint8Array.of(ACK)),
+            publish({ type: "frame", payload })
+        ];
+    }
+
+    private retransmit(): Output[] {
+        if (this.pending === null) {
+            return [];
+        }
+
+        if (this.pending.retriesLeft === 0) {
+            this.pending = null;
+
+            return [];
+        }
+
+        this.pending.retriesLeft -= 1;
+
+        return [transmit(this.pending.frame), { type: "armAckTimer" }];
+    }
+}
