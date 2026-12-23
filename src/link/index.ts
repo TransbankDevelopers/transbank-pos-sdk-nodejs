@@ -232,7 +232,9 @@ export class Session {
         this.finish();
         this.clearFrameTimer();
         this.protocol.frameTimedOut();
-        this.logger.debug(`port closed${error ? `: ${error.message}` : ""}`);
+        this.logger.debug(
+            error ? `port closed: ${error.message}` : "port closed"
+        );
         this.publish({ type: "disconnected", error });
     }
 
