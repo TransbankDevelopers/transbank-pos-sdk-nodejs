@@ -1,0 +1,26 @@
+import Transbank from "transbank-pos-sdk";
+
+type Expect<T extends true> = T;
+type RequiresArgument<F extends (...args: never[]) => unknown> =
+    [] extends Parameters<F> ? false : true;
+
+const integrado: Transbank.POSIntegrado = new Transbank.POSIntegrado();
+const autoservicio: Transbank.POSAutoservicio = new Transbank.POSAutoservicio();
+
+const printPort = (port: Transbank.PortInfo): string => port.path;
+
+const readKeys = async (): Promise<Transbank.LoadKeysResponse> =>
+    integrado.loadKeys();
+
+const onIntermediate: Transbank.IntermediateCallback = (
+    response: Transbank.IntermediateResponse
+) => response.responseMessage;
+
+const detailTotal = (details: Transbank.SaleDetail[]): number =>
+    details.reduce((total, detail) => total + (detail.amount ?? 0), 0);
+
+export type RefundNeedsOperationId = Expect<
+    RequiresArgument<Transbank.POSIntegrado["refund"]>
+>;
+
+export { autoservicio, printPort, readKeys, onIntermediate, detailTotal };
