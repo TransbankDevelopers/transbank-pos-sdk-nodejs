@@ -1,4 +1,4 @@
-const Transbank = require("../../../index");
+const Transbank = require("../../../src/index");
 const { SerialPortMock } = require("serialport");
 const { PORT_PATH, cleanupPos } = require("./mockPos");
 

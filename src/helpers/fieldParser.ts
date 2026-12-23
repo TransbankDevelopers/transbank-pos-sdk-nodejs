@@ -1,6 +1,11 @@
 const INTEGER_PATTERN = /^-?\d+$/;
 
-const normalizeEmptyField = (value, trim = true) => {
+export type RawField = string | null | undefined;
+
+export const normalizeEmptyField = (
+    value: RawField,
+    trim = true
+): string | null => {
     if (value === undefined || value === null || value === "") {
         return null;
     }
@@ -16,7 +21,7 @@ const normalizeEmptyField = (value, trim = true) => {
     return value;
 };
 
-const parseNumber = (value) => {
+export const parseNumber = (value: RawField): number | null => {
     const parsedValue = normalizeEmptyField(value);
 
     if (parsedValue === null) {
@@ -30,9 +35,4 @@ const parseNumber = (value) => {
     }
 
     return Number.parseInt(normalizedValue, 10);
-};
-
-module.exports = {
-    normalizeEmptyField,
-    parseNumber
 };
