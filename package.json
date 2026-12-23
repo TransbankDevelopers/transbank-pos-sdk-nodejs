@@ -19,6 +19,7 @@
     "test:hardware": "jest --config tests/hardware/jest.config.js --runInBand",
     "test:bundle": "jest --config tests/bundle/jest.config.js",
     "test:types": "tsc -p tests/types/tsconfig.json",
+    "prelint": "npm run build",
     "lint": "eslint . --max-warnings 0",
     "test:coverage": "jest --coverage"
   },
