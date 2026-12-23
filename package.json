@@ -13,12 +13,13 @@
     "dev": "npm run build && node ./examples/index.js",
     "build": "tsc",
     "start": "tsc --watch",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tests/tsconfig.json",
     "test": "jest",
     "test:e2e": "jest tests/e2e",
     "test:hardware": "jest --config tests/hardware/jest.config.js --runInBand",
     "test:bundle": "jest --config tests/bundle/jest.config.js",
     "test:types": "tsc -p tests/types/tsconfig.json",
+    "prelint": "npm run build",
     "lint": "eslint . --max-warnings 0",
     "test:coverage": "jest --coverage"
   },
@@ -44,9 +45,11 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@inquirer/prompts": "10.0.2",
+    "@jest/globals": "30.5.2",
     "@types/node": "24.19.5",
     "eslint": "10.17.0",
     "eslint-config-prettier": "10.2.0",
+    "eslint-plugin-jest": "29.18.3",
     "eslint-plugin-prettier": "5.5.7",
     "globals": "17.15.1",
     "jest": "30.5.2",
@@ -61,15 +64,15 @@
       "^.+\\.ts$": [
         "ts-jest",
         {
-          "tsconfig": "tsconfig.json"
+          "tsconfig": "tests/tsconfig.json"
         }
       ]
     },
     "setupFilesAfterEnv": [
-      "<rootDir>/tests/e2e/jest.setup.js"
+      "<rootDir>/tests/e2e/jest.setup.ts"
     ],
     "testMatch": [
-      "**/tests/**/*.spec.js"
+      "**/tests/**/*.spec.ts"
     ],
     "testTimeout": 15000,
     "collectCoverageFrom": [

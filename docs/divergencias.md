@@ -4,13 +4,13 @@ Resultado de la fase 1 de la migración a TypeScript. Los e2e del comportamiento
 
 - **Test verde:** un comportamiento que el SDK JS ya cumple, o el valor que devuelve hoy cuando la diferencia es solo de representación.
 - **Test `it.failing`:** una regla esperada que el SDK JS no cumple. El test pasa mientras la divergencia exista. Cuando se corrige, el test falla y hay que quitarle `.failing`.
-- **Verificación:** se quitó `.failing` a los 81 tests y los 81 fallaron, cada uno por la regla que documenta.
+- **Verificación:** se quitó `.failing` a los 82 tests y los 82 fallaron, cada uno por la regla que documenta.
 
 ```bash
 npx jest tests/characterization
 ```
 
-El simulador (`tests/support/posSimulator.js`) usa tiempos falsos. Cada envío avanza 100 ms, el intervalo de silencio con el que el parser `InterByteTimeoutParser` del SDK JS da una trama por terminada.
+El simulador (`tests/support/posSimulator.ts`) usa tiempos falsos. Cada envío avanza 100 ms, el intervalo de silencio con el que el parser `InterByteTimeoutParser` del SDK JS da una trama por terminada.
 
 ## Resumen
 
@@ -21,7 +21,7 @@ El simulador (`tests/support/posSimulator.js`) usa tiempos falsos. Cada envío a
 | Autoservicio | initializationResponse | 7 | 6 | 1 | 0 |
 | Autoservicio | sale | 17 | 12 | 5 | 0 |
 | Autoservicio | lastSale | 8 | 7 | 1 | 0 |
-| Autoservicio | multicodeSale | 12 | 9 | 3 | 0 |
+| Autoservicio | multicodeSale | 13 | 9 | 4 | 0 |
 | Autoservicio | close | 8 | 7 | 1 | 0 |
 | Autoservicio | refund | 2 | 2 | 0 | 0 |
 | Autoservicio | retry | 11 | 4 | 7 | 0 |
@@ -33,7 +33,7 @@ El simulador (`tests/support/posSimulator.js`) usa tiempos falsos. Cada envío a
 | Integrado | refund | 9 | 5 | 3 | 1 |
 | Integrado | totals | 9 | 5 | 4 | 1 |
 | Integrado | close | 6 | 4 | 2 | 0 |
-| **Total** | | **196** | **110** | **81** | **7** |
+| **Total** | | **197** | **110** | **82** | **7** |
 
 - En Integrado sale y totals se agregó un test que solo verifica la trama del comando. El resto de esos specs usa la trama que escribe hoy el SDK JS, para que cada test falle solo por su propia regla.
 - Los casos omitidos prueban textos de error y nombres de comando de la API nueva, que el SDK JS actual no tiene.
@@ -125,7 +125,7 @@ Los tests verifican el valor que devuelve hoy el SDK JS. Estas diferencias se re
 
 ## Pruebas con un POS real
 
-`tests/hardware/pos.hardware.js` tiene 23 tests y se ejecuta con `npm run test:hardware` (ver el README).
+`tests/hardware/pos.hardware.ts` tiene 23 tests y se ejecuta con `npm run test:hardware` (ver el README).
 
 - Los tests de comandos que el SDK JS no tiene (`multicodeLastSale`, `multicodeSalesDetail`) quedan `it.failing`.
 - El resto se escribió con el comportamiento esperado, sin marcar. Sus resultados contra el POS real completan esta caracterización.
