@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "@jest/globals";
 import Transbank from "../../src/index";
 import { salesOf } from "../support/assertions";
+import type { AnyPos } from "../support/posSimulator";
 import { callUntyped, toRecord } from "../support/untyped";
 
 const SHORT_TIMEOUT_MS = 10000;
@@ -64,8 +65,6 @@ const parseInteger = (name: string) => {
 
     return Number.parseInt(value, 10);
 };
-
-type AnyPos = Transbank.POSIntegrado | Transbank.POSAutoservicio;
 
 const opened: AnyPos[] = [];
 
