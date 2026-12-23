@@ -5,7 +5,7 @@ import type { AnyPos, MockBinding } from "../../support/posSimulator";
 
 export const ACK_BYTE = 0x06;
 export const PORT_PATH = "/dev/mock-pos";
-const RESPONSE_DELAY_MS = 120;
+const RESPONSE_DELAY_MS = 200;
 const MAX_BINDING_ATTEMPTS = 2000;
 
 function sleep(ms: number): Promise<void> {
