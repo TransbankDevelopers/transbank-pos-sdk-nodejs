@@ -37,6 +37,7 @@ class PosSimulator {
     async binding() {
         for (let turn = 0; turn < MAX_TURNS; turn++) {
             const binding = this.pos.raw_serial_port()?.port;
+
             if (binding) {
                 return binding;
             }
@@ -110,12 +111,14 @@ class PosSimulator {
 
     async written() {
         const binding = await this.binding();
+
         return binding.recording.subarray(this.cursor);
     }
 
     async assertNoWriteWithin(ms) {
         await this.elapse(ms);
         const pending = await this.written();
+
         if (pending.length > 0) {
             throw new Error(
                 `el cliente escribió antes de tiempo: ${hex(pending)}`
@@ -126,6 +129,7 @@ class PosSimulator {
     async assertNoMoreWrites() {
         await settle();
         const pending = await this.written();
+
         if (pending.length > 0) {
             throw new Error(`el cliente escribió bytes extra: ${hex(pending)}`);
         }
@@ -133,6 +137,7 @@ class PosSimulator {
 
     async expectBytes(expected, what) {
         const binding = await this.binding();
+
         for (let turn = 0; turn < MAX_TURNS; turn++) {
             if (binding.recording.length >= this.cursor + expected.length) {
                 break;
@@ -145,6 +150,7 @@ class PosSimulator {
             this.cursor,
             this.cursor + expected.length
         );
+
         if (received.length < expected.length) {
             throw new Error(
                 `el cliente no escribió ${what}; recibido: ${hex(received)}`

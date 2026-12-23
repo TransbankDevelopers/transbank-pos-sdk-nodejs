@@ -9,7 +9,9 @@ function sleep(ms) {
 }
 
 function isAck(buffer) {
-    return Buffer.isBuffer(buffer) && buffer.length === 1 && buffer[0] === ACK_BYTE;
+    return (
+        Buffer.isBuffer(buffer) && buffer.length === 1 && buffer[0] === ACK_BYTE
+    );
 }
 
 function buildMessage(payload) {
@@ -20,15 +22,22 @@ const expectResponseFields = (response, expectedFields) => {
     Object.entries(expectedFields).forEach(([field, expectedValue]) => {
         expect(response[field]).toBe(expectedValue);
     });
-}
+};
 
 const waitForHostWrite = async (binding, previousWrite, timeoutMs = 2000) => {
     const startedAt = Date.now();
+
     while (Date.now() - startedAt < timeoutMs) {
         const currentWrite = binding.lastWrite;
-        if (currentWrite && currentWrite !== previousWrite && !isAck(currentWrite)) {
+
+        if (
+            currentWrite &&
+            currentWrite !== previousWrite &&
+            !isAck(currentWrite)
+        ) {
             return currentWrite;
         }
+
         await sleep(5);
     }
 
@@ -37,21 +46,25 @@ const waitForHostWrite = async (binding, previousWrite, timeoutMs = 2000) => {
 
 const getBinding = async (pos) => {
     const serial = pos.raw_serial_port();
+
     while (!serial?.port) {
         await sleep(1);
     }
+
     return serial.port;
 };
 
 const sendDeviceReply = async (binding, reply) => {
     if (reply === ACK_BYTE || (Buffer.isBuffer(reply) && isAck(reply))) {
         binding.emitData(Buffer.from([ACK_BYTE]));
+
         return;
     }
 
     if (typeof reply === "string") {
         await sleep(RESPONSE_DELAY_MS);
         binding.emitData(buildMessage(reply));
+
         return;
     }
 
@@ -61,6 +74,7 @@ const sendDeviceReply = async (binding, reply) => {
 const captureSend = async (pos) => {
     const binding = await getBinding(pos);
     const hostWrite = await waitForHostWrite(binding, binding.lastWrite);
+
     return hostWrite;
 };
 
@@ -71,6 +85,7 @@ const sendReply = async (pos, reply) => {
         for (const currentReply of reply) {
             await sendDeviceReply(binding, currentReply);
         }
+
         return;
     }
 
@@ -79,10 +94,12 @@ const sendReply = async (pos, reply) => {
 
 const connectWithPollAck = async (pos) => {
     const connectPromise = pos.connect(PORT_PATH);
+
     pos.raw_serial_port().on("open", async () => {
         await captureSend(pos);
         await sendReply(pos, ACK_BYTE);
     });
+
     await connectPromise;
 };
 

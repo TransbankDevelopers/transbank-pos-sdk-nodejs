@@ -1,4 +1,5 @@
 const {
+    hasCommerceCode,
     normalizeEmptyField,
     parseNumber
 } = require("../../../src/helpers/fieldParser");
@@ -47,4 +48,20 @@ describe("parseNumber", () => {
         expect(parseNumber(" 123 ")).toBe(123);
         expect(parseNumber("-123")).toBe(-123);
     });
+});
+
+describe("hasCommerceCode", () => {
+    it.each([null, undefined, "", 0, Number.NaN, false, true])(
+        "is false for %p",
+        (code) => {
+            expect(hasCommerceCode(code)).toBe(false);
+        }
+    );
+
+    it.each([597029414300, "597029414300", "0", -1])(
+        "is true for %p",
+        (code) => {
+            expect(hasCommerceCode(code)).toBe(true);
+        }
+    );
 });

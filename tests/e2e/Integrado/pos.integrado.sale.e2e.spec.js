@@ -21,6 +21,7 @@ const {
 const createConnectedPos = async (suite) => {
     const pos = suite.createIntegrado();
     await connectWithPollAck(pos);
+
     return pos;
 };
 
@@ -43,6 +44,7 @@ const canceledSaleResponsePayload =
 
 describe("POS Integrado - Normal sale transaction", () => {
     const suite = setupSuiteContext();
+
     it("performs normal sale and parses approved response with voucher", async () => {
         const pos = await createConnectedPos(suite);
         const salePromise = pos.sale(39000, "ABC123", false, true);

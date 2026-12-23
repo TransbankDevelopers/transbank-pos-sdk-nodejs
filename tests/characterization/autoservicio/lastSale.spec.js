@@ -29,6 +29,7 @@ const lastSale = async (sendVoucher, command, payload) => {
     await sim.expectAck();
     await disconnect(pos);
     await sim.assertNoMoreWrites();
+
     return response;
 };
 

@@ -1,5 +1,9 @@
 import POSBase, { type IntermediateCallback } from "./PosBase";
-import { normalizeEmptyField, parseNumber } from "./helpers/fieldParser";
+import {
+    hasCommerceCode,
+    normalizeEmptyField,
+    parseNumber
+} from "./helpers/fieldParser";
 import {
     parseCardFields,
     parseFunctionCode,
@@ -16,13 +20,16 @@ type CommerceCode = number | string | null;
 
 export default class POSIntegrado extends POSBase {
     getBooleanFlag(value: unknown): "1" | "0" {
-        return value ? "1" : "0";
+        const enabled = Boolean(value);
+
+        return enabled ? "1" : "0";
     }
 
     closeDay() {
         return this.send("0500||").then((data) => {
             const chunks = data.split("|");
             const responseCode = parseNumber(chunks[1]);
+
             return {
                 functionCode: parseFunctionCode(chunks),
                 responseCode: responseCode,
@@ -36,21 +43,14 @@ export default class POSIntegrado extends POSBase {
     }
 
     getLastSale() {
-        return this.send("0250|").then((data) => {
-            try {
-                return this.lastSaleResponse(data);
-            } catch (e) {
-                throw new Error(
-                    (e as { getMessage: () => string }).getMessage()
-                );
-            }
-        });
+        return this.send("0250|").then((data) => this.lastSaleResponse(data));
     }
 
     getTotals() {
         return this.send("0700||").then((data) => {
             const chunks = data.split("|");
             const responseCode = parseNumber(chunks[1]);
+
             return {
                 functionCode: parseFunctionCode(chunks),
                 responseCode: responseCode,
@@ -72,6 +72,7 @@ export default class POSIntegrado extends POSBase {
                 typeof printOnPos !== "string"
             ) {
                 reject(new Error("printOnPos must be of type boolean."));
+
                 return;
             }
 
@@ -85,6 +86,7 @@ export default class POSIntegrado extends POSBase {
                 this.send(`0260|${print}|`, false)
                     .then(() => resolve(true))
                     .catch(reject);
+
                 return;
             }
 
@@ -124,24 +126,27 @@ export default class POSIntegrado extends POSBase {
     }
 
     refund(operationId: number | string) {
-        if (operationId === undefined) {
-            throw new Error(
+        if (
+            typeof operationId !== "number" &&
+            typeof operationId !== "string"
+        ) {
+            throw new TypeError(
                 "Operation ID not provided when calling refund method."
             );
         }
 
         const truncatedOperationId = operationId.toString().slice(0, 6);
+
         return this.send(`1200|${truncatedOperationId}|`).then((data) => {
             const chunks = data.split("|");
             const responseCode = parseNumber(chunks[1]);
+
             return {
                 functionCode: parseFunctionCode(chunks),
                 responseCode: responseCode,
                 commerceCode: parseNumber(chunks[2]),
                 terminalId: normalizeEmptyField(chunks[3]),
-                authorizationCode: normalizeEmptyField(
-                    (chunks[4] as string).trim()
-                ),
+                authorizationCode: normalizeEmptyField(chunks[4]),
                 operationId: parseNumber(chunks[5]),
                 responseMessage: this.getResponseMessage(responseCode),
                 success: responseCode === 0,
@@ -169,7 +174,9 @@ export default class POSIntegrado extends POSBase {
 
         if (functionCode === FUNCTION_CODE_MULTICODE_SALE_REQUEST) {
             const code =
-                commerceCode && commerceCode !== "0" ? commerceCode : "";
+                hasCommerceCode(commerceCode) && commerceCode !== "0"
+                    ? commerceCode
+                    : "";
             command += `|${code}|`;
         }
 
@@ -190,6 +197,7 @@ export default class POSIntegrado extends POSBase {
             sendStatus,
             sendVoucher
         );
+
         return this.send(command, true, callback).then((data) => {
             return this.saleResponse(data);
         });
@@ -211,6 +219,7 @@ export default class POSIntegrado extends POSBase {
             sendVoucher,
             commerceCode
         );
+
         return this.send(command, true, callback).then((data) => {
             return this.multicodeSaleResponse(data);
         });

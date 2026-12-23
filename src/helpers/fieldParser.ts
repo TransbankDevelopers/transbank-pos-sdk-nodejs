@@ -12,9 +12,11 @@ export const normalizeEmptyField = (
 
     if (trim) {
         const trimmedValue = value.trim();
+
         if (trimmedValue === "") {
             return null;
         }
+
         return trimmedValue;
     }
 
@@ -36,3 +38,9 @@ export const parseNumber = (value: RawField): number | null => {
 
     return Number.parseInt(normalizedValue, 10);
 };
+
+export const hasCommerceCode = (
+    code: number | string | null
+): code is number | string =>
+    (typeof code === "number" && code !== 0 && !Number.isNaN(code)) ||
+    (typeof code === "string" && code !== "");

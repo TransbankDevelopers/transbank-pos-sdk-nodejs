@@ -19,6 +19,7 @@ const startRefund = async (operationId, command) => {
     const { pos, sim } = await connectIntegrado();
     const pending = track(pos.refund(operationId));
     await sim.expectCommand(command);
+
     return { pos, sim, pending };
 };
 
@@ -31,6 +32,7 @@ const refund = async (operationId, command, response) => {
 
     await disconnect(pos);
     await sim.assertNoMoreWrites();
+
     return pending;
 };
 
@@ -60,7 +62,7 @@ describe("Integrado characterization - refund - responses", () => {
         expect(response.operationId).toBe(142);
     });
 
-    it.failing("returns null for missing fields", async () => {
+    it("returns null for missing fields", async () => {
         const response = await refund(7, "1200|7|", "1210|05");
 
         expect(response.responseCode).toBe(5);

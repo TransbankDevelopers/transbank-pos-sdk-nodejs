@@ -18,6 +18,7 @@ const startTotals = async () => {
     const { pos, sim } = await connectIntegrado();
     const pending = track(pos.getTotals());
     await sim.expectCommand(LEGACY_TOTALS_COMMAND);
+
     return { pos, sim, pending };
 };
 
@@ -30,6 +31,7 @@ const totals = async (response) => {
 
     await disconnect(pos);
     await sim.assertNoMoreWrites();
+
     return pending;
 };
 

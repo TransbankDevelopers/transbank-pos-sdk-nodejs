@@ -14,9 +14,11 @@ const withVoucher = (voucher) => `0510|00|597029414300|IM750164|${voucher}`;
 
 const linesOf = (text) => {
     const lines = [];
+
     for (let start = 0; start < text.length; start += 40) {
         lines.push(text.slice(start, start + 40));
     }
+
     return lines;
 };
 
@@ -39,6 +41,7 @@ const close = async (sendVoucher, command, payload) => {
     await sim.expectAck();
     await disconnect(pos);
     await sim.assertNoMoreWrites();
+
     return response;
 };
 
@@ -60,6 +63,7 @@ describe("Autoservicio characterization - close - captured transactions", () => 
         });
         expect(response.printingField.every(hasVoucherWidth)).toBe(true);
         const text = response.printingField.join("");
+
         for (const expected of [
             "REPORTE DEL CIERRE DEL TERMINAL",
             "NUMERO              TOTAL",

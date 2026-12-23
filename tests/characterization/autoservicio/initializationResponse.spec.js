@@ -17,6 +17,7 @@ describe("Autoservicio characterization - initialization response", () => {
         await sim.expectAck();
         await disconnect(pos);
         await sim.assertNoMoreWrites();
+
         return response;
     };
 

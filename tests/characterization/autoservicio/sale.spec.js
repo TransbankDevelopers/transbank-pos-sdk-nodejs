@@ -40,6 +40,7 @@ const completeSale = async (sim, pending, command, response) => {
     await sim.sendAck();
     await sim.sendResponse(response);
     await sim.expectAck();
+
     return pending;
 };
 
@@ -53,6 +54,7 @@ const sale = async (args, command, response) => {
     );
     await disconnect(pos);
     await sim.assertNoMoreWrites();
+
     return result;
 };
 

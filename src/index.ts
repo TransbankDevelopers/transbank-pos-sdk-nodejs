@@ -3,6 +3,7 @@ import POSIntegradoClass, {
 } from "./PosIntegrado";
 import POSAutoservicioClass from "./PosAutoservicio";
 import type {
+    DebugLogger as DebugLoggerType,
     IntermediateCallback as IntermediateCallbackType,
     IntermediateResponse as IntermediateResponseType,
     LoadKeysResponse as LoadKeysResponseType,
@@ -17,6 +18,7 @@ declare namespace Transbank {
     type IntermediateCallback = IntermediateCallbackType;
     type LoadKeysResponse = LoadKeysResponseType;
     type SaleDetail = SaleDetailType;
+    type DebugLogger = DebugLoggerType;
 }
 
 const Transbank = {

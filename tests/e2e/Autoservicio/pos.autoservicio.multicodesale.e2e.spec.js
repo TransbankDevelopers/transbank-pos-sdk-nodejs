@@ -23,6 +23,7 @@ const {
 const createConnectedPos = async (suite) => {
     const pos = suite.createAutoservicio();
     await connectWithPollAck(pos);
+
     return pos;
 };
 
@@ -126,6 +127,7 @@ describe("POS Autoservicio - Debit multicode sale transaction", () => {
 
 describe("POS Autoservicio - Credit multicode sale transaction", () => {
     const suite = setupSuiteContext();
+
     it("performs credit multicode sale and parses approved response with voucher", async () => {
         const pos = await createConnectedPos(suite);
         const salePromise = pos.multicodeSale(

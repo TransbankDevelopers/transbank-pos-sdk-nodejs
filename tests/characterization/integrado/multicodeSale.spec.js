@@ -41,6 +41,7 @@ const multicodeSale = async (args, command, response) => {
     expect(sale.state.settled).toBe(true);
     await disconnect(pos);
     await sim.assertNoMoreWrites();
+
     return sale;
 };
 
@@ -102,6 +103,7 @@ describe("Integrado characterization - multi code sale - approved debit response
             "         VENTA - COPIA CLIENTE          "
         );
     });
+
     it("parses the approved debit response without voucher", async () => {
         const response = await multicodeSale(
             [7000, "ABC123", COMMERCE_CODE, false, false],
@@ -144,6 +146,7 @@ describe("Integrado characterization - multi code sale - cancelled and credit re
         expect(response.change).toBeNull();
         expect(response.commerceProviderCode).toBe(597029414303);
     });
+
     it("parses the approved credit response with voucher", async () => {
         const response = await multicodeSale(
             [12000, "ABC123", COMMERCE_CODE, false, true],
@@ -169,6 +172,7 @@ describe("Integrado characterization - multi code sale - cancelled and credit re
         );
         expect(response.commerceProviderCode).toBe(597029414303);
     });
+
     it("parses the approved credit response without voucher", async () => {
         const response = await multicodeSale(
             [9000, "ABC123", COMMERCE_CODE, false, false],
@@ -182,6 +186,7 @@ describe("Integrado characterization - multi code sale - cancelled and credit re
         expect(response.rawVoucher).toBeNull();
         expect(response.change).toBe(0);
     });
+
     it("sends an empty commerce code when it is zero", async () => {
         const response = await multicodeSale(
             [12000, "abc123", 0, true, false],
@@ -211,6 +216,7 @@ describe("Integrado characterization - multi code sale - validation", () => {
             }
         }
     );
+
     it.failing(
         "rejects an invalid amount and invalid ticket characters before writing",
         async () => {
@@ -249,6 +255,7 @@ describe("Integrado characterization - multi code sale - protocol", () => {
 
         await expect(sale).rejects.toThrow();
     });
+
     it("publishes intermediates", async () => {
         const { sim, pos } = await connectIntegrado();
         const intermediates = [];
@@ -265,9 +272,11 @@ describe("Integrado characterization - multi code sale - protocol", () => {
         );
         await sim.expectCommand("0270|7000|ABC123||0|1|597029414303|");
         await sim.sendAck();
+
         for (const payload of ["0900|78|", "0900|81|", "0900|82|"]) {
             await sim.sendResponse(payload);
         }
+
         await sim.sendResponse(DEBIT_WITHOUT_VOUCHER);
         await sim.expectAck();
 
@@ -300,6 +309,7 @@ describe("Integrado characterization - multi code sale - last sale", () => {
             await sim.assertNoMoreWrites();
         }
     );
+
     it.failing(
         "multi code last sale requests and parses the voucher",
         async () => {
@@ -320,6 +330,7 @@ describe("Integrado characterization - multi code sale - last sale", () => {
             expect(response.commerceProviderCode).toBe(597012345678);
         }
     );
+
     it.failing(
         "multi code last sale is retransmitted when the POS does not ACK",
         async () => {
@@ -355,6 +366,7 @@ describe("Integrado characterization - multi code sale - real POS responses", ()
         expect(response.change).toBe(0);
         expect(response.commerceProviderCode).toBeNull();
     });
+
     it("parses the real POS credit response without voucher", async () => {
         const response = await multicodeSale(
             [10000, "NODE08", COMMERCE_CODE, true, false],
@@ -369,6 +381,7 @@ describe("Integrado characterization - multi code sale - real POS responses", ()
         expect(response.change).toBe(0);
         expect(response.commerceProviderCode).toBeNull();
     });
+
     it("returns the real POS cancellation when the card is not operated", async () => {
         const response = await multicodeSale(
             [1000, "NODE05", COMMERCE_CODE, true, true],

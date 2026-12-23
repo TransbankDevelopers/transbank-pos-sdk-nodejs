@@ -16,6 +16,7 @@ const {
 const createConnectedPos = async (suite) => {
     const pos = suite.createAutoservicio();
     await connectWithPollAck(pos);
+
     return pos;
 };
 

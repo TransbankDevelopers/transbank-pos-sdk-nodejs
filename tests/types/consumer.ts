@@ -1,6 +1,7 @@
 import Transbank from "transbank-pos-sdk";
 
 type Expect<T extends true> = T;
+
 type RequiresArgument<F extends (...args: never[]) => unknown> =
     [] extends Parameters<F> ? false : true;
 
@@ -19,8 +20,20 @@ const onIntermediate: Transbank.IntermediateCallback = (
 const detailTotal = (details: Transbank.SaleDetail[]): number =>
     details.reduce((total, detail) => total + (detail.amount ?? 0), 0);
 
+const lastSaleText = (): Promise<string> => integrado.send("0250|");
+
+const silentLogger: Transbank.DebugLogger = { log: () => undefined };
+integrado.logger = silentLogger;
+
 export type RefundNeedsOperationId = Expect<
     RequiresArgument<Transbank.POSIntegrado["refund"]>
 >;
 
-export { autoservicio, printPort, readKeys, onIntermediate, detailTotal };
+export {
+    autoservicio,
+    printPort,
+    readKeys,
+    onIntermediate,
+    detailTotal,
+    lastSaleText
+};
