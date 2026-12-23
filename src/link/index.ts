@@ -1,0 +1,244 @@
+import { systemClock } from "./clock";
+import type { Clock } from "./clock";
+import { Protocol } from "./protocol";
+import type {
+    Output,
+    ProtocolConfig,
+    ProtocolEvent,
+    SendOptions
+} from "./protocol";
+import { NACK } from "./protocol/frame";
+import type { Transport } from "./transport";
+
+export type LinkConfig = ProtocolConfig & {
+    ackTimeoutMs: number;
+    frameTimeoutMs: number;
+};
+
+export type LinkLogger = {
+    debug: (message: string) => void;
+    trace: (message: string) => void;
+};
+
+export type SessionEvent =
+    | ProtocolEvent
+    | { type: "writeFailed"; error: Error }
+    | { type: "disconnected"; error: Error | null };
+
+export type SessionListener = (event: SessionEvent) => void;
+
+export type SessionDependencies = {
+    clock?: Clock;
+    logger?: LinkLogger;
+};
+
+type CancelTimer = () => void;
+
+const silentLogger: LinkLogger = {
+    debug: () => undefined,
+    trace: () => undefined
+};
+
+const toHex = (bytes: Uint8Array): string =>
+    Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(" ");
+
+const toError = (error: unknown): Error =>
+    error instanceof Error ? error : new Error(String(error));
+
+const describeEvent = (event: ProtocolEvent): string => {
+    switch (event.type) {
+        case "ack":
+            return "ACK received";
+        case "unacknowledged":
+            return `command not acknowledged: ${event.reason}`;
+        case "frame":
+            return `frame received: ${event.payload.length} bytes`;
+        case "intermediate":
+            return `intermediate message received: ${event.payload.length} bytes`;
+    }
+};
+
+export class Session {
+    private readonly transport: Transport;
+
+    private readonly config: LinkConfig;
+
+    private readonly protocol: Protocol;
+
+    private readonly clock: Clock;
+
+    private readonly logger: LinkLogger;
+
+    private readonly listeners = new Set<SessionListener>();
+
+    private opened = false;
+
+    private cancelAckTimer: CancelTimer | null = null;
+
+    private cancelFrameTimer: CancelTimer | null = null;
+
+    constructor(
+        transport: Transport,
+        config: LinkConfig,
+        { clock = systemClock, logger = silentLogger }: SessionDependencies = {}
+    ) {
+        this.transport = transport;
+        this.config = config;
+        this.protocol = new Protocol(config);
+        this.clock = clock;
+        this.logger = logger;
+    }
+
+    isOpen(): boolean {
+        return this.opened;
+    }
+
+    subscribe(listener: SessionListener): () => void {
+        this.listeners.add(listener);
+
+        return () => {
+            this.listeners.delete(listener);
+        };
+    }
+
+    async open(): Promise<void> {
+        await this.transport.open({
+            onData: (bytes) => {
+                this.receive(bytes);
+            },
+            onClose: (error) => {
+                this.disconnect(error);
+            }
+        });
+
+        this.opened = true;
+        this.logger.debug("port opened");
+    }
+
+    send(payload: Uint8Array, options: SendOptions): void {
+        if (!this.opened) {
+            throw new Error("The session is not open.");
+        }
+
+        this.apply(this.protocol.send(payload, options));
+    }
+
+    finish(): void {
+        this.protocol.finish();
+        this.clearAckTimer();
+    }
+
+    close(): Promise<void> {
+        return this.transport.close();
+    }
+
+    private receive(bytes: Uint8Array): void {
+        if (!this.opened) {
+            return;
+        }
+
+        this.logger.trace(`read ${toHex(bytes)}`);
+        this.clearFrameTimer();
+        this.apply(this.protocol.receive(bytes));
+    }
+
+    private apply(outputs: Output[]): void {
+        if (!this.protocol.isAwaitingAck()) {
+            this.clearAckTimer();
+        }
+
+        for (const output of outputs) {
+            switch (output.type) {
+                case "transmit":
+                    this.write(output.bytes);
+                    break;
+                case "armAckTimer":
+                    this.armAckTimer();
+                    break;
+                case "armFrameTimer":
+                    this.armFrameTimer();
+                    break;
+                case "event":
+                    this.logger.debug(describeEvent(output.event));
+                    this.publish(output.event);
+                    break;
+            }
+        }
+    }
+
+    private write(bytes: Uint8Array): void {
+        this.logger.trace(`written ${toHex(bytes)}`);
+
+        if (bytes.length === 1 && bytes[0] === NACK) {
+            this.logger.debug("invalid frame, NACK sent");
+        }
+
+        this.transport.write(bytes).catch((error: unknown) => {
+            this.failWrite(toError(error));
+        });
+    }
+
+    private failWrite(error: Error): void {
+        this.logger.debug(`write failed: ${error.message}`);
+
+        if (!this.opened) {
+            return;
+        }
+
+        this.finish();
+        this.publish({ type: "writeFailed", error });
+    }
+
+    private armAckTimer(): void {
+        this.clearAckTimer();
+
+        this.cancelAckTimer = this.clock.schedule(() => {
+            this.logger.debug("no ACK in time");
+            const outputs = this.protocol.ackTimedOut();
+
+            if (this.protocol.isAwaitingAck()) {
+                this.logger.debug("command retransmitted");
+            }
+
+            this.apply(outputs);
+        }, this.config.ackTimeoutMs);
+    }
+
+    private armFrameTimer(): void {
+        this.clearFrameTimer();
+
+        this.cancelFrameTimer = this.clock.schedule(() => {
+            this.logger.debug("incomplete frame discarded");
+            this.protocol.frameTimedOut();
+        }, this.config.frameTimeoutMs);
+    }
+
+    private clearAckTimer(): void {
+        this.cancelAckTimer?.();
+        this.cancelAckTimer = null;
+    }
+
+    private clearFrameTimer(): void {
+        this.cancelFrameTimer?.();
+        this.cancelFrameTimer = null;
+    }
+
+    private disconnect(error: Error | null): void {
+        if (!this.opened) {
+            return;
+        }
+
+        this.opened = false;
+        this.finish();
+        this.clearFrameTimer();
+        this.protocol.frameTimedOut();
+        this.logger.debug(`port closed${error ? `: ${error.message}` : ""}`);
+        this.publish({ type: "disconnected", error });
+    }
+
+    private publish(event: SessionEvent): void {
+        for (const listener of [...this.listeners]) {
+            listener(event);
+        }
+    }
+}
