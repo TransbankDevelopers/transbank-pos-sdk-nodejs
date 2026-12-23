@@ -87,6 +87,21 @@ describe("POS Integrado - Normal sale transaction", () => {
             "3000000000000000000"
         );
     });
+
+    it("performs normal sale and parses cancelled response", async () => {
+        const pos = await createConnectedPos(suite);
+        const salePromise = pos.sale(80000, "ABC123", false, true);
+        const sentMessage = await captureSend(pos);
+        await sendReply(pos, ACK_BYTE);
+        await sendReply(pos, canceledSaleResponsePayload);
+        const response = await salePromise;
+        expect(response.rawResponse).toBe(canceledSaleResponsePayload);
+        expect(response.printingField).toBeNull();
+        expect(response.rawVoucher).toBeNull();
+        expect(sentMessage).toStrictEqual(
+            buildMessage("0200|80000|ABC123||1|0")
+        );
+    });
 });
 
 describe("POS Integrado - Normal sale without voucher", () => {
@@ -130,21 +145,6 @@ describe("POS Integrado - Normal sale without voucher", () => {
             6590,
             "003000",
             "3000000000000000000"
-        );
-    });
-
-    it("performs normal sale and parses cancelled response", async () => {
-        const pos = await createConnectedPos(suite);
-        const salePromise = pos.sale(80000, "ABC123", false, true);
-        const sentMessage = await captureSend(pos);
-        await sendReply(pos, ACK_BYTE);
-        await sendReply(pos, canceledSaleResponsePayload);
-        const response = await salePromise;
-        expect(response.rawResponse).toBe(canceledSaleResponsePayload);
-        expect(response.printingField).toBeNull();
-        expect(response.rawVoucher).toBeNull();
-        expect(sentMessage).toStrictEqual(
-            buildMessage("0200|80000|ABC123||1|0")
         );
     });
 });
