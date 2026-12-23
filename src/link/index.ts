@@ -250,7 +250,17 @@ export class Session {
         const currentListeners = Array.from(this.listeners);
 
         for (const listener of currentListeners) {
+            this.notify(listener, event);
+        }
+    }
+
+    private notify(listener: SessionListener, event: SessionEvent): void {
+        try {
             listener(event);
+        } catch (error) {
+            this.clock.schedule(() => {
+                throw toError(error);
+            }, 0);
         }
     }
 }

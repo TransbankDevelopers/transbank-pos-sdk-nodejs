@@ -286,6 +286,51 @@ describe("session reads with several messages", () => {
     });
 });
 
+describe("session listener errors", () => {
+    it("answers every frame and notifies the other listeners", async () => {
+        const { session, transport, clock } = createSession();
+        const received: string[] = [];
+
+        session.subscribe(() => {
+            throw new Error("Listener error");
+        });
+
+        session.subscribe((event) => {
+            received.push(describeEvent(event));
+        });
+
+        await session.open();
+
+        transport.receive(
+            Buffer.concat([
+                buildResponseFrame("0810|00"),
+                buildResponseFrame("0510|00")
+            ])
+        );
+
+        expect(transport.writes).toStrictEqual([ACK_HEX, ACK_HEX]);
+        expect(received).toStrictEqual(["frame 0810|00", "frame 0510|00"]);
+        expect(clock.pendingTimers()).toBe(2);
+    });
+
+    it("does not hide the error", async () => {
+        const { session, transport, clock } = createSession();
+
+        session.subscribe(() => {
+            throw new Error("Listener error");
+        });
+
+        await session.open();
+        transport.receive(Uint8Array.of(ACK));
+
+        const runPending = (): void => {
+            clock.advance(0);
+        };
+
+        expect(runPending).toThrow("Listener error");
+    });
+});
+
 describe("session frame timer", () => {
     it("stops when the frame ends", async () => {
         const { transport, clock } = await openSession();
