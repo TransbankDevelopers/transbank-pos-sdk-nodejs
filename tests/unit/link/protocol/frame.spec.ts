@@ -34,7 +34,9 @@ describe("command frame", () => {
     });
 
     it("matches the reference frame for any payload", () => {
-        fc.assert(matchesReference);
+        expect(() => {
+            fc.assert(matchesReference);
+        }).not.toThrow();
     });
 });
 

@@ -63,15 +63,18 @@ const integradoFrames = decodesSplitAnywhere(
     "excludesStx"
 );
 
-const neverThrows = fc.property(fc.uint8Array({ maxLength: 2048 }), (noise) => {
-    const afterNoise = decode([
-        noise,
-        Uint8Array.of(ETX, 0x00),
-        buildResponseFrame("0810|00")
-    ]);
+const recoversAfterNoise = fc.property(
+    fc.uint8Array({ maxLength: 2048 }),
+    (noise) => {
+        const afterNoise = decode([
+            noise,
+            Uint8Array.of(ETX, 0x00),
+            buildResponseFrame("0810|00")
+        ]);
 
-    expect(afterNoise.at(-1)).toStrictEqual(frameOf("0810|00"));
-});
+        expect(afterNoise.at(-1)).toStrictEqual(frameOf("0810|00"));
+    }
+);
 
 describe("decoder control bytes", () => {
     it("reports ACK outside a frame", () => {
@@ -157,14 +160,20 @@ describe("decoder framing", () => {
     });
 
     it("decodes any Autoservicio frame split anywhere", () => {
-        fc.assert(autoservicioFrames);
+        expect(() => {
+            fc.assert(autoservicioFrames);
+        }).not.toThrow();
     });
 
     it("decodes any Integrado frame split anywhere", () => {
-        fc.assert(integradoFrames);
+        expect(() => {
+            fc.assert(integradoFrames);
+        }).not.toThrow();
     });
 
     it("recovers after any noise", () => {
-        fc.assert(neverThrows);
+        expect(() => {
+            fc.assert(recoversAfterNoise);
+        }).not.toThrow();
     });
 });
