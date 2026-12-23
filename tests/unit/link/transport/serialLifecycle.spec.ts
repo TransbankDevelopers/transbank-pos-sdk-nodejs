@@ -42,6 +42,21 @@ const openTransport = async () => {
     return { transport, handlers, binding: bindingOf(transport) };
 };
 
+const failCloses = (transport: SerialTransport, failure: Error) => {
+    const port = transport.serialPort;
+
+    if (!port) {
+        throw new Error("The transport has no port");
+    }
+
+    const close = port.close.bind(port);
+    port.close = (callback) => callback?.(failure);
+
+    return (): void => {
+        port.close = close;
+    };
+};
+
 const failReads = async (
     binding: ReturnType<typeof bindingOf>,
     failure: Error
@@ -116,6 +131,51 @@ describe("serial transport closed while it changes", () => {
 
         expect(resolvedEarly).toBe(false);
         expect(handlers.closed).toStrictEqual(["USB lost"]);
+    });
+});
+
+describe("serial transport calls without waiting", () => {
+    it("ends closed after close, open and close without waiting", async () => {
+        const { transport } = await openTransport();
+        const handlers = createHandlers();
+
+        await Promise.all([
+            transport.close(),
+            transport.open(handlers),
+            transport.close()
+        ]);
+
+        expect(transport.serialPort?.isOpen).toBe(false);
+        expect(handlers.closed).toStrictEqual([null]);
+    });
+
+    it("ends open after open, close and open without waiting", async () => {
+        const transport = createTransport();
+        const first = createHandlers();
+        const last = createHandlers();
+
+        await Promise.all([
+            transport.open(first),
+            transport.close(),
+            transport.open(last)
+        ]);
+
+        expect(transport.serialPort?.isOpen).toBe(true);
+        expect(first.closed).toStrictEqual([null]);
+        expect(last.closed).toStrictEqual([]);
+        await transport.close();
+    });
+
+    it("keeps working after a close that fails", async () => {
+        const { transport } = await openTransport();
+        const port = transport.serialPort;
+        const restoreClose = failCloses(transport, new Error("Busy"));
+
+        await expect(transport.close()).rejects.toThrow("Busy");
+        restoreClose();
+
+        await expect(transport.close()).resolves.toBeUndefined();
+        expect(port?.isOpen).toBe(false);
     });
 
     it("opens again right after an unfinished close", async () => {

@@ -114,9 +114,7 @@ export class SerialTransport implements Transport {
 
     private connection: SerialConnection | null = null;
 
-    private opening: Promise<void> | null = null;
-
-    private closing: Promise<void> | null = null;
+    private pending: Promise<void> | null = null;
 
     constructor(options: SerialOptions) {
         this.options = options;
@@ -127,23 +125,7 @@ export class SerialTransport implements Transport {
     }
 
     open(handlers: TransportHandlers): Promise<void> {
-        if (this.closing !== null) {
-            const reopen = (): Promise<void> => this.open(handlers);
-
-            return this.closing.then(reopen, reopen);
-        }
-
-        if (this.opening !== null || this.connection?.isActive() === true) {
-            return Promise.reject(
-                new Error("The serial port is already open.")
-            );
-        }
-
-        this.opening = this.connect(handlers).finally(() => {
-            this.opening = null;
-        });
-
-        return this.opening;
+        return this.runInOrder(() => this.connect(handlers));
     }
 
     write(bytes: Uint8Array): Promise<void> {
@@ -153,22 +135,35 @@ export class SerialTransport implements Transport {
     }
 
     close(): Promise<void> {
-        this.closing ??= this.disconnect().finally(() => {
-            this.closing = null;
-        });
-
-        return this.closing;
+        return this.runInOrder(
+            () => this.connection?.close() ?? Promise.resolve()
+        );
     }
 
     private async connect(handlers: TransportHandlers): Promise<void> {
+        if (this.connection?.isActive() === true) {
+            throw new Error("The serial port is already open.");
+        }
+
         const connection = new SerialConnection(this.options, handlers);
         this.connection = connection;
-
         await connection.open();
     }
 
-    private async disconnect(): Promise<void> {
-        await this.opening?.catch(() => undefined);
-        await this.connection?.close();
+    private runInOrder(operation: () => Promise<void>): Promise<void> {
+        const current = this.pending
+            ? this.pending.then(operation, operation)
+            : operation();
+
+        const release = (): void => {
+            if (this.pending === current) {
+                this.pending = null;
+            }
+        };
+
+        this.pending = current;
+        current.then(release, release);
+
+        return current;
     }
 }
