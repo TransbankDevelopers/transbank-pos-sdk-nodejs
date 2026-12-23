@@ -47,10 +47,14 @@ const hex = (bytes: Buffer): string[] =>
 export class PosSimulator {
     cursor = 0;
 
-    constructor(
-        private readonly pos: AnyPos,
-        private readonly model: Model
-    ) {}
+    private readonly pos: AnyPos;
+
+    private readonly model: Model;
+
+    constructor(pos: AnyPos, model: Model) {
+        this.pos = pos;
+        this.model = model;
+    }
 
     async binding(): Promise<MockBinding> {
         for (let turn = 0; turn < MAX_TURNS; turn++) {
