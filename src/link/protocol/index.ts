@@ -102,6 +102,8 @@ export class Protocol {
             return [];
         }
 
+        this.discardPartialFrame();
+
         if (!this.pending.retransmitOnAckTimeout) {
             return this.giveUp("ackTimeout");
         }

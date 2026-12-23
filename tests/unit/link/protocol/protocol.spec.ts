@@ -6,12 +6,14 @@ import {
     ACK,
     ETX,
     NACK,
+    STX,
     buildCommandFrame,
     buildFrameWithInvalidLrc,
     buildIntegradoResponseFrame,
     buildResponseFrame
 } from "../../../support/frames";
 
+const LATE_PAYLOAD = "0810|00|A\\";
 const REPEATABLE = { retransmitOnAckTimeout: true };
 const NOT_REPEATABLE = { retransmitOnAckTimeout: false };
 
@@ -367,6 +369,46 @@ describe("protocol partial frames", () => {
         expect(() => {
             fc.assert(recoversFromNoise);
         }).not.toThrow();
+    });
+});
+
+describe("protocol stray STX", () => {
+    it("receives the ACK of the retransmission", () => {
+        const protocol = createProtocol();
+        protocol.receive(Uint8Array.of(STX));
+        protocol.send(bytesOf("0100"), REPEATABLE);
+        const swallowed = protocol.receive(Uint8Array.of(ACK));
+
+        const retransmission = protocol.ackTimedOut();
+        const outputs = protocol.receive(Uint8Array.of(ACK));
+
+        expect(swallowed).toStrictEqual([]);
+        expect(retransmission).toStrictEqual(transmission("0100"));
+        expect(outputs).toStrictEqual([ackEvent]);
+    });
+
+    it("receives the response of a command that is not retransmitted", () => {
+        const protocol = createProtocol();
+        protocol.receive(Uint8Array.of(STX));
+        protocol.send(bytesOf("0200|1000|1|0|0"), NOT_REPEATABLE);
+        protocol.receive(Uint8Array.of(ACK));
+        protocol.ackTimedOut();
+
+        const outputs = protocol.receive(buildResponseFrame("0210|00"));
+
+        expect(outputs).toStrictEqual([sendAck, frameEvent("0210|00")]);
+    });
+
+    it("does not repeat a sale when a late frame with LRC 0x15 ends", () => {
+        const protocol = createProtocol();
+        const late = buildResponseFrame(LATE_PAYLOAD);
+        protocol.receive(late.subarray(0, 6));
+        protocol.send(bytesOf("0200|1000|1|0|0"), NOT_REPEATABLE);
+
+        const outputs = protocol.receive(late.subarray(6));
+
+        expect(late.at(-1)).toBe(NACK);
+        expect(outputs).toStrictEqual([sendAck, frameEvent(LATE_PAYLOAD)]);
     });
 });
 
