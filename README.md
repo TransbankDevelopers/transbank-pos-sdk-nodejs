@@ -367,6 +367,14 @@ npm test
 
 Corre los tests unitarios, los e2e y la caracterización contra un POS simulado (`tests/characterization`). Las diferencias con el comportamiento esperado están en [docs/divergencias.md](docs/divergencias.md).
 
+## **Lint**
+
+```bash
+npm run lint
+```
+
+ESLint con tipos y Prettier. No admite comentarios `eslint-disable` ni configuración en línea, y falla con cualquier warning. Las líneas en blanco las controla la regla local `eslint-rules/separated-block-statements.cjs`.
+
 ### Pruebas con un POS real
 
 ```bash
