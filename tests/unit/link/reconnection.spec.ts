@@ -83,6 +83,26 @@ describe("session over the serial transport", () => {
         expect(events).toStrictEqual(["disconnected"]);
     });
 
+    it("reports a failed write as a disconnection and can open again", async () => {
+        const { transport, session, events } = createSession();
+        await session.open();
+
+        currentBinding(transport).write = () =>
+            Promise.reject(new Error("Write error"));
+
+        session.send(Buffer.from("0100"), { retransmitOnAckTimeout: true });
+        await settle();
+        const openAfterFailure = session.isOpen();
+        SerialPortMock.binding.reset();
+        SerialPortMock.binding.createPort(PORT_PATH, { record: true });
+        await session.open();
+
+        expect(openAfterFailure).toBe(false);
+        expect(events).toStrictEqual(["disconnected"]);
+        expect(session.isOpen()).toBe(true);
+        await session.close();
+    });
+
     it("ends closed when the port is lost without closing", async () => {
         const { transport, session, events } = createSession();
         await session.open();
