@@ -118,9 +118,7 @@ export class Protocol {
         this.hasFrameFromBeforeCommand = false;
     }
 
-    receive(bytes: Uint8Array): Output[] {
-        const outputs: Output[] = [];
-
+    *receive(bytes: Uint8Array): Generator<Output, void, undefined> {
         for (const byte of bytes) {
             const decoded = this.decoder.push(byte);
 
@@ -129,15 +127,13 @@ export class Protocol {
             }
 
             if (decoded !== null) {
-                outputs.push(...this.handle(decoded));
+                yield* this.handle(decoded);
             }
         }
 
         if (this.decoder.isReceivingFrame()) {
-            outputs.push({ type: "armFrameTimer" });
+            yield { type: "armFrameTimer" };
         }
-
-        return outputs;
     }
 
     private handle(decoded: Decoded): Output[] {

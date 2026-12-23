@@ -38,6 +38,8 @@ export class FakeTransport implements Transport {
 
     writeError: Error | null = null;
 
+    onNextWrite: (() => void) | null = null;
+
     openError: Error | null = null;
 
     private handlers: TransportHandlers | null = null;
@@ -58,6 +60,9 @@ export class FakeTransport implements Transport {
         }
 
         this.writes.push(Buffer.from(bytes).toString("hex"));
+        const { onNextWrite } = this;
+        this.onNextWrite = null;
+        onNextWrite?.();
 
         return Promise.resolve();
     }

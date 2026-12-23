@@ -254,6 +254,38 @@ describe("session finished command", () => {
     });
 });
 
+describe("session reads with several messages", () => {
+    it("does not repeat a sale when a NACK follows its response", async () => {
+        const { session, transport } = await openSession();
+
+        session.subscribe(() => {
+            session.finish();
+        });
+
+        send(session, SALE, NOT_REPEATABLE);
+
+        transport.receive(
+            Buffer.concat([buildResponseFrame("0210|00"), Uint8Array.of(NACK)])
+        );
+
+        expect(transport.writes).toStrictEqual([commandHex(SALE), ACK_HEX]);
+    });
+
+    it("stops handling a read when the port closes in the middle", async () => {
+        const { transport, events } = await openSession();
+        const frame = buildResponseFrame("0810|00");
+
+        transport.onNextWrite = () => {
+            transport.disconnect(null);
+        };
+
+        transport.receive(Buffer.concat([frame, frame]));
+
+        expect(transport.writes).toStrictEqual([ACK_HEX]);
+        expect(events).toStrictEqual(["disconnected closed"]);
+    });
+});
+
 describe("session frame timer", () => {
     it("stops when the frame ends", async () => {
         const { transport, clock } = await openSession();

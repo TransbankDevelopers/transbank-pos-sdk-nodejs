@@ -142,27 +142,35 @@ export class Session {
         this.apply(this.protocol.receive(bytes));
     }
 
-    private apply(outputs: Output[]): void {
+    private apply(outputs: Iterable<Output>): void {
+        for (const output of outputs) {
+            this.run(output);
+
+            if (!this.opened) {
+                return;
+            }
+        }
+
         if (!this.protocol.isAwaitingAck()) {
             this.clearAckTimer();
         }
+    }
 
-        for (const output of outputs) {
-            switch (output.type) {
-                case "transmit":
-                    this.write(output.bytes);
-                    break;
-                case "armAckTimer":
-                    this.armAckTimer();
-                    break;
-                case "armFrameTimer":
-                    this.armFrameTimer();
-                    break;
-                case "event":
-                    this.logger.debug(describeEvent(output.event));
-                    this.publish(output.event);
-                    break;
-            }
+    private run(output: Output): void {
+        switch (output.type) {
+            case "transmit":
+                this.write(output.bytes);
+                break;
+            case "armAckTimer":
+                this.armAckTimer();
+                break;
+            case "armFrameTimer":
+                this.armFrameTimer();
+                break;
+            case "event":
+                this.logger.debug(describeEvent(output.event));
+                this.publish(output.event);
+                break;
         }
     }
 

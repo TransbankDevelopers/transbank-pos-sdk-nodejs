@@ -23,6 +23,9 @@ const bytesOf = (payload: string): Uint8Array =>
 const createProtocol = (ackRetries = 3): Protocol =>
     new Protocol({ ackRetries, responseLrc: "includesStx" });
 
+const receive = (protocol: Protocol, bytes: Uint8Array): Output[] =>
+    Array.from(protocol.receive(bytes));
+
 const transmit = (bytes: Uint8Array): Output => ({
     type: "transmit",
     bytes: Uint8Array.from(bytes)
@@ -93,7 +96,7 @@ const publishesFramesSplitAnywhere = (
             const bytes = Buffer.concat(sent.map(build));
 
             const outputs = splitAt(bytes, sizes).flatMap((chunk) =>
-                protocol.receive(chunk)
+                receive(protocol, chunk)
             );
 
             expect(withoutFrameTimers(outputs)).toStrictEqual(
@@ -126,10 +129,10 @@ const recoversFromNoise = fc.property(
     fc.uint8Array({ maxLength: 512 }),
     (noise) => {
         const protocol = createProtocol();
-        protocol.receive(noise);
+        receive(protocol, noise);
         protocol.frameTimedOut();
 
-        const outputs = protocol.receive(buildResponseFrame("0810|00"));
+        const outputs = receive(protocol, buildResponseFrame("0810|00"));
 
         expect(outputs).toStrictEqual([sendAck, frameEvent("0810|00")]);
     }
@@ -167,7 +170,7 @@ describe("protocol commands", () => {
         const protocol = createProtocol();
         protocol.send(bytesOf("0100"), REPEATABLE);
 
-        const outputs = protocol.receive(Uint8Array.of(ACK));
+        const outputs = receive(protocol, Uint8Array.of(ACK));
 
         expect(outputs).toStrictEqual([ackEvent]);
         expect(protocol.isAwaitingAck()).toBe(false);
@@ -226,8 +229,8 @@ describe("protocol retransmissions", () => {
         protocol.send(bytesOf("0100"), REPEATABLE);
         const nack = Uint8Array.of(NACK);
 
-        expect(protocol.receive(nack)).toStrictEqual(transmission("0100"));
-        expect(protocol.receive(nack)).toStrictEqual([unacknowledged("nack")]);
+        expect(receive(protocol, nack)).toStrictEqual(transmission("0100"));
+        expect(receive(protocol, nack)).toStrictEqual([unacknowledged("nack")]);
         expect(protocol.isAwaitingAck()).toBe(false);
     });
 
@@ -245,13 +248,13 @@ describe("protocol retransmissions", () => {
         const protocol = createProtocol();
         protocol.send(bytesOf("0200|1000|1|0|0"), NOT_REPEATABLE);
 
-        const outputs = protocol.receive(Uint8Array.of(NACK));
+        const outputs = receive(protocol, Uint8Array.of(NACK));
 
         expect(outputs).toStrictEqual(transmission("0200|1000|1|0|0"));
     });
 
     it("ignores a NACK without a pending command", () => {
-        const outputs = createProtocol().receive(Uint8Array.of(NACK));
+        const outputs = receive(createProtocol(), Uint8Array.of(NACK));
 
         expect(outputs).toStrictEqual([]);
     });
@@ -260,7 +263,7 @@ describe("protocol retransmissions", () => {
         const protocol = createProtocol();
         protocol.send(bytesOf("0800"), REPEATABLE);
 
-        protocol.receive(buildResponseFrame("0810"));
+        receive(protocol, buildResponseFrame("0810"));
 
         expect(protocol.isAwaitingAck()).toBe(true);
         expect(protocol.ackTimedOut()).toStrictEqual(transmission("0800"));
@@ -272,8 +275,8 @@ describe("protocol frames", () => {
         const protocol = createProtocol();
         const frame = buildResponseFrame("0810|00");
 
-        const first = protocol.receive(frame.subarray(0, 5));
-        const second = protocol.receive(frame.subarray(5));
+        const first = receive(protocol, frame.subarray(0, 5));
+        const second = receive(protocol, frame.subarray(5));
 
         expect(first).toStrictEqual([armFrameTimer]);
         expect(second).toStrictEqual([sendAck, frameEvent("0810|00")]);
@@ -282,7 +285,7 @@ describe("protocol frames", () => {
     it("answers NACK without publishing a frame with an invalid LRC", () => {
         const frame = buildFrameWithInvalidLrc("0810|00");
 
-        const outputs = createProtocol().receive(frame);
+        const outputs = receive(createProtocol(), frame);
 
         expect(outputs).toStrictEqual([sendNack]);
     });
@@ -291,7 +294,7 @@ describe("protocol frames", () => {
         const protocol = createProtocol();
         protocol.send(bytesOf("0800"), REPEATABLE);
 
-        protocol.receive(buildFrameWithInvalidLrc("0810"));
+        receive(protocol, buildFrameWithInvalidLrc("0810"));
 
         expect(protocol.isAwaitingAck()).toBe(true);
     });
@@ -302,8 +305,8 @@ describe("protocol frames", () => {
             responseLrc: "excludesStx"
         });
 
-        const valid = protocol.receive(buildIntegradoResponseFrame("0810"));
-        const invalid = protocol.receive(buildResponseFrame("0810"));
+        const valid = receive(protocol, buildIntegradoResponseFrame("0810"));
+        const invalid = receive(protocol, buildResponseFrame("0810"));
 
         expect(valid).toStrictEqual([sendAck, frameEvent("0810")]);
         expect(invalid).toStrictEqual([sendNack]);
@@ -315,7 +318,7 @@ describe("protocol frames", () => {
             buildResponseFrame("0810")
         ]);
 
-        const outputs = createProtocol().receive(read);
+        const outputs = receive(createProtocol(), read);
 
         expect(outputs).toStrictEqual([sendNack, sendAck, frameEvent("0810")]);
     });
@@ -340,9 +343,9 @@ describe("protocol partial frames", () => {
         const protocol = createProtocol();
         const frame = buildResponseFrame("0810");
 
-        const first = protocol.receive(frame.subarray(0, 3));
-        const second = protocol.receive(frame.subarray(3, 5));
-        const last = protocol.receive(frame.subarray(5));
+        const first = receive(protocol, frame.subarray(0, 3));
+        const second = receive(protocol, frame.subarray(3, 5));
+        const last = receive(protocol, frame.subarray(5));
 
         expect(first).toStrictEqual([armFrameTimer]);
         expect(second).toStrictEqual([armFrameTimer]);
@@ -355,7 +358,7 @@ describe("protocol partial frames", () => {
             buildResponseFrame("0210").subarray(0, 2)
         ]);
 
-        const outputs = createProtocol().receive(read);
+        const outputs = receive(createProtocol(), read);
 
         expect(outputs).toStrictEqual([
             sendAck,
@@ -366,13 +369,13 @@ describe("protocol partial frames", () => {
 
     it("completes the next command after a partial response times out", () => {
         const protocol = createProtocol();
-        protocol.receive(buildResponseFrame("0810|00").subarray(0, 5));
+        receive(protocol, buildResponseFrame("0810|00").subarray(0, 5));
         protocol.finish();
         protocol.frameTimedOut();
         protocol.send(bytesOf("0200|1000|1|0|0"), NOT_REPEATABLE);
 
-        const ack = protocol.receive(Uint8Array.of(ACK));
-        const response = protocol.receive(buildResponseFrame("0210|00"));
+        const ack = receive(protocol, Uint8Array.of(ACK));
+        const response = receive(protocol, buildResponseFrame("0210|00"));
 
         expect(ack).toStrictEqual([ackEvent]);
         expect(response).toStrictEqual([sendAck, frameEvent("0210|00")]);
@@ -381,7 +384,7 @@ describe("protocol partial frames", () => {
     it("keeps the pending command when a partial frame times out", () => {
         const protocol = createProtocol();
         protocol.send(bytesOf("0800"), REPEATABLE);
-        protocol.receive(buildResponseFrame("0810").subarray(0, 3));
+        receive(protocol, buildResponseFrame("0810").subarray(0, 3));
 
         protocol.frameTimedOut();
 
@@ -391,11 +394,11 @@ describe("protocol partial frames", () => {
     it("ignores the frame timer when the frame already ended", () => {
         const protocol = createProtocol();
         const frame = buildResponseFrame("0810");
-        protocol.receive(frame.subarray(0, 3));
-        protocol.receive(frame.subarray(3));
+        receive(protocol, frame.subarray(0, 3));
+        receive(protocol, frame.subarray(3));
 
         protocol.frameTimedOut();
-        const outputs = protocol.receive(buildResponseFrame("0210"));
+        const outputs = receive(protocol, buildResponseFrame("0210"));
 
         expect(outputs).toStrictEqual([sendAck, frameEvent("0210")]);
     });
@@ -412,10 +415,10 @@ describe("protocol ACK timeout during a response", () => {
         const protocol = createProtocol();
         const response = buildResponseFrame("0210|00");
         protocol.send(bytesOf("0200|1000|1|0|0"), NOT_REPEATABLE);
-        protocol.receive(response.subarray(0, 5));
+        receive(protocol, response.subarray(0, 5));
 
         const timedOut = protocol.ackTimedOut();
-        const outputs = protocol.receive(response.subarray(5));
+        const outputs = receive(protocol, response.subarray(5));
 
         expect(timedOut).toStrictEqual([{ type: "armAckTimer" }]);
         expect(outputs).toStrictEqual([sendAck, frameEvent("0210|00")]);
@@ -424,7 +427,7 @@ describe("protocol ACK timeout during a response", () => {
     it("waits for the response instead of repeating the command", () => {
         const protocol = createProtocol(1);
         protocol.send(bytesOf("0800"), REPEATABLE);
-        protocol.receive(buildResponseFrame("0810|00").subarray(0, 5));
+        receive(protocol, buildResponseFrame("0810|00").subarray(0, 5));
 
         const whileReceiving = protocol.ackTimedOut();
         protocol.frameTimedOut();
@@ -438,13 +441,13 @@ describe("protocol ACK timeout during a response", () => {
         const protocol = createProtocol();
         const older = buildResponseFrame("0510|00");
         const response = buildResponseFrame("0210|00");
-        protocol.receive(older.subarray(0, 5));
+        receive(protocol, older.subarray(0, 5));
         protocol.send(bytesOf("0200|1000|1|0|0"), NOT_REPEATABLE);
-        protocol.receive(older.subarray(5));
-        protocol.receive(response.subarray(0, 5));
+        receive(protocol, older.subarray(5));
+        receive(protocol, response.subarray(0, 5));
 
         protocol.ackTimedOut();
-        const outputs = protocol.receive(response.subarray(5));
+        const outputs = receive(protocol, response.subarray(5));
 
         expect(outputs).toStrictEqual([sendAck, frameEvent("0210|00")]);
     });
@@ -452,13 +455,13 @@ describe("protocol ACK timeout during a response", () => {
     it("keeps a response that starts after an older frame is discarded", () => {
         const protocol = createProtocol();
         const response = buildResponseFrame("0210|00");
-        protocol.receive(Uint8Array.of(STX));
+        receive(protocol, Uint8Array.of(STX));
         protocol.send(bytesOf("0200|1000|1|0|0"), NOT_REPEATABLE);
         protocol.frameTimedOut();
-        protocol.receive(response.subarray(0, 5));
+        receive(protocol, response.subarray(0, 5));
 
         protocol.ackTimedOut();
-        const outputs = protocol.receive(response.subarray(5));
+        const outputs = receive(protocol, response.subarray(5));
 
         expect(outputs).toStrictEqual([sendAck, frameEvent("0210|00")]);
     });
@@ -467,14 +470,15 @@ describe("protocol ACK timeout during a response", () => {
         const protocol = createProtocol();
         const older = buildResponseFrame("0510|00");
         const response = buildResponseFrame("0210|00");
-        protocol.receive(older.subarray(0, 5));
+        receive(protocol, older.subarray(0, 5));
         protocol.send(bytesOf("0200|1000|1|0|0"), NOT_REPEATABLE);
-        protocol.receive(
+        receive(
+            protocol,
             Buffer.concat([older.subarray(5), response.subarray(0, 5)])
         );
 
         protocol.ackTimedOut();
-        const outputs = protocol.receive(response.subarray(5));
+        const outputs = receive(protocol, response.subarray(5));
 
         expect(outputs).toStrictEqual([sendAck, frameEvent("0210|00")]);
     });
@@ -483,12 +487,12 @@ describe("protocol ACK timeout during a response", () => {
 describe("protocol stray STX", () => {
     it("receives the ACK of the retransmission", () => {
         const protocol = createProtocol();
-        protocol.receive(Uint8Array.of(STX));
+        receive(protocol, Uint8Array.of(STX));
         protocol.send(bytesOf("0100"), REPEATABLE);
-        const swallowed = protocol.receive(Uint8Array.of(ACK));
+        const swallowed = receive(protocol, Uint8Array.of(ACK));
 
         const retransmission = protocol.ackTimedOut();
-        const outputs = protocol.receive(Uint8Array.of(ACK));
+        const outputs = receive(protocol, Uint8Array.of(ACK));
 
         expect(swallowed).toStrictEqual([armFrameTimer]);
         expect(retransmission).toStrictEqual(transmission("0100"));
@@ -497,12 +501,12 @@ describe("protocol stray STX", () => {
 
     it("receives the response of a command that is not retransmitted", () => {
         const protocol = createProtocol();
-        protocol.receive(Uint8Array.of(STX));
+        receive(protocol, Uint8Array.of(STX));
         protocol.send(bytesOf("0200|1000|1|0|0"), NOT_REPEATABLE);
-        protocol.receive(Uint8Array.of(ACK));
+        receive(protocol, Uint8Array.of(ACK));
         protocol.ackTimedOut();
 
-        const outputs = protocol.receive(buildResponseFrame("0210|00"));
+        const outputs = receive(protocol, buildResponseFrame("0210|00"));
 
         expect(outputs).toStrictEqual([sendAck, frameEvent("0210|00")]);
     });
@@ -510,10 +514,10 @@ describe("protocol stray STX", () => {
     it("does not repeat a sale when a late frame with LRC 0x15 ends", () => {
         const protocol = createProtocol();
         const late = buildResponseFrame(LATE_PAYLOAD);
-        protocol.receive(late.subarray(0, 6));
+        receive(protocol, late.subarray(0, 6));
         protocol.send(bytesOf("0200|1000|1|0|0"), NOT_REPEATABLE);
 
-        const outputs = protocol.receive(late.subarray(6));
+        const outputs = receive(protocol, late.subarray(6));
 
         expect(late.at(-1)).toBe(NACK);
         expect(outputs).toStrictEqual([sendAck, frameEvent(LATE_PAYLOAD)]);
@@ -522,7 +526,10 @@ describe("protocol stray STX", () => {
 
 describe("protocol intermediate messages", () => {
     it("publishes them without answering", () => {
-        const outputs = createProtocol().receive(buildResponseFrame("0900|78"));
+        const outputs = receive(
+            createProtocol(),
+            buildResponseFrame("0900|78")
+        );
 
         expect(outputs).toStrictEqual([intermediateEvent("0900|78")]);
     });
@@ -530,13 +537,14 @@ describe("protocol intermediate messages", () => {
     it("publishes them without NACK when the LRC is invalid", () => {
         const frame = buildFrameWithInvalidLrc("0900|80");
 
-        const outputs = createProtocol().receive(frame);
+        const outputs = receive(createProtocol(), frame);
 
         expect(outputs).toStrictEqual([intermediateEvent("0900|80")]);
     });
 
     it("recognizes the function code with spaces around it", () => {
-        const outputs = createProtocol().receive(
+        const outputs = receive(
+            createProtocol(),
             buildResponseFrame(" 0900 |78")
         );
 
@@ -544,13 +552,14 @@ describe("protocol intermediate messages", () => {
     });
 
     it("recognizes a message that only has the function code", () => {
-        const outputs = createProtocol().receive(buildResponseFrame("0900"));
+        const outputs = receive(createProtocol(), buildResponseFrame("0900"));
 
         expect(outputs).toStrictEqual([intermediateEvent("0900")]);
     });
 
     it("answers a frame that only contains the code in another field", () => {
-        const outputs = createProtocol().receive(
+        const outputs = receive(
+            createProtocol(),
             buildResponseFrame("0810|0900")
         );
 
@@ -561,7 +570,7 @@ describe("protocol intermediate messages", () => {
         const protocol = createProtocol();
         protocol.send(bytesOf("0200|1000|1|0|1"), NOT_REPEATABLE);
 
-        protocol.receive(buildResponseFrame("0900|78"));
+        receive(protocol, buildResponseFrame("0900|78"));
 
         expect(protocol.isAwaitingAck()).toBe(false);
     });
