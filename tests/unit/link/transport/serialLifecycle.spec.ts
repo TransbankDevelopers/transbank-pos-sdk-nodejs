@@ -57,6 +57,24 @@ const failCloses = (transport: SerialTransport, failure: Error) => {
     };
 };
 
+const delayClose = (binding: ReturnType<typeof bindingOf>) => {
+    const close = binding.close.bind(binding);
+    let finish: () => void = () => undefined;
+
+    const released = new Promise<void>((resolve) => {
+        finish = resolve;
+    });
+
+    binding.close = async () => {
+        await released;
+        await close();
+    };
+
+    return (): void => {
+        finish();
+    };
+};
+
 const failReads = async (
     binding: ReturnType<typeof bindingOf>,
     failure: Error
@@ -106,17 +124,7 @@ describe("serial transport closed while it changes", () => {
 
     it("waits for the close that follows a lost connection", async () => {
         const { transport, binding, handlers } = await openTransport();
-        const close = binding.close.bind(binding);
-        let finishClose: () => void = () => undefined;
-
-        binding.close = async () => {
-            await new Promise<void>((resolve) => {
-                finishClose = resolve;
-            });
-
-            await close();
-        };
-
+        const finishClose = delayClose(binding);
         await failReads(binding, new Error("USB lost"));
         let resolved = false;
 
@@ -235,6 +243,40 @@ describe("serial transport lost connection", () => {
 
         expect(secondHandlers.received).toStrictEqual(["0810"]);
         expect(handlers.received).not.toContain("0810");
+        await transport.close();
+    });
+
+    it("waits for a slow close after a failed write", async () => {
+        const { transport, binding, handlers } = await openTransport();
+        const finishClose = delayClose(binding);
+        binding.write = () => Promise.reject(new Error("EIO"));
+        const writing = transport.write(Buffer.from("0100"));
+        await expect(writing).rejects.toThrow("EIO");
+        await settle();
+        const closedEarly = [...handlers.closed];
+
+        const closing = transport.close();
+        finishClose();
+        await closing;
+
+        expect(closedEarly).toStrictEqual([]);
+        expect(handlers.closed).toStrictEqual(["EIO"]);
+        expect(binding.isOpen).toBe(false);
+    });
+
+    it("opens again after a failed write with a slow close", async () => {
+        const { transport, binding } = await openTransport();
+        const finishClose = delayClose(binding);
+        binding.write = () => Promise.reject(new Error("EIO"));
+        await transport.write(Buffer.from("0100")).catch(() => undefined);
+        await settle();
+
+        const closing = transport.close();
+        const opening = transport.open(createHandlers());
+        finishClose();
+        await Promise.all([closing, opening]);
+
+        expect(transport.serialPort?.isOpen).toBe(true);
         await transport.close();
     });
 

@@ -56,7 +56,9 @@ class SerialConnection {
             port.on("data", onData);
 
             port.on("close", (error?: Error | null) => {
-                finish(error ?? null);
+                if (!port.closing) {
+                    finish(error ?? null);
+                }
             });
 
             port.on("end", () => {
