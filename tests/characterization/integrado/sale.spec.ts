@@ -211,32 +211,21 @@ describe("Integrado characterization - sale - approved responses", () => {
 });
 
 describe("Integrado characterization - sale - validation", () => {
-    it.failing("rejects amounts below 50 before writing", async () => {
+    it.failing.each([
+        ["rejects amounts below 50 before writing", 30, "TICKET123"],
+        ["rejects amounts above 999,999,999 before writing", 1000000000, "ABC"],
+        [
+            "rejects ticket characters that break the frame before writing",
+            1000,
+            "AB|C"
+        ]
+    ])("%s", async (title, amount, ticket) => {
         const { pos, sim } = await connectIntegrado();
 
-        const { attempt } = await attemptSale(sim, pos, 30, "TICKET123");
+        const { attempt } = await attemptSale(sim, pos, amount, ticket);
 
         await expectRejectedWithoutWrites(sim, attempt);
     });
-
-    it.failing("rejects amounts above 999,999,999 before writing", async () => {
-        const { pos, sim } = await connectIntegrado();
-
-        const { attempt } = await attemptSale(sim, pos, 1000000000, "ABC");
-
-        await expectRejectedWithoutWrites(sim, attempt);
-    });
-
-    it.failing(
-        "rejects ticket characters that break the frame before writing",
-        async () => {
-            const { pos, sim } = await connectIntegrado();
-
-            const { attempt } = await attemptSale(sim, pos, 1000, "AB|C");
-
-            await expectRejectedWithoutWrites(sim, attempt);
-        }
-    );
 
     it.failing(
         "rejects tickets longer than 6 characters before writing",

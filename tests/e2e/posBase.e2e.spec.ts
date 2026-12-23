@@ -6,8 +6,9 @@ import {
     sendReply,
     connectWithPollAck,
     expectResponseFields
-} from "../helpers/mockPos";
-import type { AnyPos } from "../../support/posSimulator";
+} from "./helpers/mockPos";
+import { setupSuiteContext } from "./helpers/suiteContext";
+import type { AnyPos } from "../support/posSimulator";
 
 const COMMERCE_CODE = 597029414300;
 const TERMINAL_ID = "TEST7500";
@@ -19,11 +20,14 @@ const createConnectedPos = async (createPos: () => AnyPos): Promise<AnyPos> => {
     return pos;
 };
 
-export const describePosBaseTests = ({
-    createPos
-}: {
-    createPos: () => AnyPos;
-}): void => {
+const suite = setupSuiteContext();
+
+const models: [string, () => AnyPos][] = [
+    ["POS Autoservicio - POSBase", () => suite.createAutoservicio()],
+    ["POS Integrado - POSBase", () => suite.createIntegrado()]
+];
+
+describe.each(models)("%s", (title, createPos) => {
     describe("Poll", () => {
         it("checks connection with successful result", async () => {
             const pos = await createConnectedPos(createPos);
@@ -89,4 +93,4 @@ export const describePosBaseTests = ({
             });
         });
     });
-};
+});

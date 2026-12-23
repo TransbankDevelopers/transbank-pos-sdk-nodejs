@@ -42,9 +42,9 @@ const normalSaleWithOutVoucherResponsePayload =
 const canceledSaleResponsePayload =
     "0210|07|597029414300|IT750870|ABC123||80000||||||||||||||";
 
-describe("POS Integrado - Normal sale transaction", () => {
-    const suite = setupSuiteContext();
+const suite = setupSuiteContext();
 
+describe("POS Integrado - Normal sale transaction", () => {
     it("performs normal sale and parses approved response with voucher", async () => {
         const pos = await createConnectedPos(suite);
         const salePromise = pos.sale(39000, "ABC123", false, true);
@@ -87,7 +87,9 @@ describe("POS Integrado - Normal sale transaction", () => {
             "3000000000000000000"
         );
     });
+});
 
+describe("POS Integrado - Normal sale without voucher", () => {
     it("performs normal sale and parses approved response without voucher", async () => {
         const pos = await createConnectedPos(suite);
         const salePromise = pos.sale(35000, "ABC123", false, false);

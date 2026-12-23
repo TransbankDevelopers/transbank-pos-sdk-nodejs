@@ -6,7 +6,7 @@ import type { AnyPos, MockBinding } from "../../support/posSimulator";
 export const ACK_BYTE = 0x06;
 export const PORT_PATH = "/dev/mock-pos";
 const RESPONSE_DELAY_MS = 120;
-const BINDING_TIMEOUT_MS = 2000;
+const MAX_BINDING_ATTEMPTS = 2000;
 
 function sleep(ms: number): Promise<void> {
     return new Promise((resolve) => {
@@ -60,9 +60,7 @@ const waitForHostWrite = async (
 };
 
 const getBinding = async (pos: AnyPos): Promise<MockBinding> => {
-    const startedAt = Date.now();
-
-    while (Date.now() - startedAt < BINDING_TIMEOUT_MS) {
+    for (let attempt = 0; attempt < MAX_BINDING_ATTEMPTS; attempt += 1) {
         const binding = findBinding(pos);
 
         if (binding) {

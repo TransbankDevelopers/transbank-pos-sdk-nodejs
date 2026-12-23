@@ -27,9 +27,9 @@ const closeWithDataVoucherResponsePayload =
 const closeWithoutDataVoucherResponsePayload =
     "0510|00|597029414300|IM750164|" + closeWithoutDataVoucher;
 
-describe("POS Autoservicio - Close day transaction", () => {
-    const suite = setupSuiteContext();
+const suite = setupSuiteContext();
 
+describe("POS Autoservicio - Close day transaction", () => {
     it("closes day and parses approved response with voucher", async () => {
         const pos = await createConnectedPos(suite);
 
@@ -80,7 +80,9 @@ describe("POS Autoservicio - Close day transaction", () => {
             success: true
         });
     });
+});
 
+describe("POS Autoservicio - Close day without transactions", () => {
     it("closes day and parses approved response with voucher when there are no transactions", async () => {
         const pos = await createConnectedPos(suite);
 

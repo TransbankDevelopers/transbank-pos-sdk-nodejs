@@ -62,8 +62,8 @@ describe("POS Integrado - Last Sale with transactions", () => {
             "000000",
             "********331"
         );
-        expect(response.employeeId).toBe(null);
-        expect(response.tip).toBe(null);
+        expect(response.employeeId).toBeNull();
+        expect(response.tip).toBeNull();
     });
 
     it("Last sale - Credit last sale", async () => {
@@ -104,8 +104,8 @@ describe("POS Integrado - Last Sale with transactions", () => {
             "003000",
             "3000000000000000000"
         );
-        expect(response.employeeId).toBe(null);
-        expect(response.tip).toBe(null);
+        expect(response.employeeId).toBeNull();
+        expect(response.tip).toBeNull();
     });
 });
 
@@ -134,7 +134,7 @@ describe("POS Integrado - Last Sale without transactions", () => {
         );
         validateSaleFields(response, null, null, null, null, null, null);
         validateAccountFields(response, null, null, null, null, null);
-        expect(response.employeeId).toBe(null);
-        expect(response.tip).toBe(null);
+        expect(response.employeeId).toBeNull();
+        expect(response.tip).toBeNull();
     });
 });
