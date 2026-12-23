@@ -1,5 +1,9 @@
 const Transbank = require("../../src/index");
 const { setupCharacterization, track } = require("../support/characterization");
+const { MODEL, PosSimulator } = require("../support/posSimulator");
+
+const PORT_PATH = "/dev/mock-pos";
+const MISSING_PORT_PATH = "/dev/missing-pos";
 
 const { connectAutoservicio, connectIntegrado, finish } =
     setupCharacterization();
@@ -22,14 +26,36 @@ describe("POSBase connection", () => {
         expect(pos.connecting).toBe(false);
     });
 
-    it("allows a new connection after a rejected one", async () => {
-        const failed = new Transbank.POSIntegrado();
-        await expect(failed.connect(null)).rejects.toThrow();
+    it("connects the same instance after a failed connection", async () => {
+        const pos = new Transbank.POSIntegrado();
+        const sim = new PosSimulator(pos, MODEL.INTEGRADO);
+        await expect(pos.connect(MISSING_PORT_PATH)).rejects.toThrow(
+            "Could not open serial connection..."
+        );
 
-        const { pos, sim } = await connectIntegrado();
+        const connecting = track(pos.connect(PORT_PATH));
+        await sim.expectCommand("0100");
+        await sim.sendAck();
 
-        expect(pos.isConnected()).toBe(true);
-        expect(failed.connecting).toBe(false);
+        await expect(connecting).resolves.toBe(true);
+        expect(pos.connecting).toBe(false);
+        await finish(pos, sim);
+    });
+
+    it("rejects a second connection while the first is in progress", async () => {
+        const pos = new Transbank.POSIntegrado();
+        const sim = new PosSimulator(pos, MODEL.INTEGRADO);
+
+        const first = track(pos.connect(PORT_PATH));
+        const second = track(pos.connect(PORT_PATH));
+
+        await expect(second).rejects.toThrow(
+            "Another connect command was already sent and it is still waiting"
+        );
+        await sim.expectCommand("0100");
+        await sim.sendAck();
+        await expect(first).resolves.toBe(true);
+        expect(pos.connecting).toBe(false);
         await finish(pos, sim);
     });
 });

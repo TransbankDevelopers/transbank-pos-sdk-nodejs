@@ -229,6 +229,7 @@ export default class POSBase extends EventEmitter {
 
                 this.poll()
                     .then(() => {
+                        this.connecting = false;
                         this.currentPort = portName;
                         this.emit("port_opened", this.currentPort);
                         resolve(true);
@@ -254,8 +255,6 @@ export default class POSBase extends EventEmitter {
                 this.connected = false;
                 this.emit("port_closed");
             });
-
-            this.connecting = false;
         });
     }
 
