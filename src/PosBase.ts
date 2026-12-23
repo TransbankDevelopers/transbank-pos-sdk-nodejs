@@ -191,70 +191,85 @@ export default class POSBase extends EventEmitter {
             }
 
             this.port = port;
+            this.openPort(port, reject);
+            this.listenToParser(port);
+            this.listenToPort(port, portName, resolve, reject);
+        });
+    }
 
-            port.open((err) => {
-                if (err) {
-                    this.debug("Error opening port", err);
-                    this.connecting = false;
-                    reject(
-                        new Error("Could not open serial connection...", {
-                            cause: err
-                        })
-                    );
-                }
-            });
+    private listenToParser(port: SerialPort): void {
+        const parser = port.pipe(new InterByteTimeoutParser({ interval: 100 }));
+        this.parser = parser;
 
-            const parser = port.pipe(
-                new InterByteTimeoutParser({ interval: 100 })
-            );
-            this.parser = parser;
+        parser.on("data", (data: Buffer) => {
+            this.debug(`IN <-- ${this.bufferToPrintableString(data)}`);
 
-            parser.on("data", (data: Buffer) => {
-                this.debug(`IN <-- ${this.bufferToPrintableString(data)}`);
+            if (this.itsAnACK(data)) {
+                this.ackCallback(data);
 
-                if (this.itsAnACK(data)) {
-                    this.ackCallback(data);
+                return;
+            }
 
-                    return;
-                }
+            this.port?.write(Buffer.from([ACK]));
+            this.debug(`OUT --> ${this.bufferToPrintableString([ACK])}`);
+            this.responseCallback(data);
+        });
+    }
 
-                this.port?.write(Buffer.from([ACK]));
-                this.debug(`OUT --> ${this.bufferToPrintableString([ACK])}`);
-                this.responseCallback(data);
-            });
-
-            port.on("open", () => {
-                this.debug("Port opened");
-                this.connected = true;
-
-                this.poll()
-                    .then(() => {
-                        this.connecting = false;
-                        this.currentPort = portName;
-                        this.emit("port_opened", this.currentPort);
-                        resolve(true);
+    private openPort(
+        port: SerialPort,
+        reject: (reason: unknown) => void
+    ): void {
+        port.open((err) => {
+            if (err) {
+                this.debug("Error opening port", err);
+                this.connecting = false;
+                reject(
+                    new Error("Could not open serial connection...", {
+                        cause: err
                     })
-                    .catch(async (e: unknown) => {
-                        this.connecting = false;
-                        this.connected = false;
-                        this.waiting = false;
-                        this.currentPort = null;
+                );
+            }
+        });
+    }
 
-                        if (this.port?.isOpen === true) {
-                            await this.disconnect();
-                        }
+    private listenToPort(
+        port: SerialPort,
+        portName: string,
+        resolve: (connected: boolean) => void,
+        reject: (reason: unknown) => void
+    ): void {
+        port.on("open", () => {
+            this.debug("Port opened");
+            this.connected = true;
 
-                        reject(e);
-                    });
-            });
+            this.poll()
+                .then(() => {
+                    this.connecting = false;
+                    this.currentPort = portName;
+                    this.emit("port_opened", this.currentPort);
+                    resolve(true);
+                })
+                .catch(async (e: unknown) => {
+                    this.connecting = false;
+                    this.connected = false;
+                    this.waiting = false;
+                    this.currentPort = null;
 
-            port.on("close", () => {
-                this.debug("Port closed");
-                this.currentPort = null;
-                this.waiting = false;
-                this.connected = false;
-                this.emit("port_closed");
-            });
+                    if (this.port?.isOpen === true) {
+                        await this.disconnect();
+                    }
+
+                    reject(e);
+                });
+        });
+
+        port.on("close", () => {
+            this.debug("Port closed");
+            this.currentPort = null;
+            this.waiting = false;
+            this.connected = false;
+            this.emit("port_closed");
         });
     }
 
@@ -361,23 +376,10 @@ export default class POSBase extends EventEmitter {
         callback: SendCallback | null
     ): Promise<Buffer | true> {
         return new Promise((resolve, reject) => {
-            if (!this.connected) {
-                reject(
-                    new Error(
-                        "You have to connect to a POS to send this message: " +
-                            payload
-                    )
-                );
+            const rejection = this.sendRejection(payload);
 
-                return;
-            }
-
-            if (this.waiting) {
-                reject(
-                    new Error(
-                        "Another message was already sent and it is still waiting for a response from the POS"
-                    )
-                );
+            if (rejection !== null) {
+                reject(rejection);
 
                 return;
             }
@@ -389,9 +391,7 @@ export default class POSBase extends EventEmitter {
                 clearTimeout(responseTimeout);
                 reject(
                     new Error(
-                        "ACK has not been received in " +
-                            this.ackTimeout +
-                            " ms."
+                        `ACK has not been received in ${this.ackTimeout} ms.`
                     )
                 );
             }, this.ackTimeout);
@@ -419,11 +419,7 @@ export default class POSBase extends EventEmitter {
 
             let responseTimeout = setTimeout(() => {
                 this.waiting = false;
-                reject(
-                    new Error(
-                        `Response of POS has not been received in ${this.posTimeout / 1000} seconds`
-                    )
-                );
+                reject(this.responseTimeoutError(""));
             }, this.posTimeout);
 
             this.responseCallback = (data: Buffer) => {
@@ -443,9 +439,7 @@ export default class POSBase extends EventEmitter {
                     responseTimeout = setTimeout(() => {
                         this.waiting = false;
                         reject(
-                            new Error(
-                                `Response of POS has not been received in ${this.posTimeout / 1000} seconds after last message`
-                            )
+                            this.responseTimeoutError(" after last message")
                         );
                     }, this.posTimeout);
 
@@ -468,6 +462,28 @@ export default class POSBase extends EventEmitter {
                 resolve(data);
             };
         });
+    }
+
+    private sendRejection(payload: string): Error | null {
+        if (!this.connected) {
+            return new Error(
+                "You have to connect to a POS to send this message: " + payload
+            );
+        }
+
+        if (this.waiting) {
+            return new Error(
+                "Another message was already sent and it is still waiting for a response from the POS"
+            );
+        }
+
+        return null;
+    }
+
+    private responseTimeoutError(suffix: string): Error {
+        return new Error(
+            `Response of POS has not been received in ${this.posTimeout / 1000} seconds${suffix}`
+        );
     }
 
     getResponseMessage(response: number | null): string | null {
