@@ -151,10 +151,13 @@ export class SerialTransport implements Transport {
         return this.runInOrder(() => this.connect(handlers));
     }
 
-    write(bytes: Uint8Array): Promise<void> {
-        return this.connection?.isActive() === true
-            ? this.connection.write(bytes)
-            : Promise.reject(new Error("The serial port is not open."));
+    async write(bytes: Uint8Array): Promise<void> {
+        if (this.connection?.isActive() === true) {
+            return this.connection.write(bytes);
+        }
+
+        await this.waitForClosingPort();
+        throw new Error("The serial port is not open.");
     }
 
     close(): Promise<void> {

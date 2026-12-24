@@ -163,6 +163,21 @@ describe("session while a lost port closes", () => {
         };
     };
 
+    it("only reports the disconnection for a command sent meanwhile", async () => {
+        const { transport, session, events } = createSession();
+        await session.open();
+        const finishClose = await loseSlowPort(transport);
+
+        session.send(Buffer.from("0100"), { retransmitOnAckTimeout: true });
+        await settle();
+        const whileClosing = [...events];
+        finishClose();
+        await settle();
+
+        expect(whileClosing).toStrictEqual([]);
+        expect(events).toStrictEqual(["disconnected"]);
+    });
+
     it("stays open after opening again", async () => {
         const { transport, session, events } = createSession();
         await session.open();

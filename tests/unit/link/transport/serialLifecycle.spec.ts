@@ -267,6 +267,21 @@ describe("serial transport while a lost port closes", () => {
         expect(transport.serialPort?.isOpen).toBe(true);
         await transport.close();
     });
+
+    it("rejects a write once the lost port is closed", async () => {
+        const { transport, binding, handlers } = await openTransport();
+        const finishClose = delayClose(binding);
+        await failReads(binding, new Error("USB lost"));
+
+        const writing = track(transport.write(Buffer.from("0100")));
+        await settle();
+        const settledEarly = writing.state.settled;
+        finishClose();
+
+        await expect(writing).rejects.toThrow("The serial port is not open.");
+        expect(settledEarly).toBe(false);
+        expect(handlers.closed).toStrictEqual(["USB lost"]);
+    });
 });
 
 describe("serial transport failed writes", () => {
