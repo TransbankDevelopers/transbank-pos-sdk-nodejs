@@ -40,6 +40,8 @@ export class FakeTransport implements Transport {
 
     onNextWrite: (() => void) | null = null;
 
+    private failNext: Promise<never> | null = null;
+
     openError: Error | null = null;
 
     private handlers: TransportHandlers | null = null;
@@ -54,6 +56,22 @@ export class FakeTransport implements Transport {
         return Promise.resolve();
     }
 
+    delayNextWriteFailure(): (error: Error) => void {
+        let fail: (error: Error) => void = () => undefined;
+
+        const failure = new Promise<Error>((resolve) => {
+            fail = resolve;
+        });
+
+        this.failNext = failure.then((error) => {
+            throw error;
+        });
+
+        return (error) => {
+            fail(error);
+        };
+    }
+
     write(bytes: Uint8Array): Promise<void> {
         if (this.writeError) {
             return Promise.reject(this.writeError);
@@ -63,6 +81,12 @@ export class FakeTransport implements Transport {
         const { onNextWrite } = this;
         this.onNextWrite = null;
         onNextWrite?.();
+        const { failNext } = this;
+        this.failNext = null;
+
+        if (failNext) {
+            return failNext;
+        }
 
         return Promise.resolve();
     }

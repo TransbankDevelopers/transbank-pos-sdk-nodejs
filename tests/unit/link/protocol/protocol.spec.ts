@@ -26,13 +26,17 @@ const createProtocol = (ackRetries = 3): Protocol =>
 const receive = (protocol: Protocol, bytes: Uint8Array): Output[] =>
     Array.from(protocol.receive(bytes));
 
-const transmit = (bytes: Uint8Array): Output => ({
+const transmit = (
+    purpose: "command" | "answer",
+    bytes: Uint8Array
+): Output => ({
     type: "transmit",
+    purpose,
     bytes: Uint8Array.from(bytes)
 });
 
 const transmission = (payload: string): Output[] => [
-    transmit(buildCommandFrame(payload)),
+    transmit("command", buildCommandFrame(payload)),
     { type: "armAckTimer" }
 ];
 
@@ -41,8 +45,8 @@ const transmittedBytes = (outputs: Output[]): Uint8Array[] =>
         output.type === "transmit" ? [output.bytes] : []
     );
 
-const sendAck = transmit(Uint8Array.of(ACK));
-const sendNack = transmit(Uint8Array.of(NACK));
+const sendAck = transmit("answer", Uint8Array.of(ACK));
+const sendNack = transmit("answer", Uint8Array.of(NACK));
 
 const ackEvent: Output = { type: "event", event: { type: "ack" } };
 

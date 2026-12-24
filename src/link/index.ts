@@ -5,7 +5,8 @@ import type {
     Output,
     ProtocolConfig,
     ProtocolEvent,
-    SendOptions
+    SendOptions,
+    TransmitPurpose
 } from "./protocol";
 import { NACK } from "./protocol/frame";
 import type { Transport } from "./transport";
@@ -73,6 +74,8 @@ export class Session {
 
     private opened = false;
 
+    private currentCommand: symbol | null = null;
+
     private cancelAckTimer: CancelTimer | null = null;
 
     private cancelFrameTimer: CancelTimer | null = null;
@@ -120,10 +123,12 @@ export class Session {
             throw new Error("The session is not open.");
         }
 
+        this.currentCommand = Symbol("command");
         this.apply(this.protocol.send(payload, options));
     }
 
     finish(): void {
+        this.currentCommand = null;
         this.protocol.finish();
         this.clearAckTimer();
     }
@@ -159,7 +164,7 @@ export class Session {
     private run(output: Output): void {
         switch (output.type) {
             case "transmit":
-                this.write(output.bytes);
+                this.write(output.bytes, output.purpose);
                 break;
             case "armAckTimer":
                 this.armAckTimer();
@@ -174,27 +179,24 @@ export class Session {
         }
     }
 
-    private write(bytes: Uint8Array): void {
+    private write(bytes: Uint8Array, purpose: TransmitPurpose): void {
         this.logger.trace(`written ${toHex(bytes)}`);
 
-        if (bytes.length === 1 && bytes[0] === NACK) {
+        if (purpose === "answer" && bytes[0] === NACK) {
             this.logger.debug("invalid frame, NACK sent");
         }
 
-        this.transport.write(bytes).catch((error: unknown) => {
-            this.failWrite(toError(error));
+        const command = purpose === "command" ? this.currentCommand : null;
+
+        this.transport.write(bytes).catch((reason: unknown) => {
+            const error = toError(reason);
+            this.logger.debug(`${purpose} write failed: ${error.message}`);
+
+            if (command !== null && command === this.currentCommand) {
+                this.finish();
+                this.publish({ type: "writeFailed", error });
+            }
         });
-    }
-
-    private failWrite(error: Error): void {
-        this.logger.debug(`write failed: ${error.message}`);
-
-        if (!this.opened) {
-            return;
-        }
-
-        this.finish();
-        this.publish({ type: "writeFailed", error });
     }
 
     private armAckTimer(): void {

@@ -25,8 +25,10 @@ export type ProtocolEvent =
     | { type: "frame"; payload: Uint8Array }
     | { type: "intermediate"; payload: Uint8Array };
 
+export type TransmitPurpose = "command" | "answer";
+
 export type Output =
-    | { type: "transmit"; bytes: Uint8Array }
+    | { type: "transmit"; purpose: TransmitPurpose; bytes: Uint8Array }
     | { type: "armAckTimer" }
     | { type: "armFrameTimer" }
     | { type: "event"; event: ProtocolEvent };
@@ -39,7 +41,17 @@ type PendingCommand = {
 
 type DecodedFrame = Extract<Decoded, { type: "frame" }>;
 
-const transmit = (bytes: Uint8Array): Output => ({ type: "transmit", bytes });
+const transmitCommand = (frame: Uint8Array): Output => ({
+    type: "transmit",
+    purpose: "command",
+    bytes: frame.slice()
+});
+
+const answer = (control: number): Output => ({
+    type: "transmit",
+    purpose: "answer",
+    bytes: Uint8Array.of(control)
+});
 
 const publish = (event: ProtocolEvent): Output => ({ type: "event", event });
 
@@ -86,7 +98,7 @@ export class Protocol {
         };
         this.hasFrameFromBeforeCommand = this.decoder.isReceivingFrame();
 
-        return [transmit(frame.slice()), { type: "armAckTimer" }];
+        return [transmitCommand(frame), { type: "armAckTimer" }];
     }
 
     finish(): void {
@@ -165,7 +177,7 @@ export class Protocol {
             return [];
         }
 
-        return [transmit(Uint8Array.of(decoded.lrcIsValid ? ACK : NACK))];
+        return [answer(decoded.lrcIsValid ? ACK : NACK)];
     }
 
     private handleFrame({ payload, lrcIsValid }: DecodedFrame): Output[] {
@@ -176,13 +188,10 @@ export class Protocol {
         }
 
         if (!lrcIsValid) {
-            return [transmit(Uint8Array.of(NACK))];
+            return [answer(NACK)];
         }
 
-        return [
-            transmit(Uint8Array.of(ACK)),
-            publish({ type: "frame", payload })
-        ];
+        return [answer(ACK), publish({ type: "frame", payload })];
     }
 
     private retransmit(reason: UnacknowledgedReason): Output[] {
@@ -196,7 +205,7 @@ export class Protocol {
 
         this.pending.retriesLeft -= 1;
 
-        return [transmit(this.pending.frame.slice()), { type: "armAckTimer" }];
+        return [transmitCommand(this.pending.frame), { type: "armAckTimer" }];
     }
 
     private giveUp(reason: UnacknowledgedReason): Output[] {

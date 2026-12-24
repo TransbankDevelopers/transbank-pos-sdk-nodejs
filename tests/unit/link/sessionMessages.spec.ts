@@ -6,6 +6,7 @@ import {
     buildFrameWithInvalidLrc,
     buildResponseFrame
 } from "../../support/frames";
+import { settle } from "../../support/posSimulator";
 import {
     ACK_TIMEOUT_MS,
     FRAME_TIMEOUT_MS,
@@ -123,6 +124,71 @@ describe("session messages older than a command", () => {
         transport.receive(buildResponseFrame("0210|00"));
 
         expect(events).toStrictEqual(["frame 0810|00", "ack", "frame 0210|00"]);
+    });
+});
+
+describe("session failed writes with the port open", () => {
+    it("keeps a command when an older answer fails to be written", async () => {
+        const { session, transport, clock, events } = await openSession();
+        const failAnswer = transport.delayNextWriteFailure();
+        sendAfterNextFrame(session, "0100");
+        transport.receive(buildResponseFrame("0810|00"));
+
+        failAnswer(new Error("Write error"));
+        await settle();
+        clock.advance(ACK_TIMEOUT_MS);
+
+        const poll = commandHex("0100");
+        expect(events).toStrictEqual(["frame 0810|00"]);
+        expect(transport.writes).toStrictEqual([ACK_HEX, poll, poll]);
+    });
+
+    it("keeps a command when the write of a finished one fails", async () => {
+        const { session, transport, events } = await openSession();
+        const failFirst = transport.delayNextWriteFailure();
+        send(session, "0800");
+        session.finish();
+        send(session, "0100");
+
+        failFirst(new Error("Write error"));
+        await settle();
+        transport.receive(Uint8Array.of(ACK));
+
+        expect(events).toStrictEqual(["ack"]);
+    });
+
+    it("reports the failed retransmission of the current command", async () => {
+        const { session, transport, clock, events } = await openSession();
+        send(session, "0100");
+        const failRetry = transport.delayNextWriteFailure();
+        clock.advance(ACK_TIMEOUT_MS);
+
+        failRetry(new Error("Write error"));
+        await settle();
+
+        expect(events).toStrictEqual(["writeFailed Write error"]);
+        expect(clock.pendingTimers()).toBe(0);
+    });
+
+    it("logs which write failed", async () => {
+        const { session, transport, logger } = await openSession();
+        const failAnswer = transport.delayNextWriteFailure();
+        transport.receive(buildResponseFrame("0810|00"));
+        failAnswer(new Error("Write error"));
+        await settle();
+        const failCommand = transport.delayNextWriteFailure();
+        send(session, "0100");
+        failCommand(new Error("Write error"));
+        await settle();
+
+        const failures = logger.entries.filter((entry) =>
+            entry.includes("failed")
+        );
+
+        expect(failures).toStrictEqual([
+            "debug answer write failed: Write error",
+            "debug command write failed: Write error"
+        ]);
     });
 });
 

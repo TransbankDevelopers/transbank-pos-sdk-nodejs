@@ -285,7 +285,7 @@ describe("session diagnostics", () => {
         transport.disconnect(new Error("Unplugged"));
 
         expect(logger.entries.slice(-2)).toStrictEqual([
-            "debug write failed: Write error",
+            "debug command write failed: Write error",
             "debug port closed: Unplugged"
         ]);
     });
