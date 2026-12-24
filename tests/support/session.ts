@@ -27,6 +27,7 @@ export const NACK_HEX = hexOf(Uint8Array.of(NACK));
 export const describeEvent = (event: SessionEvent): string => {
     switch (event.type) {
         case "frame":
+        case "olderFrame":
         case "intermediate":
             return `${event.type} ${Buffer.from(event.payload).toString()}`;
         case "unacknowledged":

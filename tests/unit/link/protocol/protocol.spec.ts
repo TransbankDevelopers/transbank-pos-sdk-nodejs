@@ -527,12 +527,8 @@ describe("protocol stray STX", () => {
         expect(outputs).toStrictEqual([
             sendAck,
             {
-                type: "ignored",
-                message: {
-                    type: "frame",
-                    functionCode: "0810",
-                    length: LATE_PAYLOAD.length
-                }
+                type: "event",
+                event: { type: "olderFrame", payload: bytesOf(LATE_PAYLOAD) }
             }
         ]);
     });

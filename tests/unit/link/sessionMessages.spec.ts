@@ -95,7 +95,7 @@ describe("session messages older than a command", () => {
             ])
         );
 
-        expect(events).toStrictEqual(["frame 0210|00"]);
+        expect(events).toStrictEqual(["frame 0210|00", "olderFrame 0210|00"]);
         expect(transport.writes).toStrictEqual([
             ACK_HEX,
             commandHex(SALE),
@@ -132,7 +132,7 @@ describe("session messages older than a command", () => {
 describe("session older frame split between reads", () => {
     const older = buildResponseFrame("0210|00");
 
-    it("does not publish it to a command sent in the first read", async () => {
+    it("publishes it as older than a command sent in the first read", async () => {
         const { session, transport, events } = await openSession();
         sendAfterNextFrame(session, SALE);
 
@@ -142,7 +142,7 @@ describe("session older frame split between reads", () => {
 
         transport.receive(older.subarray(5));
 
-        expect(events).toStrictEqual(["frame 0810|00"]);
+        expect(events).toStrictEqual(["frame 0810|00", "olderFrame 0210|00"]);
         expect(transport.writes).toStrictEqual([
             ACK_HEX,
             commandHex(SALE),
@@ -150,14 +150,14 @@ describe("session older frame split between reads", () => {
         ]);
     });
 
-    it("does not publish it to a command sent between reads", async () => {
+    it("publishes it as older than a command sent between reads", async () => {
         const { session, transport, events } = await openSession();
         transport.receive(older.subarray(0, 5));
         send(session, SALE, NOT_REPEATABLE);
 
         transport.receive(older.subarray(5));
 
-        expect(events).toStrictEqual([]);
+        expect(events).toStrictEqual(["olderFrame 0210|00"]);
         expect(transport.writes).toStrictEqual([commandHex(SALE), ACK_HEX]);
     });
 
@@ -203,7 +203,11 @@ describe("session older frame split between reads", () => {
             ])
         );
 
-        expect(events).toStrictEqual(["ack", "frame 0210|01"]);
+        expect(events).toStrictEqual([
+            "olderFrame 0210|00",
+            "ack",
+            "frame 0210|01"
+        ]);
     });
 });
 

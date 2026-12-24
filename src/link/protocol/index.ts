@@ -23,6 +23,7 @@ export type ProtocolEvent =
     | { type: "ack" }
     | { type: "unacknowledged"; reason: UnacknowledgedReason }
     | { type: "frame"; payload: Uint8Array }
+    | { type: "olderFrame"; payload: Uint8Array }
     | { type: "intermediate"; payload: Uint8Array };
 
 export type TransmitPurpose = "command" | "answer";
@@ -61,7 +62,7 @@ const answer = (control: number): Output => ({
 
 const publish = (event: ProtocolEvent): Output => ({ type: "event", event });
 
-const functionCodeOf = (payload: Uint8Array): string => {
+export const functionCodeOf = (payload: Uint8Array): string => {
     const separator = payload.indexOf(FIELD_SEPARATOR);
     const code = separator === -1 ? payload : payload.subarray(0, separator);
 
@@ -200,9 +201,16 @@ export class Protocol {
             }
         };
 
-        return functionCode === INTERMEDIATE_CODE
-            ? [ignored]
-            : [answer(ACK), ignored];
+        if (functionCode === INTERMEDIATE_CODE) {
+            return [ignored];
+        }
+
+        return [
+            answer(ACK),
+            decoded.lrcIsValid
+                ? publish({ type: "olderFrame", payload: decoded.payload })
+                : ignored
+        ];
     }
 
     private handleFrame({ payload, lrcIsValid }: DecodedFrame): Output[] {

@@ -278,7 +278,7 @@ describe("session diagnostics", () => {
         expect(transport.writes).toStrictEqual([commandHex("0100")]);
     });
 
-    it("reports the messages ignored because a command is newer", async () => {
+    it("reports the messages older than a command", async () => {
         const { session, transport, logger } = await openSession();
         sendAfterNextFrame(session, SALE);
         transport.receive(
@@ -290,12 +290,10 @@ describe("session diagnostics", () => {
             ])
         );
 
-        const ignored = logger.entries.filter((entry) =>
-            entry.includes("ignored")
-        );
+        const older = logger.entries.filter((entry) => entry.includes("older"));
 
-        expect(ignored).toStrictEqual([
-            "debug frame older than the command ignored: 0210, 7 bytes",
+        expect(older).toStrictEqual([
+            "debug frame older than the command received: 0210, 7 bytes",
             "debug frame older than the command ignored: 0900, 7 bytes",
             "debug NACK older than the command ignored"
         ]);
