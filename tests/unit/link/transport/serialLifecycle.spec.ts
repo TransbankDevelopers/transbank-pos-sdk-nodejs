@@ -3,87 +3,16 @@ import { SerialPortMock } from "serialport";
 import { SerialTransport } from "../../../../src/link/transport/serial";
 import { track } from "../../../support/characterization";
 import { settle } from "../../../support/posSimulator";
-
-const PORT_PATH = "/dev/mock-pos";
-
-const createHandlers = () => {
-    const received: string[] = [];
-    const closed: (string | null)[] = [];
-
-    return {
-        received,
-        closed,
-        onData: (bytes: Uint8Array) => {
-            received.push(Buffer.from(bytes).toString());
-        },
-        onClose: (error: Error | null) => {
-            closed.push(error?.message ?? null);
-        }
-    };
-};
-
-const createTransport = (): SerialTransport =>
-    new SerialTransport({ path: PORT_PATH, baudRate: 19200 });
-
-const bindingOf = (transport: SerialTransport) => {
-    const port: unknown = transport.serialPort;
-
-    if (!(port instanceof SerialPortMock) || !port.port) {
-        throw new Error("The mock port is not open");
-    }
-
-    return port.port;
-};
-
-const openTransport = async () => {
-    const transport = createTransport();
-    const handlers = createHandlers();
-    await transport.open(handlers);
-
-    return { transport, handlers, binding: bindingOf(transport) };
-};
-
-const failCloses = (transport: SerialTransport, failure: Error) => {
-    const port = transport.serialPort;
-
-    if (!port) {
-        throw new Error("The transport has no port");
-    }
-
-    const close = port.close.bind(port);
-    port.close = (callback) => callback?.(failure);
-
-    return (): void => {
-        port.close = close;
-    };
-};
-
-const delayClose = (binding: ReturnType<typeof bindingOf>) => {
-    const close = binding.close.bind(binding);
-    let finish: () => void = () => undefined;
-
-    const released = new Promise<void>((resolve) => {
-        finish = resolve;
-    });
-
-    binding.close = async () => {
-        await released;
-        await close();
-    };
-
-    return (): void => {
-        finish();
-    };
-};
-
-const failReads = async (
-    binding: ReturnType<typeof bindingOf>,
-    failure: Error
-): Promise<void> => {
-    binding.read = () => Promise.reject(failure);
-    binding.emitData(Buffer.from("x"));
-    await settle();
-};
+import {
+    PORT_PATH,
+    createHandlers,
+    bindingOf,
+    createTransport,
+    openTransport,
+    failCloses,
+    delayClose,
+    failReads
+} from "../../../support/serialTransport";
 
 beforeEach(() => {
     SerialPortMock.binding.reset();
