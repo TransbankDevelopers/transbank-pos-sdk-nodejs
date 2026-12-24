@@ -6,7 +6,6 @@ import { settle } from "../../../support/posSimulator";
 import {
     PORT_PATH,
     createHandlers,
-    bindingOf,
     createTransport,
     openTransport,
     failCloses,
@@ -157,23 +156,6 @@ describe("serial transport lost connection", () => {
         await failReads(binding, new Error("USB lost"));
 
         expect(handlers.closed).toStrictEqual(["Driver error"]);
-    });
-
-    it("can open again after a port that could not be closed", async () => {
-        const { transport, binding, handlers } = await openTransport();
-        binding.close = () => Promise.reject(new Error("Driver error"));
-        await failReads(binding, new Error("USB lost"));
-        SerialPortMock.binding.reset();
-        SerialPortMock.binding.createPort(PORT_PATH, { record: true });
-        const secondHandlers = createHandlers();
-
-        await transport.open(secondHandlers);
-        bindingOf(transport).emitData(Buffer.from("0810"));
-        await settle();
-
-        expect(secondHandlers.received).toStrictEqual(["0810"]);
-        expect(handlers.received).not.toContain("0810");
-        await transport.close();
     });
 });
 

@@ -112,10 +112,10 @@ class SerialConnection {
 
     async close(): Promise<void> {
         if (this.isClosing()) {
-            return this.waitForClose();
+            await this.waitForClose();
         }
 
-        if (this.isActive()) {
+        if (this.port.isOpen) {
             await this.closePort();
         }
     }
@@ -204,7 +204,7 @@ export class SerialTransport implements Transport {
             throw new Error("The serial port is already open.");
         }
 
-        if (this.connection?.isClosing() === true) {
+        if (this.connection) {
             await this.connection.close();
         }
 
