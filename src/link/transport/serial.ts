@@ -28,54 +28,41 @@ const toCallback =
 class SerialConnection {
     readonly port: SerialPort;
 
+    private readonly handlers: TransportHandlers;
+
     private readonly writeErrors = new WeakSet<Error>();
 
-    private readonly closed: Promise<void>;
+    private closeWaiters: (() => void)[] = [];
 
     private isClosed = false;
 
-    constructor(
-        options: SerialOptions,
-        { onData, onClose }: TransportHandlers
-    ) {
+    constructor(options: SerialOptions, handlers: TransportHandlers) {
         const port = new SerialPort({ ...options, autoOpen: false });
         this.port = port;
+        this.handlers = handlers;
 
-        this.closed = new Promise((resolve) => {
-            const finish = (error: Error | null): void => {
-                if (this.isClosed) {
-                    return;
-                }
+        let endError: Error | null = null;
 
-                this.isClosed = true;
-                port.removeListener("data", onData);
-                resolve();
-                onClose(error);
-            };
+        port.on("data", handlers.onData);
 
-            port.on("data", onData);
+        port.on("close", (error?: Error | null) => {
+            if (!port.closing) {
+                this.finish(error ?? endError);
+            }
+        });
 
-            let endError: Error | null = null;
+        port.on("end", () => {
+            endError = new Error("The serial port ended.");
 
-            port.on("close", (error?: Error | null) => {
-                if (!port.closing) {
-                    finish(error ?? endError);
-                }
+            port.close(() => {
+                this.finish(endError);
             });
+        });
 
-            port.on("end", () => {
-                endError = new Error("The serial port ended.");
-
-                port.close(() => {
-                    finish(endError);
-                });
-            });
-
-            port.on("error", (error: Error) => {
-                if (!this.writeErrors.has(error)) {
-                    finish(error);
-                }
-            });
+        port.on("error", (error: Error) => {
+            if (!this.writeErrors.has(error)) {
+                this.finish(error);
+            }
         });
     }
 
@@ -85,6 +72,12 @@ class SerialConnection {
 
     isClosing(): boolean {
         return !this.isClosed && this.port.closing;
+    }
+
+    waitForClose(): Promise<void> {
+        return new Promise((resolve) => {
+            this.closeWaiters.push(resolve);
+        });
     }
 
     open(): Promise<void> {
@@ -104,8 +97,8 @@ class SerialConnection {
 
                 this.writeErrors.add(error);
 
-                if (this.port.closing) {
-                    void this.closed.then(() => {
+                if (this.isClosing()) {
+                    void this.waitForClose().then(() => {
                         reject(error);
                     });
 
@@ -117,17 +110,44 @@ class SerialConnection {
         });
     }
 
-    close(): Promise<void> {
+    async close(): Promise<void> {
         if (this.isClosing()) {
-            return this.closed;
+            return this.waitForClose();
         }
 
-        if (!this.isActive()) {
-            return Promise.resolve();
+        if (this.isActive()) {
+            await this.closePort();
         }
+    }
 
+    private closePort(): Promise<void> {
         return new Promise((resolve, reject) => {
-            this.port.close(toCallback(resolve, reject));
+            const fail = (error: Error): void => {
+                this.releaseCloseWaiters();
+                reject(error);
+            };
+
+            this.port.close(toCallback(resolve, fail));
+        });
+    }
+
+    private finish(error: Error | null): void {
+        if (this.isClosed) {
+            return;
+        }
+
+        this.isClosed = true;
+        this.port.removeListener("data", this.handlers.onData);
+        this.releaseCloseWaiters();
+        this.handlers.onClose(error);
+    }
+
+    private releaseCloseWaiters(): void {
+        const waiters = this.closeWaiters;
+        this.closeWaiters = [];
+
+        waiters.forEach((release) => {
+            release();
         });
     }
 }
@@ -156,7 +176,10 @@ export class SerialTransport implements Transport {
             return this.connection.write(bytes);
         }
 
-        await this.waitForClosingPort();
+        if (this.connection?.isClosing() === true) {
+            await this.connection.waitForClose();
+        }
+
         throw new Error("The serial port is not open.");
     }
 
@@ -171,16 +194,13 @@ export class SerialTransport implements Transport {
             throw new Error("The serial port is already open.");
         }
 
-        await this.waitForClosingPort();
-        const connection = new SerialConnection(this.options, handlers);
-        this.connection = connection;
-        await connection.open();
-    }
-
-    private async waitForClosingPort(): Promise<void> {
         if (this.connection?.isClosing() === true) {
             await this.connection.close();
         }
+
+        const connection = new SerialConnection(this.options, handlers);
+        this.connection = connection;
+        await connection.open();
     }
 
     private runInOrder(operation: () => Promise<void>): Promise<void> {
