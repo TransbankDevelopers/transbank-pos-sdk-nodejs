@@ -1,92 +1,29 @@
 import { describe, expect, it } from "@jest/globals";
 import { Session } from "../../../src/link";
-import type { LinkConfig, SessionEvent } from "../../../src/link";
+import type { SessionEvent } from "../../../src/link";
 import {
     ACK,
     NACK,
     STX,
-    buildCommandFrame,
     buildFrameWithInvalidLrc,
     buildResponseFrame
 } from "../../support/frames";
-import {
-    FakeTransport,
-    ManualClock,
-    createRecordingLogger
-} from "../../support/link";
+import { FakeTransport } from "../../support/link";
 import { settle } from "../../support/posSimulator";
-
-const ACK_TIMEOUT_MS = 1000;
-const FRAME_TIMEOUT_MS = 2000;
-const CONFIG: LinkConfig = {
-    ackTimeoutMs: ACK_TIMEOUT_MS,
-    ackRetries: 3,
-    frameTimeoutMs: FRAME_TIMEOUT_MS,
-    responseLrc: "includesStx"
-};
-const REPEATABLE = { retransmitOnAckTimeout: true };
-const NOT_REPEATABLE = { retransmitOnAckTimeout: false };
-const SALE = "0200|1000|1|0|0";
-
-const hexOf = (bytes: Uint8Array): string => Buffer.from(bytes).toString("hex");
-
-const commandHex = (payload: string): string =>
-    hexOf(buildCommandFrame(payload));
-
-const ACK_HEX = hexOf(Uint8Array.of(ACK));
-const NACK_HEX = hexOf(Uint8Array.of(NACK));
-
-const describeEvent = (event: SessionEvent): string => {
-    switch (event.type) {
-        case "frame":
-        case "intermediate":
-            return `${event.type} ${Buffer.from(event.payload).toString()}`;
-        case "unacknowledged":
-            return `${event.type} ${event.reason}`;
-        case "writeFailed":
-            return `${event.type} ${event.error.message}`;
-        case "disconnected":
-            return `${event.type} ${event.error?.message ?? "closed"}`;
-        case "ack":
-            return event.type;
-    }
-};
-
-const createSession = () => {
-    const transport = new FakeTransport();
-    const clock = new ManualClock();
-    const logger = createRecordingLogger();
-    const events: string[] = [];
-    const session = new Session(transport, CONFIG, { clock, logger });
-
-    const unsubscribe = session.subscribe((event) => {
-        events.push(describeEvent(event));
-    });
-
-    return { session, transport, clock, logger, events, unsubscribe };
-};
-
-const openSession = async () => {
-    const context = createSession();
-    await context.session.open();
-
-    return context;
-};
-
-const send = (
-    session: Session,
-    payload: string,
-    options = REPEATABLE
-): void => {
-    session.send(Buffer.from(payload), options);
-};
-
-const sendAfterNextFrame = (session: Session, payload: string): void => {
-    const unsubscribe = session.subscribe(() => {
-        unsubscribe();
-        send(session, payload, { retransmitOnAckTimeout: payload !== SALE });
-    });
-};
+import {
+    ACK_TIMEOUT_MS,
+    FRAME_TIMEOUT_MS,
+    CONFIG,
+    NOT_REPEATABLE,
+    SALE,
+    commandHex,
+    ACK_HEX,
+    NACK_HEX,
+    describeEvent,
+    createSession,
+    openSession,
+    send
+} from "../../support/session";
 
 describe("session exchange", () => {
     it("writes the command and publishes the ACK and the response", async () => {
@@ -258,220 +195,6 @@ describe("session finished command", () => {
         transport.receive(Uint8Array.of(NACK));
 
         expect(transport.writes).toStrictEqual([commandHex(SALE)]);
-    });
-});
-
-describe("session reads with several messages", () => {
-    it("does not repeat a sale when a NACK follows its response", async () => {
-        const { session, transport } = await openSession();
-
-        session.subscribe(() => {
-            session.finish();
-        });
-
-        send(session, SALE, NOT_REPEATABLE);
-
-        transport.receive(
-            Buffer.concat([buildResponseFrame("0210|00"), Uint8Array.of(NACK)])
-        );
-
-        expect(transport.writes).toStrictEqual([commandHex(SALE), ACK_HEX]);
-    });
-
-    it("stops handling a read when the port closes in the middle", async () => {
-        const { transport, events } = await openSession();
-        const frame = buildResponseFrame("0810|00");
-
-        transport.onNextWrite = () => {
-            transport.disconnect(null);
-        };
-
-        transport.receive(Buffer.concat([frame, frame]));
-
-        expect(transport.writes).toStrictEqual([ACK_HEX]);
-        expect(events).toStrictEqual(["disconnected closed"]);
-    });
-});
-
-describe("session messages older than a command", () => {
-    it("does not repeat a sale sent after the response that precedes a NACK", async () => {
-        const { session, transport } = await openSession();
-        sendAfterNextFrame(session, SALE);
-
-        transport.receive(
-            Buffer.concat([buildResponseFrame("0810|00"), Uint8Array.of(NACK)])
-        );
-
-        expect(transport.writes).toStrictEqual([ACK_HEX, commandHex(SALE)]);
-    });
-
-    it("does not confirm a command with an ACK received before it", async () => {
-        const { session, transport, clock, events } = await openSession();
-        sendAfterNextFrame(session, "0100");
-        transport.receive(
-            Buffer.concat([buildResponseFrame("0810|00"), Uint8Array.of(ACK)])
-        );
-
-        clock.advance(ACK_TIMEOUT_MS);
-
-        const poll = commandHex("0100");
-        expect(events).toStrictEqual(["frame 0810|00"]);
-        expect(transport.writes).toStrictEqual([ACK_HEX, poll, poll]);
-    });
-
-    it("answers but does not publish older messages to a new command", async () => {
-        const { session, transport, events } = await openSession();
-        sendAfterNextFrame(session, SALE);
-
-        transport.receive(
-            Buffer.concat([
-                buildResponseFrame("0210|00"),
-                buildResponseFrame("0900|78"),
-                buildFrameWithInvalidLrc("0210|00"),
-                buildResponseFrame("0210|00")
-            ])
-        );
-
-        expect(events).toStrictEqual(["frame 0210|00"]);
-        expect(transport.writes).toStrictEqual([
-            ACK_HEX,
-            commandHex(SALE),
-            NACK_HEX,
-            ACK_HEX
-        ]);
-    });
-
-    it("retransmits a command sent before an older frame stopped", async () => {
-        const { session, transport, clock } = await openSession();
-        sendAfterNextFrame(session, "0100");
-        transport.receive(
-            Buffer.concat([buildResponseFrame("0810|00"), Uint8Array.of(STX)])
-        );
-
-        clock.advance(ACK_TIMEOUT_MS);
-
-        const poll = commandHex("0100");
-        expect(transport.writes).toStrictEqual([ACK_HEX, poll, poll]);
-    });
-
-    it("handles the next read against the new command", async () => {
-        const { session, transport, events } = await openSession();
-        sendAfterNextFrame(session, SALE);
-        transport.receive(buildResponseFrame("0810|00"));
-
-        transport.receive(Uint8Array.of(ACK));
-        transport.receive(buildResponseFrame("0210|00"));
-
-        expect(events).toStrictEqual(["frame 0810|00", "ack", "frame 0210|00"]);
-    });
-});
-
-describe("session listener errors", () => {
-    it("answers every frame and notifies the other listeners", async () => {
-        const { session, transport, clock } = createSession();
-        const received: string[] = [];
-
-        session.subscribe(() => {
-            throw new Error("Listener error");
-        });
-
-        session.subscribe((event) => {
-            received.push(describeEvent(event));
-        });
-
-        await session.open();
-
-        transport.receive(
-            Buffer.concat([
-                buildResponseFrame("0810|00"),
-                buildResponseFrame("0510|00")
-            ])
-        );
-
-        expect(transport.writes).toStrictEqual([ACK_HEX, ACK_HEX]);
-        expect(received).toStrictEqual(["frame 0810|00", "frame 0510|00"]);
-        expect(clock.pendingTimers()).toBe(2);
-    });
-
-    it("does not hide the error", async () => {
-        const { session, transport, clock } = createSession();
-
-        session.subscribe(() => {
-            throw new Error("Listener error");
-        });
-
-        await session.open();
-        transport.receive(Uint8Array.of(ACK));
-
-        const runPending = (): void => {
-            clock.advance(0);
-        };
-
-        expect(runPending).toThrow("Listener error");
-    });
-});
-
-describe("session frame timer", () => {
-    it("stops when the frame ends", async () => {
-        const { transport, clock } = await openSession();
-        const frame = buildResponseFrame("0810|00");
-        transport.receive(frame.subarray(0, 4));
-        const timersWhileOpen = clock.pendingTimers();
-
-        transport.receive(frame.subarray(4));
-
-        expect(timersWhileOpen).toBe(1);
-        expect(clock.pendingTimers()).toBe(0);
-    });
-
-    it("accepts a response with a pause of one second", async () => {
-        const { transport, clock, events } = await openSession();
-        const frame = buildResponseFrame("0810|00");
-
-        transport.receive(frame.subarray(0, 4));
-        clock.advance(1000);
-        transport.receive(frame.subarray(4));
-
-        expect(events).toStrictEqual(["frame 0810|00"]);
-    });
-
-    it("counts from the last byte received", async () => {
-        const { transport, clock, events } = await openSession();
-        const frame = buildResponseFrame("0810|00");
-
-        [0, 1, 2, 3].forEach((index) => {
-            transport.receive(frame.subarray(index, index + 1));
-            clock.advance(FRAME_TIMEOUT_MS - 1);
-        });
-
-        transport.receive(frame.subarray(4));
-
-        expect(events).toStrictEqual(["frame 0810|00"]);
-    });
-
-    it("completes a sale after a truncated response", async () => {
-        const { session, transport, clock, events } = await openSession();
-        transport.receive(buildResponseFrame("0810|00").subarray(0, 5));
-        clock.advance(FRAME_TIMEOUT_MS);
-
-        send(session, SALE, NOT_REPEATABLE);
-        transport.receive(Uint8Array.of(ACK));
-        transport.receive(buildResponseFrame("0210|00"));
-
-        expect(events).toStrictEqual(["ack", "frame 0210|00"]);
-        expect(clock.pendingTimers()).toBe(0);
-    });
-
-    it("receives the ACK after a stray STX", async () => {
-        const { session, transport, clock, events } = await openSession();
-        transport.receive(Uint8Array.of(STX));
-        clock.advance(FRAME_TIMEOUT_MS);
-
-        send(session, "0100");
-        transport.receive(Uint8Array.of(ACK));
-
-        expect(events).toStrictEqual(["ack"]);
-        expect(transport.writes).toHaveLength(1);
     });
 });
 
