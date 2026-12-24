@@ -55,15 +55,20 @@ class SerialConnection {
 
             port.on("data", onData);
 
+            let endError: Error | null = null;
+
             port.on("close", (error?: Error | null) => {
                 if (!port.closing) {
-                    finish(error ?? null);
+                    finish(error ?? endError);
                 }
             });
 
             port.on("end", () => {
-                finish(new Error("The serial port ended."));
-                port.close(() => undefined);
+                endError = new Error("The serial port ended.");
+
+                port.close(() => {
+                    finish(endError);
+                });
             });
 
             port.on("error", (error: Error) => {

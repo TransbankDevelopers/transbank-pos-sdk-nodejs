@@ -308,6 +308,36 @@ describe("serial transport failed writes", () => {
 });
 
 describe("serial transport end of data", () => {
+    it("waits for the port to close when its data ends", async () => {
+        const { transport, binding, handlers } = await openTransport();
+        const finishClose = delayClose(binding);
+        binding.read = (buffer) => Promise.resolve({ buffer, bytesRead: 0 });
+        binding.emitData(Buffer.from("x"));
+        await settle();
+        const closedEarly = [...handlers.closed];
+
+        const closing = track(transport.close());
+        await settle();
+        const settledEarly = closing.state.settled;
+        finishClose();
+        await closing;
+
+        expect(closedEarly).toStrictEqual([]);
+        expect(settledEarly).toBe(false);
+        expect(binding.isOpen).toBe(false);
+        expect(handlers.closed).toStrictEqual(["The serial port ended."]);
+    });
+
+    it("reports the end of the data when the port cannot be closed", async () => {
+        const { binding, handlers } = await openTransport();
+        binding.close = () => Promise.reject(new Error("Driver error"));
+        binding.read = (buffer) => Promise.resolve({ buffer, bytesRead: 0 });
+        binding.emitData(Buffer.from("x"));
+        await settle();
+
+        expect(handlers.closed).toStrictEqual(["The serial port ended."]);
+    });
+
     it("reports the end of the port data", async () => {
         const { transport, binding, handlers } = await openTransport();
         binding.read = (buffer) => Promise.resolve({ buffer, bytesRead: 0 });
