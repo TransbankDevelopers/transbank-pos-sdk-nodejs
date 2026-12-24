@@ -81,6 +81,13 @@ const send = (
     session.send(Buffer.from(payload), options);
 };
 
+const sendAfterNextFrame = (session: Session, payload: string): void => {
+    const unsubscribe = session.subscribe(() => {
+        unsubscribe();
+        send(session, payload, { retransmitOnAckTimeout: payload !== SALE });
+    });
+};
+
 describe("session exchange", () => {
     it("writes the command and publishes the ACK and the response", async () => {
         const { session, transport, events } = await openSession();
@@ -283,6 +290,79 @@ describe("session reads with several messages", () => {
 
         expect(transport.writes).toStrictEqual([ACK_HEX]);
         expect(events).toStrictEqual(["disconnected closed"]);
+    });
+});
+
+describe("session messages older than a command", () => {
+    it("does not repeat a sale sent after the response that precedes a NACK", async () => {
+        const { session, transport } = await openSession();
+        sendAfterNextFrame(session, SALE);
+
+        transport.receive(
+            Buffer.concat([buildResponseFrame("0810|00"), Uint8Array.of(NACK)])
+        );
+
+        expect(transport.writes).toStrictEqual([ACK_HEX, commandHex(SALE)]);
+    });
+
+    it("does not confirm a command with an ACK received before it", async () => {
+        const { session, transport, clock, events } = await openSession();
+        sendAfterNextFrame(session, "0100");
+        transport.receive(
+            Buffer.concat([buildResponseFrame("0810|00"), Uint8Array.of(ACK)])
+        );
+
+        clock.advance(ACK_TIMEOUT_MS);
+
+        const poll = commandHex("0100");
+        expect(events).toStrictEqual(["frame 0810|00"]);
+        expect(transport.writes).toStrictEqual([ACK_HEX, poll, poll]);
+    });
+
+    it("answers but does not publish older messages to a new command", async () => {
+        const { session, transport, events } = await openSession();
+        sendAfterNextFrame(session, SALE);
+
+        transport.receive(
+            Buffer.concat([
+                buildResponseFrame("0210|00"),
+                buildResponseFrame("0900|78"),
+                buildFrameWithInvalidLrc("0210|00"),
+                buildResponseFrame("0210|00")
+            ])
+        );
+
+        expect(events).toStrictEqual(["frame 0210|00"]);
+        expect(transport.writes).toStrictEqual([
+            ACK_HEX,
+            commandHex(SALE),
+            NACK_HEX,
+            ACK_HEX
+        ]);
+    });
+
+    it("retransmits a command sent before an older frame stopped", async () => {
+        const { session, transport, clock } = await openSession();
+        sendAfterNextFrame(session, "0100");
+        transport.receive(
+            Buffer.concat([buildResponseFrame("0810|00"), Uint8Array.of(STX)])
+        );
+
+        clock.advance(ACK_TIMEOUT_MS);
+
+        const poll = commandHex("0100");
+        expect(transport.writes).toStrictEqual([ACK_HEX, poll, poll]);
+    });
+
+    it("handles the next read against the new command", async () => {
+        const { session, transport, events } = await openSession();
+        sendAfterNextFrame(session, SALE);
+        transport.receive(buildResponseFrame("0810|00"));
+
+        transport.receive(Uint8Array.of(ACK));
+        transport.receive(buildResponseFrame("0210|00"));
+
+        expect(events).toStrictEqual(["frame 0810|00", "ack", "frame 0210|00"]);
     });
 });
 

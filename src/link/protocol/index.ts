@@ -119,6 +119,11 @@ export class Protocol {
     }
 
     *receive(bytes: Uint8Array): Generator<Output, void, undefined> {
+        const commandAtStart = this.pending;
+
+        const precedesCommand = (): boolean =>
+            this.pending !== null && this.pending !== commandAtStart;
+
         for (const byte of bytes) {
             const decoded = this.decoder.push(byte);
 
@@ -127,11 +132,14 @@ export class Protocol {
             }
 
             if (decoded !== null) {
-                yield* this.handle(decoded);
+                yield* precedesCommand()
+                    ? this.answerOlder(decoded)
+                    : this.handle(decoded);
             }
         }
 
         if (this.decoder.isReceivingFrame()) {
+            this.hasFrameFromBeforeCommand ||= precedesCommand();
             yield { type: "armFrameTimer" };
         }
     }
@@ -147,6 +155,17 @@ export class Protocol {
             case "frame":
                 return this.handleFrame(decoded);
         }
+    }
+
+    private answerOlder(decoded: Decoded): Output[] {
+        if (
+            decoded.type !== "frame" ||
+            functionCodeOf(decoded.payload) === INTERMEDIATE_CODE
+        ) {
+            return [];
+        }
+
+        return [transmit(Uint8Array.of(decoded.lrcIsValid ? ACK : NACK))];
     }
 
     private handleFrame({ payload, lrcIsValid }: DecodedFrame): Output[] {
