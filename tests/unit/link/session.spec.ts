@@ -22,7 +22,8 @@ import {
     describeEvent,
     createSession,
     openSession,
-    send
+    send,
+    sendAfterNextFrame
 } from "../../support/session";
 
 describe("session exchange", () => {
@@ -275,6 +276,29 @@ describe("session diagnostics", () => {
         transport.receive(Uint8Array.of(ACK));
 
         expect(transport.writes).toStrictEqual([commandHex("0100")]);
+    });
+
+    it("reports the messages ignored because a command is newer", async () => {
+        const { session, transport, logger } = await openSession();
+        sendAfterNextFrame(session, SALE);
+        transport.receive(
+            Buffer.concat([
+                buildResponseFrame("0810|00"),
+                buildResponseFrame("0210|00"),
+                buildResponseFrame("0900|78"),
+                Uint8Array.of(NACK)
+            ])
+        );
+
+        const ignored = logger.entries.filter((entry) =>
+            entry.includes("ignored")
+        );
+
+        expect(ignored).toStrictEqual([
+            "debug frame older than the command ignored: 0210, 7 bytes",
+            "debug frame older than the command ignored: 0900, 7 bytes",
+            "debug NACK older than the command ignored"
+        ]);
     });
 
     it("reports why the port closed and why a write failed", async () => {

@@ -27,8 +27,14 @@ export type ProtocolEvent =
 
 export type TransmitPurpose = "command" | "answer";
 
+export type IgnoredMessage =
+    | { type: "ack" }
+    | { type: "nack" }
+    | { type: "frame"; functionCode: string; length: number };
+
 export type Output =
     | { type: "transmit"; purpose: TransmitPurpose; bytes: Uint8Array }
+    | { type: "ignored"; message: IgnoredMessage }
     | { type: "armAckTimer" }
     | { type: "armFrameTimer" }
     | { type: "event"; event: ProtocolEvent };
@@ -170,14 +176,23 @@ export class Protocol {
     }
 
     private answerOlder(decoded: Decoded): Output[] {
-        if (
-            decoded.type !== "frame" ||
-            functionCodeOf(decoded.payload) === INTERMEDIATE_CODE
-        ) {
-            return [];
+        if (decoded.type !== "frame") {
+            return [{ type: "ignored", message: decoded }];
         }
 
-        return [answer(decoded.lrcIsValid ? ACK : NACK)];
+        const functionCode = functionCodeOf(decoded.payload);
+        const ignored: Output = {
+            type: "ignored",
+            message: {
+                type: "frame",
+                functionCode,
+                length: decoded.payload.length
+            }
+        };
+
+        return functionCode === INTERMEDIATE_CODE
+            ? [ignored]
+            : [answer(decoded.lrcIsValid ? ACK : NACK), ignored];
     }
 
     private handleFrame({ payload, lrcIsValid }: DecodedFrame): Output[] {

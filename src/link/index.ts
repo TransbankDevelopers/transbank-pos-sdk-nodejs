@@ -2,6 +2,7 @@ import { systemClock } from "./clock";
 import type { Clock } from "./clock";
 import { Protocol } from "./protocol";
 import type {
+    IgnoredMessage,
     Output,
     ProtocolConfig,
     ProtocolEvent,
@@ -58,6 +59,11 @@ const describeEvent = (event: ProtocolEvent): string => {
             return `intermediate message received: ${event.payload.length} bytes`;
     }
 };
+
+const describeIgnored = (message: IgnoredMessage): string =>
+    message.type === "frame"
+        ? `frame older than the command ignored: ${message.functionCode}, ${message.length} bytes`
+        : `${message.type.toUpperCase()} older than the command ignored`;
 
 export class Session {
     private readonly transport: Transport;
@@ -165,6 +171,9 @@ export class Session {
         switch (output.type) {
             case "transmit":
                 this.write(output.bytes, output.purpose);
+                break;
+            case "ignored":
+                this.logger.debug(describeIgnored(output.message));
                 break;
             case "armAckTimer":
                 this.armAckTimer();
