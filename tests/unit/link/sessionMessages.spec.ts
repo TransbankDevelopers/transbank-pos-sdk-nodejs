@@ -211,6 +211,60 @@ describe("session older frame split between reads", () => {
     });
 });
 
+describe("session response whose ACK was lost", () => {
+    it.each([
+        ["a repeatable command", "0800", "0810|00", REPEATABLE],
+        ["a sale", SALE, "0210|00", NOT_REPEATABLE]
+    ])(
+        "ends %s when the listener finishes it",
+        async (_name, command, response, options) => {
+            const { session, transport, clock, events } = await openSession();
+
+            session.subscribe(() => {
+                session.finish();
+            });
+
+            send(session, command, options);
+
+            transport.receive(buildResponseFrame(response));
+            clock.advance(ACK_TIMEOUT_MS);
+
+            expect(events).toStrictEqual([`frame ${response}`]);
+            expect(transport.writes).toStrictEqual([
+                commandHex(command),
+                ACK_HEX
+            ]);
+            expect(clock.pendingTimers()).toBe(0);
+        }
+    );
+
+    it("sends the command again when the frame does not finish it", async () => {
+        const { session, transport, clock, events } = await openSession();
+        send(session, "0100");
+
+        transport.receive(buildResponseFrame("0810|00"));
+        clock.advance(ACK_TIMEOUT_MS);
+
+        const poll = commandHex("0100");
+        expect(events).toStrictEqual(["frame 0810|00"]);
+        expect(transport.writes).toStrictEqual([poll, ACK_HEX, poll]);
+    });
+
+    it("reports a sale without ACK when the frame does not finish it", async () => {
+        const { session, transport, clock, events } = await openSession();
+        send(session, SALE, NOT_REPEATABLE);
+
+        transport.receive(buildResponseFrame("0810|00"));
+        clock.advance(ACK_TIMEOUT_MS);
+
+        expect(events).toStrictEqual([
+            "frame 0810|00",
+            "unacknowledged ackTimeout"
+        ]);
+        expect(transport.writes).toStrictEqual([commandHex(SALE), ACK_HEX]);
+    });
+});
+
 describe("session failed writes with the port open", () => {
     it("keeps a command when an older answer fails to be written", async () => {
         const { session, transport, clock, events } = await openSession();
