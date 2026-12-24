@@ -51,4 +51,19 @@ describe("serial transport close that fails", () => {
         expect(settled).toBe(true);
         await expect(writing).rejects.toThrow("EIO");
     });
+
+    it("reports the lost port when the driver releases it anyway", async () => {
+        const { transport, binding, handlers } = await openTransport();
+        const close = binding.close.bind(binding);
+
+        binding.close = async () => {
+            await close();
+            throw new Error("Driver error");
+        };
+
+        await expect(transport.close()).rejects.toThrow("Driver error");
+
+        expect(handlers.closed).toStrictEqual(["Driver error"]);
+        await expect(transport.close()).resolves.toBeUndefined();
+    });
 });

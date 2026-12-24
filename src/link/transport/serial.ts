@@ -123,12 +123,22 @@ class SerialConnection {
     private closePort(): Promise<void> {
         return new Promise((resolve, reject) => {
             const fail = (error: Error): void => {
-                this.releaseCloseWaiters();
+                this.handleFailedClose(error);
                 reject(error);
             };
 
             this.port.close(toCallback(resolve, fail));
         });
+    }
+
+    private handleFailedClose(error: Error): void {
+        if (this.port.isOpen) {
+            this.releaseCloseWaiters();
+
+            return;
+        }
+
+        this.finish(error);
     }
 
     private finish(error: Error | null): void {
