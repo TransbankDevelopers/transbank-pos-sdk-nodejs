@@ -127,6 +127,55 @@ describe("session messages older than a command", () => {
     });
 });
 
+describe("session older frame split between reads", () => {
+    const older = buildResponseFrame("0210|00");
+
+    it("answers but does not publish it to a command sent in the first read", async () => {
+        const { session, transport, events } = await openSession();
+        sendAfterNextFrame(session, SALE);
+
+        transport.receive(
+            Buffer.concat([buildResponseFrame("0810|00"), older.subarray(0, 5)])
+        );
+
+        transport.receive(older.subarray(5));
+
+        expect(events).toStrictEqual(["frame 0810|00"]);
+        expect(transport.writes).toStrictEqual([
+            ACK_HEX,
+            commandHex(SALE),
+            ACK_HEX
+        ]);
+    });
+
+    it("answers but does not publish it to a command sent between reads", async () => {
+        const { session, transport, events } = await openSession();
+        transport.receive(older.subarray(0, 5));
+        send(session, SALE, NOT_REPEATABLE);
+
+        transport.receive(older.subarray(5));
+
+        expect(events).toStrictEqual([]);
+        expect(transport.writes).toStrictEqual([commandHex(SALE), ACK_HEX]);
+    });
+
+    it("publishes the response that follows it in the same read", async () => {
+        const { session, transport, events } = await openSession();
+        transport.receive(older.subarray(0, 5));
+        send(session, SALE, NOT_REPEATABLE);
+
+        transport.receive(
+            Buffer.concat([
+                older.subarray(5),
+                Uint8Array.of(ACK),
+                buildResponseFrame("0210|01")
+            ])
+        );
+
+        expect(events).toStrictEqual(["ack", "frame 0210|01"]);
+    });
+});
+
 describe("session failed writes with the port open", () => {
     it("keeps a command when an older answer fails to be written", async () => {
         const { session, transport, clock, events } = await openSession();

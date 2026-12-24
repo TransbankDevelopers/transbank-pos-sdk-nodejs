@@ -144,13 +144,14 @@ export class Protocol {
 
         for (const byte of bytes) {
             const decoded = this.decoder.push(byte);
+            const isOlder = this.hasFrameFromBeforeCommand || precedesCommand();
 
             if (!this.decoder.isReceivingFrame()) {
                 this.hasFrameFromBeforeCommand = false;
             }
 
             if (decoded !== null) {
-                yield* precedesCommand()
+                yield* isOlder
                     ? this.answerOlder(decoded)
                     : this.handle(decoded);
             }

@@ -524,7 +524,17 @@ describe("protocol stray STX", () => {
         const outputs = receive(protocol, late.subarray(6));
 
         expect(late.at(-1)).toBe(NACK);
-        expect(outputs).toStrictEqual([sendAck, frameEvent(LATE_PAYLOAD)]);
+        expect(outputs).toStrictEqual([
+            sendAck,
+            {
+                type: "ignored",
+                message: {
+                    type: "frame",
+                    functionCode: "0810",
+                    length: LATE_PAYLOAD.length
+                }
+            }
+        ]);
     });
 });
 
