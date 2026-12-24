@@ -82,7 +82,7 @@ describe("session messages older than a command", () => {
         expect(transport.writes).toStrictEqual([ACK_HEX, poll, poll]);
     });
 
-    it("answers but does not publish older messages to a new command", async () => {
+    it("does not publish older messages as the response of a new command", async () => {
         const { session, transport, events } = await openSession();
         sendAfterNextFrame(session, SALE);
 
@@ -99,7 +99,7 @@ describe("session messages older than a command", () => {
         expect(transport.writes).toStrictEqual([
             ACK_HEX,
             commandHex(SALE),
-            NACK_HEX,
+            ACK_HEX,
             ACK_HEX
         ]);
     });
@@ -132,7 +132,7 @@ describe("session messages older than a command", () => {
 describe("session older frame split between reads", () => {
     const older = buildResponseFrame("0210|00");
 
-    it("answers but does not publish it to a command sent in the first read", async () => {
+    it("does not publish it to a command sent in the first read", async () => {
         const { session, transport, events } = await openSession();
         sendAfterNextFrame(session, SALE);
 
@@ -150,7 +150,7 @@ describe("session older frame split between reads", () => {
         ]);
     });
 
-    it("answers but does not publish it to a command sent between reads", async () => {
+    it("does not publish it to a command sent between reads", async () => {
         const { session, transport, events } = await openSession();
         transport.receive(older.subarray(0, 5));
         send(session, SALE, NOT_REPEATABLE);
@@ -159,6 +159,35 @@ describe("session older frame split between reads", () => {
 
         expect(events).toStrictEqual([]);
         expect(transport.writes).toStrictEqual([commandHex(SALE), ACK_HEX]);
+    });
+
+    it("does not ask to resend it when its LRC is invalid", async () => {
+        const { session, transport, events } = await openSession();
+        const corrupt = buildFrameWithInvalidLrc("0210|00");
+        transport.receive(corrupt.subarray(0, 5));
+        send(session, SALE, NOT_REPEATABLE);
+
+        transport.receive(corrupt.subarray(5));
+
+        expect(events).toStrictEqual([]);
+        expect(transport.writes).toStrictEqual([commandHex(SALE), ACK_HEX]);
+    });
+
+    it("asks to resend a response joined to a stray STX", async () => {
+        const { session, transport, events } = await openSession();
+        transport.receive(Uint8Array.of(STX));
+        send(session, SALE, NOT_REPEATABLE);
+
+        transport.receive(Uint8Array.of(ACK));
+        transport.receive(older);
+        transport.receive(older);
+
+        expect(events).toStrictEqual(["frame 0210|00"]);
+        expect(transport.writes).toStrictEqual([
+            commandHex(SALE),
+            NACK_HEX,
+            ACK_HEX
+        ]);
     });
 
     it("publishes the response that follows it in the same read", async () => {

@@ -1,6 +1,6 @@
 import { Decoder } from "./decoder";
 import type { Decoded } from "./decoder";
-import { ACK, NACK, encodeCommand } from "./frame";
+import { ACK, NACK, STX, encodeCommand } from "./frame";
 import type { ResponseLrc } from "./frame";
 
 export type { ResponseLrc } from "./frame";
@@ -69,6 +69,11 @@ const functionCodeOf = (payload: Uint8Array): string => {
         .join("")
         .trim();
 };
+
+const isJoined = (decoded: Decoded): boolean =>
+    decoded.type === "frame" &&
+    !decoded.lrcIsValid &&
+    decoded.payload.includes(STX);
 
 export class Protocol {
     private readonly decoder: Decoder;
@@ -144,13 +149,17 @@ export class Protocol {
 
         for (const byte of bytes) {
             const decoded = this.decoder.push(byte);
-            const isOlder = this.hasFrameFromBeforeCommand || precedesCommand();
+            const startedBeforeCommand = this.hasFrameFromBeforeCommand;
 
             if (!this.decoder.isReceivingFrame()) {
                 this.hasFrameFromBeforeCommand = false;
             }
 
             if (decoded !== null) {
+                const isOlder =
+                    precedesCommand() ||
+                    (startedBeforeCommand && !isJoined(decoded));
+
                 yield* isOlder
                     ? this.answerOlder(decoded)
                     : this.handle(decoded);
@@ -193,7 +202,7 @@ export class Protocol {
 
         return functionCode === INTERMEDIATE_CODE
             ? [ignored]
-            : [answer(decoded.lrcIsValid ? ACK : NACK), ignored];
+            : [answer(ACK), ignored];
     }
 
     private handleFrame({ payload, lrcIsValid }: DecodedFrame): Output[] {
