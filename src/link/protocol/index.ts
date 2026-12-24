@@ -124,7 +124,10 @@ export class Protocol {
         }
 
         if (this.decoder.isReceivingFrame()) {
-            if (!this.hasFrameFromBeforeCommand) {
+            if (
+                !this.hasFrameFromBeforeCommand ||
+                this.hasResponseInsideFrame
+            ) {
                 return [{ type: "armAckTimer" }];
             }
 

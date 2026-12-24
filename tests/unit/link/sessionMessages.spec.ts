@@ -226,6 +226,40 @@ describe("session stray STX before a command", () => {
         expect(events).toStrictEqual([]);
         expect(transport.writes).toStrictEqual([commandHex(SALE), ACK_HEX]);
     });
+
+    it("keeps the response that is arriving when the ACK timer expires", async () => {
+        const { session, transport, clock, events } = await openSession();
+        transport.receive(Uint8Array.of(STX));
+        send(session, SALE, NOT_REPEATABLE);
+        transport.receive(
+            Buffer.concat([Uint8Array.of(ACK), response.subarray(0, 5)])
+        );
+
+        clock.advance(ACK_TIMEOUT_MS);
+        transport.receive(response.subarray(5));
+        transport.receive(response);
+
+        expect(events).toStrictEqual(["frame 0210|00"]);
+        expect(transport.writes).toStrictEqual([
+            commandHex(SALE),
+            NACK_HEX,
+            ACK_HEX
+        ]);
+    });
+
+    it("reports a sale without ACK when that response stops", async () => {
+        const { session, transport, clock, events } = await openSession();
+        transport.receive(Uint8Array.of(STX));
+        send(session, SALE, NOT_REPEATABLE);
+        transport.receive(response.subarray(0, 5));
+
+        clock.advance(ACK_TIMEOUT_MS);
+        clock.advance(FRAME_TIMEOUT_MS);
+        clock.advance(ACK_TIMEOUT_MS);
+
+        expect(events).toStrictEqual(["unacknowledged ackTimeout"]);
+        expect(clock.pendingTimers()).toBe(0);
+    });
 });
 
 describe("session response whose ACK was lost", () => {
