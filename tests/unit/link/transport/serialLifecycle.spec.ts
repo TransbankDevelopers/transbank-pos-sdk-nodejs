@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "@jest/globals";
 import { SerialPortMock } from "serialport";
 import { SerialTransport } from "../../../../src/link/transport/serial";
+import { track } from "../../../support/characterization";
 import { settle } from "../../../support/posSimulator";
 
 const PORT_PATH = "/dev/mock-pos";
@@ -245,49 +246,53 @@ describe("serial transport lost connection", () => {
         expect(handlers.received).not.toContain("0810");
         await transport.close();
     });
+});
 
-    it("waits for a slow close after a failed write", async () => {
+describe("serial transport failed writes", () => {
+    it("rejects a failed write after the port finishes closing", async () => {
         const { transport, binding, handlers } = await openTransport();
         const finishClose = delayClose(binding);
         binding.write = () => Promise.reject(new Error("EIO"));
-        const writing = transport.write(Buffer.from("0100"));
-        await expect(writing).rejects.toThrow("EIO");
+        const writing = track(transport.write(Buffer.from("0100")));
         await settle();
-        const closedEarly = [...handlers.closed];
+        const settledEarly = writing.state.settled;
 
         const closing = transport.close();
         finishClose();
         await closing;
 
-        expect(closedEarly).toStrictEqual([]);
+        await expect(writing).rejects.toThrow("EIO");
+        expect(settledEarly).toBe(false);
         expect(handlers.closed).toStrictEqual(["EIO"]);
         expect(binding.isOpen).toBe(false);
+    });
+
+    it("rejects a failed write when the port cannot be closed", async () => {
+        const { transport, binding, handlers } = await openTransport();
+        binding.close = () => Promise.reject(new Error("Driver error"));
+        binding.write = () => Promise.reject(new Error("EIO"));
+
+        const writing = transport.write(Buffer.from("0100"));
+
+        await expect(writing).rejects.toThrow("EIO");
+        expect(handlers.closed).toStrictEqual(["Driver error"]);
     });
 
     it("opens again after a failed write with a slow close", async () => {
         const { transport, binding } = await openTransport();
         const finishClose = delayClose(binding);
         binding.write = () => Promise.reject(new Error("EIO"));
-        await transport.write(Buffer.from("0100")).catch(() => undefined);
+        const writing = transport.write(Buffer.from("0100"));
+        const failed = expect(writing).rejects.toThrow("EIO");
         await settle();
 
         const closing = transport.close();
         const opening = transport.open(createHandlers());
         finishClose();
-        await Promise.all([closing, opening]);
+        await Promise.all([failed, closing, opening]);
 
         expect(transport.serialPort?.isOpen).toBe(true);
         await transport.close();
-    });
-
-    it("reports the end of the port data", async () => {
-        const { transport, binding, handlers } = await openTransport();
-        binding.read = (buffer) => Promise.resolve({ buffer, bytesRead: 0 });
-        binding.emitData(Buffer.from("x"));
-        await settle();
-
-        expect(handlers.closed).toStrictEqual(["The serial port ended."]);
-        expect(transport.serialPort?.isOpen).toBe(false);
     });
 
     it("reports a failed write to its caller and the lost port once", async () => {
@@ -299,5 +304,17 @@ describe("serial transport lost connection", () => {
         await settle();
 
         expect(handlers.closed).toStrictEqual(["Write error"]);
+    });
+});
+
+describe("serial transport end of data", () => {
+    it("reports the end of the port data", async () => {
+        const { transport, binding, handlers } = await openTransport();
+        binding.read = (buffer) => Promise.resolve({ buffer, bytesRead: 0 });
+        binding.emitData(Buffer.from("x"));
+        await settle();
+
+        expect(handlers.closed).toStrictEqual(["The serial port ended."]);
+        expect(transport.serialPort?.isOpen).toBe(false);
     });
 });

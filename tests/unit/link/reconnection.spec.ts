@@ -83,6 +83,31 @@ describe("session over the serial transport", () => {
         expect(events).toStrictEqual(["disconnected"]);
     });
 
+    it("never reports a failed write while a slow port closes", async () => {
+        const { transport, session, events } = createSession();
+        await session.open();
+        const binding = currentBinding(transport);
+        const close = binding.close.bind(binding);
+        let finishClose: () => void = () => undefined;
+
+        const released = new Promise<void>((resolve) => {
+            finishClose = resolve;
+        });
+
+        binding.close = () => released.then(close);
+        binding.write = () => Promise.reject(new Error("EIO"));
+
+        session.send(Buffer.from("0100"), { retransmitOnAckTimeout: true });
+        await settle();
+        const whileClosing = [...events];
+        finishClose();
+        await settle();
+
+        expect(whileClosing).toStrictEqual([]);
+        expect(events).toStrictEqual(["disconnected"]);
+        expect(session.isOpen()).toBe(false);
+    });
+
     it("reports a failed write as a disconnection and can open again", async () => {
         const { transport, session, events } = createSession();
         await session.open();

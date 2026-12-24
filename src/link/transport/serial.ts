@@ -87,11 +87,23 @@ class SerialConnection {
     write(bytes: Uint8Array): Promise<void> {
         return new Promise((resolve, reject) => {
             this.port.write(Buffer.from(bytes), (error) => {
-                if (error) {
-                    this.writeErrors.add(error);
+                if (!error) {
+                    resolve();
+
+                    return;
                 }
 
-                toCallback(resolve, reject)(error);
+                this.writeErrors.add(error);
+
+                if (this.port.closing) {
+                    void this.closed.then(() => {
+                        reject(error);
+                    });
+
+                    return;
+                }
+
+                reject(error);
             });
         });
     }
