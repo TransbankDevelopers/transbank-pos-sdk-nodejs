@@ -71,10 +71,8 @@ export const functionCodeOf = (payload: Uint8Array): string => {
         .trim();
 };
 
-const isJoined = (decoded: Decoded): boolean =>
-    decoded.type === "frame" &&
-    !decoded.lrcIsValid &&
-    decoded.payload.includes(STX);
+const isCorrupt = (decoded: Decoded): boolean =>
+    decoded.type === "frame" && !decoded.lrcIsValid;
 
 export class Protocol {
     private readonly decoder: Decoder;
@@ -84,6 +82,8 @@ export class Protocol {
     private pending: PendingCommand | null = null;
 
     private hasFrameFromBeforeCommand = false;
+
+    private hasResponseInsideFrame = false;
 
     constructor({ ackRetries, responseLrc }: ProtocolConfig) {
         if (!Number.isInteger(ackRetries) || ackRetries < 0) {
@@ -109,6 +109,7 @@ export class Protocol {
             retransmitOnAckTimeout
         };
         this.hasFrameFromBeforeCommand = this.decoder.isReceivingFrame();
+        this.hasResponseInsideFrame = false;
 
         return [transmitCommand(frame), { type: "armAckTimer" }];
     }
@@ -139,7 +140,7 @@ export class Protocol {
 
     frameTimedOut(): void {
         this.decoder.reset();
-        this.hasFrameFromBeforeCommand = false;
+        this.forgetOlderFrame();
     }
 
     *receive(bytes: Uint8Array): Generator<Output, void, undefined> {
@@ -151,15 +152,19 @@ export class Protocol {
         for (const byte of bytes) {
             const decoded = this.decoder.push(byte);
             const startedBeforeCommand = this.hasFrameFromBeforeCommand;
+            const holdsResponse = this.hasResponseInsideFrame;
 
             if (!this.decoder.isReceivingFrame()) {
-                this.hasFrameFromBeforeCommand = false;
+                this.forgetOlderFrame();
+            } else if (startedBeforeCommand && byte === STX) {
+                this.hasResponseInsideFrame ||= !precedesCommand();
             }
 
             if (decoded !== null) {
                 const isOlder =
                     precedesCommand() ||
-                    (startedBeforeCommand && !isJoined(decoded));
+                    (startedBeforeCommand &&
+                        !(holdsResponse && isCorrupt(decoded)));
 
                 yield* isOlder
                     ? this.answerOlder(decoded)
@@ -171,6 +176,11 @@ export class Protocol {
             this.hasFrameFromBeforeCommand ||= precedesCommand();
             yield { type: "armFrameTimer" };
         }
+    }
+
+    private forgetOlderFrame(): void {
+        this.hasFrameFromBeforeCommand = false;
+        this.hasResponseInsideFrame = false;
     }
 
     private handle(decoded: Decoded): Output[] {

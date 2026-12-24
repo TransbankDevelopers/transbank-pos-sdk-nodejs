@@ -211,6 +211,23 @@ describe("session older frame split between reads", () => {
     });
 });
 
+describe("session stray STX before a command", () => {
+    const response = buildResponseFrame("0210|00");
+
+    it("does not ask to resend a frame joined to it before the command", async () => {
+        const { session, transport, events } = await openSession();
+        transport.receive(
+            Buffer.concat([Uint8Array.of(STX), response.subarray(0, 5)])
+        );
+        send(session, SALE, NOT_REPEATABLE);
+
+        transport.receive(response.subarray(5));
+
+        expect(events).toStrictEqual([]);
+        expect(transport.writes).toStrictEqual([commandHex(SALE), ACK_HEX]);
+    });
+});
+
 describe("session response whose ACK was lost", () => {
     it.each([
         ["a repeatable command", "0800", "0810|00", REPEATABLE],
