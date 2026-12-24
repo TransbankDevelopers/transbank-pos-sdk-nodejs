@@ -248,6 +248,27 @@ describe("serial transport lost connection", () => {
     });
 });
 
+describe("serial transport while a lost port closes", () => {
+    it("waits for the lost port before opening again", async () => {
+        const { transport, binding, handlers } = await openTransport();
+        const finishClose = delayClose(binding);
+        await failReads(binding, new Error("USB lost"));
+
+        const opening = track(transport.open(createHandlers()));
+        await settle();
+        const settledEarly = opening.state.settled;
+        const lostPortKept = transport.serialPort?.isOpen === false;
+        finishClose();
+        await opening;
+
+        expect(settledEarly).toBe(false);
+        expect(lostPortKept).toBe(true);
+        expect(handlers.closed).toStrictEqual(["USB lost"]);
+        expect(transport.serialPort?.isOpen).toBe(true);
+        await transport.close();
+    });
+});
+
 describe("serial transport failed writes", () => {
     it("rejects a failed write after the port finishes closing", async () => {
         const { transport, binding, handlers } = await openTransport();

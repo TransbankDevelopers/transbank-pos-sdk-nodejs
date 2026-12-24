@@ -83,6 +83,10 @@ class SerialConnection {
         return !this.isClosed && this.port.isOpen;
     }
 
+    isClosing(): boolean {
+        return !this.isClosed && this.port.closing;
+    }
+
     open(): Promise<void> {
         return new Promise((resolve, reject) => {
             this.port.open(toCallback(resolve, reject));
@@ -114,7 +118,7 @@ class SerialConnection {
     }
 
     close(): Promise<void> {
-        if (!this.isClosed && this.port.closing) {
+        if (this.isClosing()) {
             return this.closed;
         }
 
@@ -164,9 +168,16 @@ export class SerialTransport implements Transport {
             throw new Error("The serial port is already open.");
         }
 
+        await this.waitForClosingPort();
         const connection = new SerialConnection(this.options, handlers);
         this.connection = connection;
         await connection.open();
+    }
+
+    private async waitForClosingPort(): Promise<void> {
+        if (this.connection?.isClosing() === true) {
+            await this.connection.close();
+        }
     }
 
     private runInOrder(operation: () => Promise<void>): Promise<void> {

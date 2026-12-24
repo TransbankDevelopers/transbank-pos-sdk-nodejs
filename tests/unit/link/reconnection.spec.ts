@@ -142,3 +142,41 @@ describe("session over the serial transport", () => {
         expect(events.at(-1)).toBe("disconnected");
     });
 });
+
+describe("session while a lost port closes", () => {
+    const loseSlowPort = async (transport: SerialTransport) => {
+        const binding = currentBinding(transport);
+        const close = binding.close.bind(binding);
+        let finishClose: () => void = () => undefined;
+
+        const released = new Promise<void>((resolve) => {
+            finishClose = resolve;
+        });
+
+        binding.close = () => released.then(close);
+        binding.read = () => Promise.reject(new Error("USB lost"));
+        binding.emitData(Buffer.from("x"));
+        await settle();
+
+        return (): void => {
+            finishClose();
+        };
+    };
+
+    it("stays open after opening again", async () => {
+        const { transport, session, events } = createSession();
+        await session.open();
+        const finishClose = await loseSlowPort(transport);
+
+        const opening = session.open();
+        await settle();
+        finishClose();
+        await opening;
+        await settle();
+
+        expect(events).toStrictEqual(["disconnected"]);
+        expect(session.isOpen()).toBe(true);
+        expect(transport.serialPort?.isOpen).toBe(true);
+        await session.close();
+    });
+});
