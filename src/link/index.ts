@@ -129,8 +129,9 @@ export class Session {
             throw new Error("The session is not open.");
         }
 
+        const outputs = this.protocol.send(payload, options);
         this.currentCommand = Symbol("command");
-        this.apply(this.protocol.send(payload, options));
+        this.apply(outputs);
     }
 
     finish(): void {

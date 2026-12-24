@@ -11,6 +11,7 @@ import {
     ACK_TIMEOUT_MS,
     FRAME_TIMEOUT_MS,
     NOT_REPEATABLE,
+    REPEATABLE,
     SALE,
     commandHex,
     ACK_HEX,
@@ -21,6 +22,7 @@ import {
     send,
     sendAfterNextFrame
 } from "../../support/session";
+import { callUntyped } from "../../support/untyped";
 
 describe("session reads with several messages", () => {
     it("does not repeat a sale when a NACK follows its response", async () => {
@@ -204,6 +206,22 @@ describe("session failed writes with the port open", () => {
         transport.receive(Uint8Array.of(ACK));
 
         expect(events).toStrictEqual(["ack"]);
+    });
+
+    it("reports the failed write after rejecting an invalid command", async () => {
+        const { session, transport, events } = await openSession();
+        const failWrite = transport.delayNextWriteFailure();
+        send(session, "0100");
+
+        const sendInvalid = (): void => {
+            callUntyped(session, "send", null, REPEATABLE);
+        };
+
+        expect(sendInvalid).toThrow();
+        failWrite(new Error("Write error"));
+        await settle();
+
+        expect(events).toStrictEqual(["writeFailed Write error"]);
     });
 
     it("reports the failed retransmission of the current command", async () => {
