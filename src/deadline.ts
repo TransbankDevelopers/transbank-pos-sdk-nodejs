@@ -2,6 +2,9 @@ import { MAX_TIMEOUT_MS, systemClock } from "./link";
 
 export type DeadlinePolicy = {
     timeoutMs: number;
+    ackTimeoutMs: number;
+    ackRetries: number;
+    requiresAck: boolean;
 };
 
 export class Deadline {
@@ -17,11 +20,22 @@ export class Deadline {
     }
 
     start(): void {
-        this.schedule(this.onExpire, this.policy.timeoutMs);
+        const { requiresAck, ackTimeoutMs, ackRetries, timeoutMs } =
+            this.policy;
+
+        if (requiresAck) {
+            this.schedule(this.onExpire, ackTimeoutMs * (ackRetries + 1));
+
+            return;
+        }
+
+        this.schedule(this.onExpire, timeoutMs);
     }
 
     extend(): void {
-        this.start();
+        if (!this.policy.requiresAck) {
+            this.start();
+        }
     }
 
     cancel(): void {

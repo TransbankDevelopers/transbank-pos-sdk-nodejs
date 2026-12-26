@@ -11,11 +11,7 @@ export type ExchangeHandlers<T> = {
     onIntermediate: (payload: Uint8Array) => void;
 };
 
-export type ExchangePolicy = DeadlinePolicy & {
-    ackTimeoutMs: number;
-    ackRetries: number;
-    requiresAck: boolean;
-};
+export type ExchangePolicy = DeadlinePolicy;
 
 export type ExchangeOptions = ExchangePolicy & {
     payload: Uint8Array;
@@ -65,6 +61,14 @@ const failureOf = (
     }
 };
 
+const timeoutFailure = ({
+    requiresAck,
+    isAcknowledged
+}: ExchangeState): ExchangeFailure =>
+    requiresAck
+        ? { reason: "ackTimeout" }
+        : { reason: "timeout", isAcknowledged };
+
 export const exchange = <T>(
     session: Session,
     options: ExchangeOptions,
@@ -86,7 +90,8 @@ export const exchange = <T>(
         };
 
         const deadline = new Deadline(options, () => {
-            fail(new ExchangeError({ reason: "timeout", isAcknowledged }));
+            const state = { requiresAck, isAcknowledged };
+            fail(new ExchangeError(timeoutFailure(state)));
         });
 
         const run = (handler: () => Step<T>): void => {
