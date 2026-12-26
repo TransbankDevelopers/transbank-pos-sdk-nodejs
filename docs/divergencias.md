@@ -1,39 +1,39 @@
 # Divergencias entre el SDK Node.js y el comportamiento esperado
 
-Resultado de la fase 1 de la migración a TypeScript. Los e2e del comportamiento esperado están en `tests/characterization/` y se ejecutan contra el SDK JS actual, sin cambios en `src/`.
+Resultado de la fase 1 de la migración a TypeScript. Los e2e del comportamiento esperado están en `tests/characterization/`. La fase 5 conectó el SDK a la capa de protocolo y corrigió 45 de las 82 divergencias iniciales; quedan 37.
 
 - **Test verde:** un comportamiento que el SDK JS ya cumple, o el valor que devuelve hoy cuando la diferencia es solo de representación.
 - **Test `it.failing`:** una regla esperada que el SDK JS no cumple. El test pasa mientras la divergencia exista. Cuando se corrige, el test falla y hay que quitarle `.failing`.
-- **Verificación:** se quitó `.failing` a los 82 tests y los 82 fallaron, cada uno por la regla que documenta.
+- **Verificación:** en la fase 1 se quitó `.failing` a los 82 tests y los 82 fallaron, cada uno por la regla que documenta.
 
 ```bash
 npx jest tests/characterization
 ```
 
-El simulador (`tests/support/posSimulator.ts`) usa tiempos falsos. Cada envío avanza 100 ms, el intervalo de silencio con el que el parser `InterByteTimeoutParser` del SDK JS da una trama por terminada.
+El simulador (`tests/support/posSimulator.ts`) usa tiempos falsos. Cada envío avanza 100 ms.
 
 ## Resumen
 
 | Modelo | Spec | Casos | Verdes | `it.failing` | Omitidos |
 |---|---|---|---|---|---|
-| Autoservicio | core (core + link) | 11 | 5 | 5 | 1 |
-| Autoservicio | loadKeys | 12 | 5 | 7 | 0 |
+| Autoservicio | core (core + link) | 11 | 10 | 0 | 1 |
+| Autoservicio | loadKeys | 12 | 10 | 2 | 0 |
 | Autoservicio | initializationResponse | 7 | 6 | 1 | 0 |
-| Autoservicio | sale | 17 | 12 | 5 | 0 |
-| Autoservicio | lastSale | 8 | 7 | 1 | 0 |
-| Autoservicio | multicodeSale | 13 | 9 | 4 | 0 |
+| Autoservicio | sale | 17 | 14 | 3 | 0 |
+| Autoservicio | lastSale | 8 | 8 | 0 | 0 |
+| Autoservicio | multicodeSale | 13 | 10 | 3 | 0 |
 | Autoservicio | close | 8 | 7 | 1 | 0 |
 | Autoservicio | refund | 2 | 2 | 0 | 0 |
-| Autoservicio | retry | 11 | 4 | 7 | 0 |
-| Integrado | core | 12 | 4 | 7 | 1 |
-| Integrado | loadKeys | 10 | 3 | 7 | 0 |
-| Integrado | sale (incluye last sale) | 26 | 16 | 11 | 0 |
-| Integrado | multicodeSale (incluye multicode last sale) | 19 | 10 | 7 | 2 |
+| Autoservicio | retry | 11 | 10 | 1 | 0 |
+| Integrado | core | 12 | 11 | 0 | 1 |
+| Integrado | loadKeys | 10 | 9 | 1 | 0 |
+| Integrado | sale (incluye last sale) | 27 | 22 | 5 | 0 |
+| Integrado | multicodeSale (incluye multicode last sale) | 19 | 11 | 6 | 2 |
 | Integrado | details | 17 | 6 | 10 | 1 |
-| Integrado | refund | 9 | 5 | 3 | 1 |
-| Integrado | totals | 9 | 5 | 4 | 1 |
-| Integrado | close | 6 | 4 | 2 | 0 |
-| **Total** | | **197** | **110** | **82** | **7** |
+| Integrado | refund | 9 | 7 | 1 | 1 |
+| Integrado | totals | 10 | 7 | 2 | 1 |
+| Integrado | close | 6 | 5 | 1 | 0 |
+| **Total** | | **199** | **155** | **37** | **7** |
 
 - En Integrado sale y totals se agregó un test que solo verifica la trama del comando. El resto de esos specs usa la trama que escribe hoy el SDK JS, para que cada test falle solo por su propia regla.
 - Los casos omitidos prueban textos de error y nombres de comando de la API nueva, que el SDK JS actual no tiene.
@@ -44,24 +44,16 @@ Agrupado por regla. Cada fila corresponde a uno o más tests `it.failing`.
 
 ### Enlace y protocolo
 
-| Comportamiento esperado | SDK JS | Specs |
-|---|---|---|
-| Trama con LRC inválido → NACK y sigue esperando | Responde ACK a cualquier trama y resuelve con ella. No valida el LRC, ni siquiera el LRC sin STX de Integrado | todos los modelos: core, loadKeys, totals, refund |
-| ACK solo cuando la trama está completa | Una pausa de 100 ms parte la trama: responde ACK a la mitad y la parsea | loadKeys, sale, lastSale |
-| ACK y trama en la misma lectura | No reconoce el ACK; el `0x02` queda dentro de `functionCode` y `rawResponse` | loadKeys |
-| Varias tramas en una lectura: NACK a la inválida y ACK a la válida | Un solo ACK para todo el bloque | autoservicio/loadKeys |
-| Mensajes `0900` sin ACK; los ilegibles se descartan | Responde ACK a cada `0900` y entrega al callback también los ilegibles, con `responseCode: null` | sale de ambos modelos |
-| El comando termina con la trama de su código de función; las demás reciben ACK y se ignoran | Resuelve con la primera trama que llega | loadKeys de ambos modelos |
-| NACK del POS → reenvía el comando | Toma el NACK como respuesta: escribe ACK y resuelve | retry, integrado/core |
-| Sin ACK dentro de `ack_timeout` (1 s): reenvía solo los comandos repetibles (Poll, LoadKeys, LastSale, Totals, Details) | No reenvía nunca | retry, integrado core, loadKeys, totals, sale y details |
-| Tras una trama atrasada en vez del ACK, el poll se reenvía | Da el poll por completado con esa trama | integrado/core |
+Corregido en la fase 5: validación del LRC con NACK, tramas cortadas o juntas en una lectura, mensajes `0900` sin ACK, término por código de función, reenvío ante NACK y reenvío de los comandos repetibles cuando falta el ACK.
+
+Una respuesta que llega después del timeout de su comando recibe ACK y se pierde si nadie la espera. Si hay otro comando en curso con el mismo código de función, se toma como su respuesta, salvo en el detalle de ventas, que descarta las tramas anteriores al ACK.
 
 ### Tiempos y errores
 
+Corregido en la fase 5: sin ACK, el comando espera hasta su timeout, y si el puerto se cierra falla de inmediato. Al conectar, en cambio, la falta de ACK sí termina el intento, después de los reenvíos.
+
 | Comportamiento esperado | SDK JS | Specs |
 |---|---|---|
-| Sin ACK, el comando espera hasta su timeout (150 s o el configurado) | Rechaza a los 2 s (`ackTimeout`). `posTimeout` no aplica a la espera del ACK | core, retry, sale, multicodeSale, refund y close |
-| Si el puerto se cierra, el comando en curso falla de inmediato | La promesa queda pendiente hasta el `ackTimeout` | core de ambos modelos |
 | Código de respuesta ausente o no numérico → error de respuesta malformada | Resuelve con `responseCode: null` y `success: false` | loadKeys, initializationResponse, close, totals, refund, details |
 
 ### Validación de requests
@@ -90,7 +82,7 @@ Hay que confirmar con la documentación de Transbank y el POS real cuál es la t
 | Integrado `MultiCodeLastSale` (`0280`) | No existe | integrado/multicodeSale (4 tests) |
 | Integrado `MultiCodeDetails` (`0290`) | No existe | integrado/details (4 tests) |
 | El detalle termina con la primera trama sin autorización y espera 1 s por una segunda | Exige dos tramas vacías seguidas; con una sola cae al `posTimeout` | integrado/details |
-| Las tramas de detalle que llegan antes del ACK del comando se descartan | El primer comando no termina; un segundo `salesDetail` rechazaría con "Another message..." | integrado/details |
+| Un segundo detalle ignora las tramas atrasadas del anterior | Las descarta, pero el primer comando no termina con una sola trama vacía | integrado/details |
 
 ## Representación de datos
 
