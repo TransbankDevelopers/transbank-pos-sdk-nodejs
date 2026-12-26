@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 import { Protocol } from "../../../../src/link/protocol";
 import type { Output } from "../../../../src/link/protocol";
-import { ACK, buildResponseFrame } from "../../../support/frames";
+import { ACK, NACK, buildResponseFrame } from "../../../support/frames";
 
 const SALE = Buffer.from("0200|1000|1|0|0");
 const RESPONSE = buildResponseFrame("0210|00");
@@ -73,5 +73,34 @@ describe("protocol frame after a truncated one", () => {
             `answer ${ACK}`,
             "frame 0210|00"
         ]);
+    });
+});
+
+describe("protocol several control bytes in one read", () => {
+    it("does not repeat a sale when an ACK follows the NACK", () => {
+        const { receive } = startSale();
+
+        const outputs = receive(Uint8Array.of(NACK, ACK));
+
+        expect(outputs).toStrictEqual(["ack"]);
+    });
+
+    it("repeats a sale once for several NACK", () => {
+        const { receive } = startSale();
+
+        const outputs = receive(Uint8Array.of(NACK, NACK, NACK, NACK));
+
+        expect(outputs).toStrictEqual(["command", "armAckTimer"]);
+    });
+
+    it("repeats a sale for each read with a NACK until the retries end", () => {
+        const { receive } = startSale();
+        const nack = Uint8Array.of(NACK);
+        const repeated = ["command", "armAckTimer"];
+
+        expect(receive(nack)).toStrictEqual(repeated);
+        expect(receive(nack)).toStrictEqual(repeated);
+        expect(receive(nack)).toStrictEqual(repeated);
+        expect(receive(nack)).toStrictEqual(["unacknowledged"]);
     });
 });

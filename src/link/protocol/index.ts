@@ -148,6 +148,7 @@ export class Protocol {
 
     *receive(bytes: Uint8Array): Generator<Output, void, undefined> {
         const commandAtStart = this.pending;
+        let isRejected = false;
 
         const precedesCommand = (): boolean =>
             this.pending !== null && this.pending !== commandAtStart;
@@ -167,9 +168,15 @@ export class Protocol {
 
             if (startedBeforeCommand || precedesCommand()) {
                 yield* this.answerOlder(decoded);
+            } else if (decoded.type === "nack") {
+                isRejected = true;
             } else {
                 yield* this.handle(decoded);
             }
+        }
+
+        if (isRejected && !precedesCommand()) {
+            yield* this.retransmit("nack");
         }
 
         if (this.decoder.isReceivingFrame()) {
@@ -177,14 +184,12 @@ export class Protocol {
         }
     }
 
-    private handle(decoded: Decoded): Output[] {
+    private handle(decoded: Exclude<Decoded, { type: "nack" }>): Output[] {
         switch (decoded.type) {
             case "ack":
                 this.pending = null;
 
                 return [publish({ type: "ack" })];
-            case "nack":
-                return this.retransmit("nack");
             case "frame":
                 return this.handleFrame(decoded);
         }
