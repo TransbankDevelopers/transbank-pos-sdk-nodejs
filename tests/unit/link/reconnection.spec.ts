@@ -5,6 +5,7 @@ import { SerialTransport } from "../../../src/link/transport/serial";
 import { ACK, buildResponseFrame } from "../../support/frames";
 import { ManualClock } from "../../support/link";
 import { settle } from "../../support/posSimulator";
+import { failClose } from "../../support/serialTransport";
 
 const PORT_PATH = "/dev/mock-pos";
 
@@ -132,7 +133,7 @@ describe("session over the serial transport", () => {
         const { transport, session, events } = createSession();
         await session.open();
         const binding = currentBinding(transport);
-        binding.close = () => Promise.reject(new Error("Driver error"));
+        failClose(binding, new Error("Driver error"));
         binding.read = () => Promise.reject(new Error("USB lost"));
 
         binding.emitData(Buffer.from([ACK]));

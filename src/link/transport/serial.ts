@@ -120,7 +120,7 @@ class SerialConnection {
             await this.waitForClose();
         }
 
-        if (this.port.isOpen) {
+        if (this.isActive()) {
             await this.closePort();
         }
     }
@@ -128,22 +128,12 @@ class SerialConnection {
     private closePort(): Promise<void> {
         return new Promise((resolve, reject) => {
             const fail = (error: Error): void => {
-                this.handleFailedClose(error);
+                this.finish(error);
                 reject(error);
             };
 
             this.port.close(toCallback(resolve, fail));
         });
-    }
-
-    private handleFailedClose(error: Error): void {
-        if (this.port.isOpen) {
-            this.releaseCloseWaiters();
-
-            return;
-        }
-
-        this.finish(error);
     }
 
     private finish(error: Error | null): void {

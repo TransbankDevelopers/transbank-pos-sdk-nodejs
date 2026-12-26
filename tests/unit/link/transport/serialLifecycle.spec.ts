@@ -10,7 +10,7 @@ import {
     bindingOf,
     createTransport,
     openTransport,
-    failCloses,
+    failClose,
     delayClose,
     failReads
 } from "../../../support/serialTransport";
@@ -105,16 +105,16 @@ describe("serial transport calls without waiting", () => {
         await transport.close();
     });
 
-    it("keeps working after a close that fails", async () => {
-        const { transport } = await openTransport();
-        const port = transport.serialPort;
-        const restoreClose = failCloses(transport, new Error("Busy"));
+    it("closes and opens again after a close that fails", async () => {
+        const { transport, binding } = await openTransport();
+        failClose(binding, new Error("Busy"));
 
         await expect(transport.close()).rejects.toThrow("Busy");
-        restoreClose();
-
         await expect(transport.close()).resolves.toBeUndefined();
-        expect(port?.isOpen).toBe(false);
+        await transport.open(createHandlers());
+
+        expect(transport.serialPort?.isOpen).toBe(true);
+        await transport.close();
     });
 
     it("opens again right after an unfinished close", async () => {
@@ -153,7 +153,7 @@ describe("serial transport lost connection", () => {
 
     it("reports it when the port cannot be closed", async () => {
         const { binding, handlers } = await openTransport();
-        binding.close = () => Promise.reject(new Error("Driver error"));
+        failClose(binding, new Error("Driver error"));
 
         await failReads(binding, new Error("USB lost"));
 
@@ -218,7 +218,7 @@ describe("serial transport failed writes", () => {
 
     it("rejects a failed write when the port cannot be closed", async () => {
         const { transport, binding, handlers } = await openTransport();
-        binding.close = () => Promise.reject(new Error("Driver error"));
+        failClose(binding, new Error("Driver error"));
         binding.write = () => Promise.reject(new Error("EIO"));
 
         const writing = transport.write(Buffer.from("0100"));
@@ -316,7 +316,7 @@ describe("serial transport end of data", () => {
 
     it("reports the end of the data when the port cannot be closed", async () => {
         const { binding, handlers } = await openTransport();
-        binding.close = () => Promise.reject(new Error("Driver error"));
+        failClose(binding, new Error("Driver error"));
         binding.read = (buffer) => Promise.resolve({ buffer, bytesRead: 0 });
         binding.emitData(Buffer.from("x"));
         await settle();
