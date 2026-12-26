@@ -48,7 +48,7 @@ describe("POS Integrado - Normal sale transaction", () => {
     it("performs normal sale and parses approved response with voucher", async () => {
         const pos = await createConnectedPos(suite);
         const salePromise = pos.sale(39000, "ABC123", false, true);
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         await sendReply(pos, ACK_BYTE);
         await sendReply(pos, normalSaleCreditWithVoucherResponsePayload);
         const response = await salePromise;
@@ -91,7 +91,7 @@ describe("POS Integrado - Normal sale transaction", () => {
     it("performs normal sale and parses cancelled response", async () => {
         const pos = await createConnectedPos(suite);
         const salePromise = pos.sale(80000, "ABC123", false, true);
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         await sendReply(pos, ACK_BYTE);
         await sendReply(pos, canceledSaleResponsePayload);
         const response = await salePromise;
@@ -108,7 +108,7 @@ describe("POS Integrado - Normal sale without voucher", () => {
     it("performs normal sale and parses approved response without voucher", async () => {
         const pos = await createConnectedPos(suite);
         const salePromise = pos.sale(35000, "ABC123", false, false);
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         await sendReply(pos, ACK_BYTE);
         await sendReply(pos, normalSaleWithOutVoucherResponsePayload);
         const response = await salePromise;

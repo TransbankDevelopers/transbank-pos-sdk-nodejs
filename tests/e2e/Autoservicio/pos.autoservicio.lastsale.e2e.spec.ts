@@ -44,7 +44,7 @@ describe("POS Autoservicio - Debit last sale", () => {
         const pos = await createConnectedPos(suite);
 
         const lastSalePromise = pos.getLastSale();
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         await sendReply(pos, ACK_BYTE);
         await sendReply(
             pos,
@@ -80,7 +80,7 @@ describe("POS Autoservicio - Debit last sale", () => {
         const pos = await createConnectedPos(suite);
 
         const lastSalePromise = pos.getLastSale(true);
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         await sendReply(pos, ACK_BYTE);
         await sendReply(pos, lastSaleDebitWithVoucherResponsePayload);
         const response = await lastSalePromise;
@@ -123,7 +123,7 @@ describe("POS Autoservicio - Credit last sale", () => {
         const pos = await createConnectedPos(suite);
 
         const lastSalePromise = pos.getLastSale(true);
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         await sendReply(pos, ACK_BYTE);
         await sendReply(pos, lastSaleCreditWithVoucherResponsePayload);
         const response = await lastSalePromise;
@@ -164,7 +164,7 @@ describe("POS Autoservicio - Credit last sale", () => {
         const pos = await createConnectedPos(suite);
 
         const lastSalePromise = pos.getLastSale();
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         const posResponse =
             "0260|00|597029414300|IM750164|123456|575354|10000|6590|34|CR|||VI|17032026|115006||03|03|3334|CUOTAS SIN INTERES";
         await sendReply(pos, ACK_BYTE);

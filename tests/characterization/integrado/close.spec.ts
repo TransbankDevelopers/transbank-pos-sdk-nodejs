@@ -60,7 +60,7 @@ describe("Integrado characterization - close batch", () => {
         expect((await pending).success).toBe(true);
     });
 
-    it.failing("is not retransmitted without ACK", async () => {
+    it("is not retransmitted without ACK", async () => {
         const { pos, sim } = await connectIntegrado();
         pos.posTimeout = NOT_RETRANSMITTED_TIMEOUT_MS;
 

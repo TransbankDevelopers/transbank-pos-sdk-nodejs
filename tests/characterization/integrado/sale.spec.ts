@@ -253,42 +253,32 @@ describe("Integrado characterization - sale - validation", () => {
 });
 
 describe("Integrado characterization - sale - intermediate messages", () => {
-    it.failing(
-        "raises intermediates in order before the final response",
-        async () => {
-            const { pos, sim } = await connectIntegrado();
-            const received: Transbank.IntermediateResponse[] = [];
+    it("raises intermediates in order before the final response", async () => {
+        const { pos, sim } = await connectIntegrado();
+        const received: Transbank.IntermediateResponse[] = [];
 
-            const sale = track(
-                pos.sale(1200, "ABC123", true, true, collectInto(received))
-            );
-            await sim.expectCommand(legacySaleCommand(1200, "ABC123", 1, 1));
-            await sim.sendAck();
+        const sale = track(
+            pos.sale(1200, "ABC123", true, true, collectInto(received))
+        );
+        await sim.expectCommand(legacySaleCommand(1200, "ABC123", 1, 1));
+        await sim.sendAck();
 
-            for (const payload of [
-                "0900|84",
-                "0900|83",
-                "0900|81",
-                "0900|82"
-            ]) {
-                await sim.sendResponse(payload);
-            }
-
-            await sim.sendResponse(DEBIT_RESPONSE);
-            await sim.expectAck();
-
-            expect((await sale).success).toBe(true);
-            expect(received.map(toResponseCode)).toStrictEqual([
-                84, 83, 81, 82
-            ]);
-            expect(received[0]?.responseMessage).toBe("Opere tarjeta");
-            expect(received.every(isIntermediateFrame)).toBe(true);
-            await disconnect(pos);
-            await sim.assertNoMoreWrites();
+        for (const payload of ["0900|84", "0900|83", "0900|81", "0900|82"]) {
+            await sim.sendResponse(payload);
         }
-    );
 
-    it.failing("skips unreadable intermediates and completes", async () => {
+        await sim.sendResponse(DEBIT_RESPONSE);
+        await sim.expectAck();
+
+        expect((await sale).success).toBe(true);
+        expect(received.map(toResponseCode)).toStrictEqual([84, 83, 81, 82]);
+        expect(received[0]?.responseMessage).toBe("Opere tarjeta");
+        expect(received.every(isIntermediateFrame)).toBe(true);
+        await disconnect(pos);
+        await sim.assertNoMoreWrites();
+    });
+
+    it("skips unreadable intermediates and completes", async () => {
         const { pos, sim } = await connectIntegrado();
         const received: Transbank.IntermediateResponse[] = [];
 
@@ -311,39 +301,33 @@ describe("Integrado characterization - sale - intermediate messages", () => {
 });
 
 describe("Integrado characterization - sale - protocol", () => {
-    it.failing(
-        "sends NACK and keeps waiting when the response LRC is invalid",
-        async () => {
-            const { pos, sim } = await connectIntegrado();
+    it("sends NACK and keeps waiting when the response LRC is invalid", async () => {
+        const { pos, sim } = await connectIntegrado();
 
-            const sale = track(pos.sale(1200, "ABC123"));
-            await sim.expectCommand(legacySaleCommand(1200, "ABC123", 0, 0));
-            await sim.sendAck();
-            await sim.sendBytes(buildFrameWithInvalidLrc(DEBIT_RESPONSE));
-            await sim.expectNack();
-            await sim.sendResponse(DEBIT_RESPONSE);
-            await sim.expectAck();
+        const sale = track(pos.sale(1200, "ABC123"));
+        await sim.expectCommand(legacySaleCommand(1200, "ABC123", 0, 0));
+        await sim.sendAck();
+        await sim.sendBytes(buildFrameWithInvalidLrc(DEBIT_RESPONSE));
+        await sim.expectNack();
+        await sim.sendResponse(DEBIT_RESPONSE);
+        await sim.expectAck();
 
-            expect((await sale).success).toBe(true);
-        }
-    );
+        expect((await sale).success).toBe(true);
+    });
 
-    it.failing(
-        "does not ACK until a fragmented response is complete",
-        async () => {
-            const { pos, sim } = await connectIntegrado();
-            const frame = buildIntegradoResponseFrame(DEBIT_RESPONSE);
+    it("does not ACK until a fragmented response is complete", async () => {
+        const { pos, sim } = await connectIntegrado();
+        const frame = buildIntegradoResponseFrame(DEBIT_RESPONSE);
 
-            const sale = track(pos.sale(1200, "ABC123"));
-            await sim.expectCommand(legacySaleCommand(1200, "ABC123", 0, 0));
-            await sim.sendAck();
-            await sim.sendFragmented(frame, 1000);
+        const sale = track(pos.sale(1200, "ABC123"));
+        await sim.expectCommand(legacySaleCommand(1200, "ABC123", 0, 0));
+        await sim.sendAck();
+        await sim.sendFragmented(frame, 1000);
 
-            expect((await sale).success).toBe(true);
-        }
-    );
+        expect((await sale).success).toBe(true);
+    });
 
-    it.failing("is not retransmitted without ACK", async () => {
+    it("is not retransmitted without ACK", async () => {
         const { pos, sim } = await connectIntegrado();
         pos.posTimeout = 10000;
 
@@ -410,22 +394,19 @@ describe("Integrado characterization - sale - last sale", () => {
         expect(response.amount).toBeNull();
     });
 
-    it.failing(
-        "last sale is retransmitted when the POS does not ACK",
-        async () => {
-            const { pos, sim } = await connectIntegrado();
+    it("last sale is retransmitted when the POS does not ACK", async () => {
+        const { pos, sim } = await connectIntegrado();
 
-            const lastSale = track(pos.getLastSale());
-            await sim.expectCommand("0250|");
-            await sim.elapse(1000);
-            await sim.expectCommand("0250|");
-            await sim.sendAck();
-            await sim.sendResponse(LAST_SALE_RESPONSE);
-            await sim.expectAck();
+        const lastSale = track(pos.getLastSale());
+        await sim.expectCommand("0250|");
+        await sim.elapse(1000);
+        await sim.expectCommand("0250|");
+        await sim.sendAck();
+        await sim.sendResponse(LAST_SALE_RESPONSE);
+        await sim.expectAck();
 
-            expect((await lastSale).success).toBe(true);
-        }
-    );
+        expect((await lastSale).success).toBe(true);
+    });
 });
 
 describe("Integrado characterization - sale - real POS approved responses", () => {

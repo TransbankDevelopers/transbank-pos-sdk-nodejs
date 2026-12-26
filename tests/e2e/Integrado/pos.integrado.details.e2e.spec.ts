@@ -31,7 +31,7 @@ describe("POS Integrado - Details", () => {
         const pos = await createConnectedPos(suite);
 
         const detailsPromise = pos.salesDetail(false);
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         await sendReply(pos, ACK_BYTE);
         await sendReply(
             pos,
@@ -82,7 +82,7 @@ describe("POS Integrado - Details", () => {
         const pos = await createConnectedPos(suite);
 
         const detailsPromise = pos.salesDetail(true);
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         await sendReply(pos, ACK_BYTE);
         const response = await detailsPromise;
         expect(sentMessage).toStrictEqual(buildMessage("0260|0|"));
@@ -93,7 +93,7 @@ describe("POS Integrado - Details", () => {
         const pos = await createConnectedPos(suite);
 
         const detailsPromise = pos.salesDetail(false);
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         await sendReply(pos, ACK_BYTE);
         await sendReply(pos, "0261|00|597029414300|IT750050||||||||||||||||");
         await sendReply(pos, "0261|00|597029414300|IT750050||||||||||||||||");

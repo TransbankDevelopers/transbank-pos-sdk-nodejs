@@ -33,7 +33,7 @@ describe.each(models)("%s", (title, createPos) => {
             const pos = await createConnectedPos(createPos);
 
             const pollPromise = pos.poll();
-            const sentMessage = await captureSend(pos);
+            const sentMessage = await captureSend();
             await sendReply(pos, ACK_BYTE);
             const response = await pollPromise;
 
@@ -56,7 +56,7 @@ describe.each(models)("%s", (title, createPos) => {
         it("loads keys successfully and parses the response", async () => {
             const pos = await createConnectedPos(createPos);
             const loadKeysPromise = pos.loadKeys();
-            const sentMessage = await captureSend(pos);
+            const sentMessage = await captureSend();
             const posReply = `0810|00|${COMMERCE_CODE}|${TERMINAL_ID}`;
             await sendReply(pos, ACK_BYTE);
             await sendReply(pos, posReply);
@@ -77,7 +77,7 @@ describe.each(models)("%s", (title, createPos) => {
         it("loads keys with error and parses the response", async () => {
             const pos = await createConnectedPos(createPos);
             const loadKeysPromise = pos.loadKeys();
-            const sentMessage = await captureSend(pos);
+            const sentMessage = await captureSend();
             const posReply = `0810|01|${COMMERCE_CODE}|${TERMINAL_ID}`;
             await sendReply(pos, ACK_BYTE);
             await sendReply(pos, posReply);

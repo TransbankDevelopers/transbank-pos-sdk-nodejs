@@ -24,7 +24,7 @@ describe("POS Integrado - Close day transaction", () => {
         const pos = await createConnectedPos(suite);
         const posResponse = "0510|00|597029414300|IT750050||";
         const closePromise = pos.closeDay();
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         await sendReply(pos, ACK_BYTE);
         await sendReply(pos, posResponse);
         const response = await closePromise;

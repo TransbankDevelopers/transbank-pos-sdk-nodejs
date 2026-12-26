@@ -1,7 +1,9 @@
 import { expect } from "@jest/globals";
-import { buildCommandFrame } from "../../support/frames";
-import { findBinding } from "../../support/posSimulator";
-import type { AnyPos, MockBinding } from "../../support/posSimulator";
+import Transbank from "../../../src/index";
+import { buildCommandFrame, buildResponseFrame } from "../../support/frames";
+import { lastOpenedPort } from "../../support/openedPorts";
+import type { MockBinding } from "../../support/openedPorts";
+import type { AnyPos } from "../../support/posSimulator";
 
 export const ACK_BYTE = 0x06;
 export const PORT_PATH = "/dev/mock-pos";
@@ -59,9 +61,9 @@ const waitForHostWrite = async (
     throw new Error("Timeout waiting for host write");
 };
 
-const getBinding = async (pos: AnyPos): Promise<MockBinding> => {
+const getBinding = async (): Promise<MockBinding> => {
     for (let attempt = 0; attempt < MAX_BINDING_ATTEMPTS; attempt += 1) {
-        const binding = findBinding(pos);
+        const binding = lastOpenedPort();
 
         if (binding) {
             return binding;
@@ -73,7 +75,13 @@ const getBinding = async (pos: AnyPos): Promise<MockBinding> => {
     throw new Error("Timeout waiting for the port binding");
 };
 
+const buildReply = (pos: AnyPos, payload: string): Buffer =>
+    pos instanceof Transbank.POSAutoservicio
+        ? buildResponseFrame(payload)
+        : buildCommandFrame(payload);
+
 const sendDeviceReply = async (
+    pos: AnyPos,
     binding: MockBinding,
     reply: Reply
 ): Promise<void> => {
@@ -85,7 +93,7 @@ const sendDeviceReply = async (
 
     if (typeof reply === "string") {
         await sleep(RESPONSE_DELAY_MS);
-        binding.emitData(buildMessage(reply));
+        binding.emitData(buildReply(pos, reply));
 
         return;
     }
@@ -93,40 +101,23 @@ const sendDeviceReply = async (
     throw new Error("Invalid POS reply. Use ACK or a payload string.");
 };
 
-export const captureSend = async (pos: AnyPos): Promise<Buffer> => {
-    const binding = await getBinding(pos);
-    const hostWrite = await waitForHostWrite(binding, binding.lastWrite);
+export const captureSend = async (): Promise<Buffer> => {
+    const binding = await getBinding();
 
-    return hostWrite;
+    return waitForHostWrite(binding, binding.lastWrite);
 };
 
 export const sendReply = async (pos: AnyPos, reply: Reply): Promise<void> => {
-    const binding = await getBinding(pos);
+    const binding = await getBinding();
 
-    await sendDeviceReply(binding, reply);
-};
-
-const answerPoll = async (pos: AnyPos): Promise<void> => {
-    await captureSend(pos);
-    await sendReply(pos, ACK_BYTE);
+    await sendDeviceReply(pos, binding, reply);
 };
 
 export const connectWithPollAck = async (pos: AnyPos): Promise<void> => {
     const connected = pos.connect(PORT_PATH);
-
-    const answered = new Promise<void>((resolve, reject) => {
-        const serialPort = pos.raw_serial_port();
-
-        if (!serialPort) {
-            throw new Error("The POS did not create a serial port");
-        }
-
-        serialPort.on("open", () => {
-            answerPoll(pos).then(resolve, reject);
-        });
-    });
-
-    await Promise.all([connected, answered]);
+    await waitForHostWrite(await getBinding(), null);
+    await sendReply(pos, ACK_BYTE);
+    await connected;
 };
 
 export const cleanupPos = async (pos: AnyPos | null): Promise<void> => {
@@ -137,8 +128,4 @@ export const cleanupPos = async (pos: AnyPos | null): Promise<void> => {
     if (pos.isConnected()) {
         await pos.disconnect();
     }
-
-    pos.raw_parser()?.removeAllListeners();
-    pos.raw_parser()?.destroy();
-    pos.raw_serial_port()?.removeAllListeners();
 };

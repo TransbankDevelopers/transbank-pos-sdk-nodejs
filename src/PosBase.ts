@@ -1,16 +1,22 @@
 import { EventEmitter } from "node:events";
-import { SerialPort } from "serialport";
-import { InterByteTimeoutParser } from "@serialport/parser-inter-byte-timeout";
+import { answers, functionCodeOf, isRepeatable } from "./commands";
+import { ExchangeError, exchange } from "./exchange";
+import type { ExchangeFailure, ExchangeHandlers, Step } from "./exchange";
+import { Session } from "./link";
+import type { SessionEvent } from "./link";
+import { encodeResponse } from "./link/protocol/frame";
+import type { ResponseLrc } from "./link/protocol/frame";
+import { SerialTransport, listSerialPorts } from "./link/transport/serial";
+import type { SerialPortInfo } from "./link/transport/serial";
 import responseMessages from "./responseCodes";
-import { buildCommandFrame } from "./helpers/lrc";
 import { normalizeEmptyField, parseNumber } from "./helpers/fieldParser";
 
 const ACK = 0x06;
-const FUNCTION_CODE_INTERMEDIATE_MESSAGE = "0900";
+const FRAME_TIMEOUT_MS = 2000;
 const FUNCTION_CODE_SALES_DETAIL_RESPONSE = "0261";
 const SUCCESSFUL_RESPONSE_CODE = 0;
 
-export type PortInfo = Awaited<ReturnType<typeof SerialPort.list>>[number];
+export type PortInfo = SerialPortInfo;
 
 export type IntermediateResponse = {
     responseCode: number | null;
@@ -40,9 +46,13 @@ export type SendCallback = {
     ): boolean | void;
 }["bivarianceHack"];
 
-type DataHandler = (data: Buffer) => void;
+type ResponseHandlers<T> = Omit<ExchangeHandlers<T>, "onRelease">;
 
-const frameToText = (frame: Buffer): string => frame.toString().slice(1, -2);
+const ignore: { type: "ignore" } = { type: "ignore" };
+
+const done = <T>(value: T): Step<T> => ({ type: "done", value });
+
+const textOf = (payload: Uint8Array): string => Buffer.from(payload).toString();
 
 export type DebugLogger = {
     log: (...args: unknown[]) => void;
@@ -52,17 +62,17 @@ export default class POSBase extends EventEmitter {
     currentPort: string | null = null;
     connected = false;
     defaultBaudRate: number;
-    ackTimeout = 2000;
+    ackTimeout = 1000;
+    ackRetries = 3;
     posTimeout = 150000;
     debugEnabled = false;
     logger: DebugLogger = console;
-    port: SerialPort | null = null;
-    parser: InterByteTimeoutParser | undefined;
     responseAsString = true;
     waiting = false;
     connecting = false;
-    responseCallback: DataHandler = () => undefined;
-    ackCallback: DataHandler = () => undefined;
+    protected readonly responseLrc: ResponseLrc = "excludesStx";
+    private session: Session | null = null;
+    private unsubscribe: () => void = () => undefined;
 
     constructor() {
         super();
@@ -96,16 +106,8 @@ export default class POSBase extends EventEmitter {
         return this.connected;
     }
 
-    raw_serial_port(): SerialPort | null {
-        return this.port;
-    }
-
-    raw_parser(): InterByteTimeoutParser | undefined {
-        return this.parser;
-    }
-
     listPorts(): Promise<PortInfo[]> {
-        return SerialPort.list();
+        return listSerialPorts();
     }
 
     bufferToPrintableString(buffer: Buffer | number[]): string {
@@ -126,175 +128,117 @@ export default class POSBase extends EventEmitter {
         return printableString;
     }
 
-    connect(
+    async connect(
         portName: string | null = null,
         baudRate = this.defaultBaudRate
     ): Promise<boolean> {
         this.debug("Connecting to " + portName + " @" + baudRate);
 
-        return new Promise((resolve, reject) => {
-            if (this.connecting) {
-                reject(
-                    new Error(
-                        "Another connect command was already sent and it is still waiting"
-                    )
-                );
+        if (this.connecting) {
+            throw new Error(
+                "Another connect command was already sent and it is still waiting"
+            );
+        }
 
-                return;
-            }
+        if (portName === null || portName === "") {
+            throw new Error("A port name is required to connect to the POS.");
+        }
 
-            if (portName === null || portName === "") {
-                reject(
-                    new Error("A port name is required to connect to the POS.")
-                );
+        this.connecting = true;
 
-                return;
-            }
+        try {
+            await this.closePreviousConnection();
+            await this.openSession(portName, baudRate);
+            await this.checkConnection();
+        } catch (error) {
+            this.connecting = false;
+            throw error;
+        }
 
-            if (this.connected) {
-                this.debug(
-                    "Trying to connect to a port while its already connected. Disconnecting... "
-                );
+        this.connecting = false;
+        this.currentPort = portName;
+        this.emit("port_opened", this.currentPort);
 
-                this.connecting = true;
-
-                const reconnect = () => {
-                    this.connecting = false;
-                    this.connected = false;
-                    resolve(this.connect(portName, baudRate));
-                };
-
-                this.disconnect().then(reconnect, reconnect);
-
-                return;
-            }
-
-            this.connecting = true;
-
-            let port: SerialPort;
-
-            try {
-                port = new SerialPort({
-                    path: portName,
-                    baudRate: baudRate,
-                    autoOpen: false
-                });
-            } catch (error) {
-                this.connecting = false;
-                reject(
-                    new Error("Could not open serial connection...", {
-                        cause: error
-                    })
-                );
-
-                return;
-            }
-
-            this.port = port;
-            this.openPort(port, reject);
-            this.listenToParser(port);
-            this.listenToPort(port, portName, resolve, reject);
-        });
+        return true;
     }
 
-    private listenToParser(port: SerialPort): void {
-        const parser = port.pipe(new InterByteTimeoutParser({ interval: 100 }));
-        this.parser = parser;
+    private async closePreviousConnection(): Promise<void> {
+        if (this.connected) {
+            this.debug(
+                "Trying to connect to a port while its already connected. Disconnecting... "
+            );
+        }
 
-        parser.on("data", (data: Buffer) => {
-            this.debug(`IN <-- ${this.bufferToPrintableString(data)}`);
-
-            if (this.itsAnACK(data)) {
-                this.ackCallback(data);
-
-                return;
-            }
-
-            this.port?.write(Buffer.from([ACK]));
-            this.debug(`OUT --> ${this.bufferToPrintableString([ACK])}`);
-            this.responseCallback(data);
-        });
+        await this.closeQuietly();
+        this.connected = false;
     }
 
-    private openPort(
-        port: SerialPort,
-        reject: (reason: unknown) => void
-    ): void {
-        port.open((err) => {
-            if (err) {
-                this.debug("Error opening port", err);
-                this.connecting = false;
-                reject(
-                    new Error("Could not open serial connection...", {
-                        cause: err
-                    })
-                );
-            }
-        });
+    private async closeQuietly(): Promise<void> {
+        try {
+            await this.disconnect();
+        } catch (error) {
+            this.debug("Error closing port", error);
+        }
     }
 
-    private listenToPort(
-        port: SerialPort,
-        portName: string,
-        resolve: (connected: boolean) => void,
-        reject: (reason: unknown) => void
-    ): void {
-        port.on("open", () => {
-            this.debug("Port opened");
-            this.connected = true;
+    private async openSession(path: string, baudRate: number): Promise<void> {
+        this.unsubscribe();
 
-            this.poll()
-                .then(() => {
-                    this.connecting = false;
-                    this.currentPort = portName;
-                    this.emit("port_opened", this.currentPort);
-                    resolve(true);
-                })
-                .catch(async (e: unknown) => {
-                    this.connected = false;
-                    this.waiting = false;
-                    this.currentPort = null;
+        const log = (message: string): void => {
+            this.debug(message);
+        };
 
-                    if (this.port?.isOpen === true) {
-                        await this.disconnect().catch((error: unknown) => {
-                            this.debug("Error closing port", error);
-                        });
-                    }
+        try {
+            const session = new Session(
+                new SerialTransport({ path, baudRate }),
+                {
+                    ackTimeoutMs: this.ackTimeout,
+                    ackRetries: this.ackRetries,
+                    frameTimeoutMs: FRAME_TIMEOUT_MS,
+                    responseLrc: this.responseLrc
+                },
+                { logger: { debug: log, trace: log } }
+            );
 
-                    this.connecting = false;
-                    reject(e);
-                });
-        });
+            this.session = session;
 
-        port.on("close", () => {
-            this.debug("Port closed");
+            this.unsubscribe = session.subscribe((event) => {
+                this.handleSessionEvent(event);
+            });
+
+            await session.open();
+        } catch (error) {
+            this.debug("Error opening port", error);
+            throw new Error("Could not open serial connection...", {
+                cause: error
+            });
+        }
+
+        this.connected = true;
+    }
+
+    private async checkConnection(): Promise<void> {
+        try {
+            await this.sendForAck("0100", true);
+        } catch (error) {
+            await this.closeQuietly();
+            this.connected = false;
+            throw error;
+        }
+    }
+
+    private handleSessionEvent(event: SessionEvent): void {
+        if (event.type === "disconnected") {
             this.currentPort = null;
-            this.waiting = false;
             this.connected = false;
             this.emit("port_closed");
-        });
+        }
     }
 
-    disconnect(): Promise<boolean> {
-        return new Promise((resolve, reject) => {
-            const port = this.port;
+    async disconnect(): Promise<boolean> {
+        await this.session?.close();
 
-            if (port?.isOpen !== true) {
-                resolve(true);
-
-                return;
-            }
-
-            port.close((error) => {
-                if (error) {
-                    this.debug("Error closing port", error);
-                    reject(error);
-                } else {
-                    this.debug("Port closed successfully");
-                    resolve(true);
-                }
-            });
-        });
+        return true;
     }
 
     async autoconnect(
@@ -351,124 +295,147 @@ export default class POSBase extends EventEmitter {
         waitResponse = true,
         callback: SendCallback | null = null
     ): Promise<string | true> {
-        if (!waitResponse) {
-            return this.transmit(payload, false, callback);
-        }
-
-        return this.transmit(payload, true, callback).then(frameToText);
+        return waitResponse
+            ? this.sendForResponse(payload, callback)
+            : this.sendForAck(payload, false);
     }
 
-    private transmit(
-        payload: string,
-        waitResponse: false,
-        callback: SendCallback | null
-    ): Promise<true>;
-
-    private transmit(
-        payload: string,
-        waitResponse: true,
-        callback: SendCallback | null
-    ): Promise<Buffer>;
-
-    private transmit(
-        payload: string,
-        waitResponse: boolean,
-        callback: SendCallback | null
-    ): Promise<Buffer | true> {
-        return new Promise((resolve, reject) => {
-            const rejection = this.sendRejection(payload);
-
-            if (rejection !== null) {
-                reject(rejection);
-
-                return;
-            }
-
-            this.waiting = true;
-
-            const timeout = setTimeout(() => {
-                this.waiting = false;
-                clearTimeout(responseTimeout);
-                reject(
-                    new Error(
-                        `ACK has not been received in ${this.ackTimeout} ms.`
-                    )
-                );
-            }, this.ackTimeout);
-
-            this.ackCallback = () => {
-                clearTimeout(timeout);
-
-                if (!waitResponse) {
-                    clearTimeout(responseTimeout);
-                    this.waiting = false;
-                    resolve(true);
-                }
-            };
-
-            const buffer = buildCommandFrame(payload);
-
-            this.debug(`OUT --> ${this.bufferToPrintableString(buffer)}`);
-
-            this.port?.write(buffer, (err) => {
-                if (err) {
-                    this.debug("Error sending message", err);
-                    reject(new Error("Failed to send message to POS."));
-                }
-            });
-
-            let responseTimeout = setTimeout(() => {
-                this.waiting = false;
-                reject(this.responseTimeoutError(""));
-            }, this.posTimeout);
-
-            this.responseCallback = (data: Buffer) => {
-                clearTimeout(responseTimeout);
-                const response = frameToText(data);
-                const functionCode = data.toString().slice(1, 5);
-
-                if (functionCode === FUNCTION_CODE_INTERMEDIATE_MESSAGE) {
-                    if (typeof callback === "function") {
-                        callback(this.intermediateResponse(response), data);
-                    }
-
-                    return;
-                }
-
-                if (functionCode === FUNCTION_CODE_SALES_DETAIL_RESPONSE) {
-                    responseTimeout = setTimeout(() => {
-                        this.waiting = false;
-                        reject(
-                            this.responseTimeoutError(" after last message")
-                        );
-                    }, this.posTimeout);
-
-                    if (typeof callback === "function") {
-                        const isFinished = Boolean(callback(response, data));
-
-                        if (isFinished) {
-                            clearTimeout(responseTimeout);
-                            this.waiting = false;
-                            resolve(data);
-                        }
-
-                        return;
-                    }
-
-                    clearTimeout(responseTimeout);
-                }
-
-                this.waiting = false;
-                resolve(data);
-            };
+    private sendForAck(payload: string, requiresAck: boolean): Promise<true> {
+        return this.transmit<true>(payload, requiresAck, {
+            onAck: () => done(true),
+            onFrame: () => ignore,
+            onIntermediate: () => undefined
         });
+    }
+
+    private sendForResponse(
+        payload: string,
+        callback: SendCallback | null
+    ): Promise<string> {
+        let isAcknowledged = false;
+
+        return this.transmit<string>(payload, false, {
+            onAck: () => {
+                isAcknowledged = true;
+
+                return ignore;
+            },
+            onFrame: (frame) => {
+                const response = textOf(frame);
+
+                const isDetail =
+                    functionCodeOf(response) ===
+                    FUNCTION_CODE_SALES_DETAIL_RESPONSE;
+
+                if (
+                    !answers(payload, response) ||
+                    (isDetail && !isAcknowledged)
+                ) {
+                    return ignore;
+                }
+
+                if (isDetail && typeof callback === "function") {
+                    const isFinished = Boolean(
+                        callback(response, this.rawFrame(frame))
+                    );
+
+                    return isFinished ? done(response) : { type: "continue" };
+                }
+
+                return done(response);
+            },
+            onIntermediate: (frame) => {
+                const response = this.intermediateResponse(textOf(frame));
+
+                if (
+                    response.responseCode !== null &&
+                    typeof callback === "function"
+                ) {
+                    callback(response, this.rawFrame(frame));
+                }
+            }
+        });
+    }
+
+    private rawFrame(payload: Uint8Array): Buffer {
+        return Buffer.from(encodeResponse(this.responseLrc, payload));
+    }
+
+    private async transmit<T>(
+        payload: string,
+        requiresAck: boolean,
+        handlers: ResponseHandlers<T>
+    ): Promise<T> {
+        const rejection = this.sendRejection(payload);
+
+        if (rejection !== null) {
+            throw rejection;
+        }
+
+        const { session } = this;
+
+        if (session === null) {
+            throw this.notConnectedError(payload);
+        }
+
+        this.waiting = true;
+        this.debug(`Sending message: ${payload}`);
+
+        try {
+            return await exchange(
+                session,
+                {
+                    payload: Buffer.from(payload, "latin1"),
+                    timeoutMs: this.posTimeout,
+                    ackTimeoutMs: this.ackTimeout,
+                    ackRetries: this.ackRetries,
+                    isRepeatable: isRepeatable(payload),
+                    requiresAck
+                },
+                {
+                    ...handlers,
+                    onRelease: () => {
+                        this.waiting = false;
+                    }
+                }
+            );
+        } catch (error) {
+            this.debug("Error sending message", error);
+
+            throw error instanceof ExchangeError
+                ? new Error(this.failureMessage(error.failure), {
+                      cause: error
+                  })
+                : error;
+        }
+    }
+
+    private failureMessage(failure: ExchangeFailure): string {
+        switch (failure.reason) {
+            case "ackTimeout":
+                return `ACK has not been received in ${this.ackTimeout} ms.`;
+            case "nack":
+                return "The POS did not accept the message.";
+            case "writeFailed":
+                return "Failed to send message to POS.";
+            case "disconnected":
+                return "The connection was closed before receiving the response of the POS.";
+            case "timeout":
+                return failure.isAcknowledged
+                    ? `Response of POS has not been received in ${this.posTimeout / 1000} seconds`
+                    : `ACK has not been received in ${this.posTimeout} ms.`;
+        }
+    }
+
+    private notConnectedError(payload: string): Error {
+        return new Error(
+            "You have to connect to a POS to send this message: " + payload
+        );
     }
 
     private sendRejection(payload: string): Error | null {
         if (!this.connected) {
-            return new Error(
-                "You have to connect to a POS to send this message: " + payload
-            );
+            return this.notConnectedError(payload);
         }
 
         if (this.waiting) {
@@ -478,12 +445,6 @@ export default class POSBase extends EventEmitter {
         }
 
         return null;
-    }
-
-    private responseTimeoutError(suffix: string): Error {
-        return new Error(
-            `Response of POS has not been received in ${this.posTimeout / 1000} seconds${suffix}`
-        );
     }
 
     getResponseMessage(response: number | null): string | null {

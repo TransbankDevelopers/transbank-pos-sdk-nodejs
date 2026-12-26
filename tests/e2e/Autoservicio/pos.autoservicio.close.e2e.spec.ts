@@ -34,7 +34,7 @@ describe("POS Autoservicio - Close day transaction", () => {
         const pos = await createConnectedPos(suite);
 
         const closePromise = pos.closeDay(true);
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         await sendReply(pos, ACK_BYTE);
         await sendReply(pos, closeWithDataVoucherResponsePayload);
         const response = await closePromise;
@@ -64,7 +64,7 @@ describe("POS Autoservicio - Close day transaction", () => {
         const pos = await createConnectedPos(suite);
 
         const closePromise = pos.closeDay(false);
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         await sendReply(pos, ACK_BYTE);
         await sendReply(pos, "0510|00|597029414300|IM750164|");
         const response = await closePromise;
@@ -87,7 +87,7 @@ describe("POS Autoservicio - Close day without transactions", () => {
         const pos = await createConnectedPos(suite);
 
         const closePromise = pos.closeDay(true);
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         await sendReply(pos, ACK_BYTE);
         await sendReply(pos, closeWithoutDataVoucherResponsePayload);
         const response = await closePromise;
@@ -117,7 +117,7 @@ describe("POS Autoservicio - Close day without transactions", () => {
         const pos = await createConnectedPos(suite);
 
         const closePromise = pos.closeDay();
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         await sendReply(pos, ACK_BYTE);
         await sendReply(pos, "0510|00|597029414300|IM750164|");
         expect(sentMessage).toStrictEqual(buildMessage("0500|0"));

@@ -26,38 +26,32 @@ describe("Integrado characterization - core - poll", () => {
         await sim.assertNoMoreWrites();
     });
 
-    it.failing(
-        "poll fails with timeout after 150 seconds without ACK",
-        async () => {
-            const { pos, sim } = await connectIntegrado();
+    it("poll fails with timeout after 150 seconds without ACK", async () => {
+        const { pos, sim } = await connectIntegrado();
 
-            const poll = track(pos.poll());
-            await sim.expectCommand("0100");
-            await sim.elapse(DEFAULT_COMMAND_TIMEOUT_MS - 1);
-            expect(poll.state.settled).toBe(false);
-            await sim.elapse(1);
+        const poll = track(pos.poll());
+        await sim.expectCommand("0100");
+        await sim.elapse(DEFAULT_COMMAND_TIMEOUT_MS - 1);
+        expect(poll.state.settled).toBe(false);
+        await sim.elapse(1);
 
-            await expect(poll).rejects.toThrow();
-        }
-    );
+        await expect(poll).rejects.toThrow();
+    });
 
-    it.failing(
-        "poll fails with the configured timeout without ACK",
-        async () => {
-            const { pos, sim } = await connectIntegrado();
-            pos.posTimeout = CONFIGURED_TIMEOUT_MS;
+    it("poll fails with the configured timeout without ACK", async () => {
+        const { pos, sim } = await connectIntegrado();
+        pos.posTimeout = CONFIGURED_TIMEOUT_MS;
 
-            const poll = track(pos.poll());
-            await sim.expectCommand("0100");
-            await sim.elapse(CONFIGURED_TIMEOUT_MS - 1);
-            expect(poll.state.settled).toBe(false);
-            await sim.elapse(1);
+        const poll = track(pos.poll());
+        await sim.expectCommand("0100");
+        await sim.elapse(CONFIGURED_TIMEOUT_MS - 1);
+        expect(poll.state.settled).toBe(false);
+        await sim.elapse(1);
 
-            await expect(poll).rejects.toThrow();
-        }
-    );
+        await expect(poll).rejects.toThrow();
+    });
 
-    it.failing("poll is retransmitted when the POS answers NACK", async () => {
+    it("poll is retransmitted when the POS answers NACK", async () => {
         const { pos, sim } = await connectIntegrado();
 
         const poll = track(pos.poll());
@@ -71,20 +65,16 @@ describe("Integrado characterization - core - poll", () => {
         await sim.assertNoMoreWrites();
     });
 
-    it.failing(
-        "poll fails right away when the connection closes before ACK",
-        async () => {
-            const { pos, sim } = await connectIntegrado();
+    it("poll fails right away when the connection closes before ACK", async () => {
+        const { pos, sim } = await connectIntegrado();
 
-            const poll = track(pos.poll());
-            await sim.expectCommand("0100");
-            await (await sim.binding()).close();
-            await sim.elapse(0);
+        const poll = track(pos.poll());
+        await sim.expectCommand("0100");
+        await sim.loseConnection();
 
-            expect(poll.state.settled).toBe(true);
-            await expect(poll).rejects.toThrow();
-        }
-    );
+        expect(poll.state.settled).toBe(true);
+        await expect(poll).rejects.toThrow();
+    });
 });
 
 describe("Integrado characterization - core - normal mode", () => {
@@ -100,22 +90,19 @@ describe("Integrado characterization - core - normal mode", () => {
         await sim.assertNoMoreWrites();
     });
 
-    it.failing(
-        "set normal mode fails with timeout after 150 seconds without ACK",
-        async () => {
-            const { pos, sim } = await connectIntegrado();
+    it("set normal mode fails with timeout after 150 seconds without ACK", async () => {
+        const { pos, sim } = await connectIntegrado();
 
-            const normalMode = track(pos.changeToNormalMode());
-            await sim.expectCommand("0300");
-            await sim.elapse(DEFAULT_COMMAND_TIMEOUT_MS - 1);
-            expect(normalMode.state.settled).toBe(false);
-            await sim.elapse(1);
+        const normalMode = track(pos.changeToNormalMode());
+        await sim.expectCommand("0300");
+        await sim.elapse(DEFAULT_COMMAND_TIMEOUT_MS - 1);
+        expect(normalMode.state.settled).toBe(false);
+        await sim.elapse(1);
 
-            await expect(normalMode).rejects.toThrow();
-        }
-    );
+        await expect(normalMode).rejects.toThrow();
+    });
 
-    it.failing("set normal mode is not retransmitted without ACK", async () => {
+    it("set normal mode is not retransmitted without ACK", async () => {
         const { pos, sim } = await connectIntegrado();
         pos.posTimeout = NOT_RETRANSMITTED_TIMEOUT_MS;
 
@@ -149,22 +136,19 @@ describe("Integrado characterization - core - connection", () => {
         expect(binding.isOpen).toBe(false);
     });
 
-    it.failing(
-        "poll is retransmitted when a late frame arrives instead of ACK",
-        async () => {
-            const { pos, sim } = await connectIntegrado();
+    it("poll is retransmitted when a late frame arrives instead of ACK", async () => {
+        const { pos, sim } = await connectIntegrado();
 
-            const poll = track(pos.poll());
-            await sim.expectCommand("0100");
-            await sim.sendResponse(LATE_DETAIL_RESPONSE);
-            await sim.expectAck();
-            await sim.elapse(ACK_TIMEOUT_MS);
-            await sim.expectCommand("0100");
-            await sim.sendAck();
+        const poll = track(pos.poll());
+        await sim.expectCommand("0100");
+        await sim.sendResponse(LATE_DETAIL_RESPONSE);
+        await sim.expectAck();
+        await sim.elapse(ACK_TIMEOUT_MS);
+        await sim.expectCommand("0100");
+        await sim.sendAck();
 
-            await expect(poll).resolves.toBe(true);
-            await disconnect(pos);
-            await sim.assertNoMoreWrites();
-        }
-    );
+        await expect(poll).resolves.toBe(true);
+        await disconnect(pos);
+        await sim.assertNoMoreWrites();
+    });
 });

@@ -36,20 +36,17 @@ describe("Integrado characterization - load keys - framing", () => {
         await finish(pos, sim);
     });
 
-    it.failing(
-        "sends NACK and keeps waiting when the response LRC is invalid",
-        async () => {
-            const { pos, sim, loadKeys } = await startLoadKeys();
+    it("sends NACK and keeps waiting when the response LRC is invalid", async () => {
+        const { pos, sim, loadKeys } = await startLoadKeys();
 
-            await sim.sendAck();
-            await sim.nackInvalidThenAcceptValid(APPROVED_RESPONSE);
+        await sim.sendAck();
+        await sim.nackInvalidThenAcceptValid(APPROVED_RESPONSE);
 
-            expect((await loadKeys).terminalId).toBe("80004133");
-            await finish(pos, sim);
-        }
-    );
+        expect((await loadKeys).terminalId).toBe("80004133");
+        await finish(pos, sim);
+    });
 
-    it.failing("sends NACK when the response LRC includes STX", async () => {
+    it("sends NACK when the response LRC includes STX", async () => {
         const { pos, sim, loadKeys } = await startLoadKeys();
 
         await sim.sendAck();
@@ -62,20 +59,17 @@ describe("Integrado characterization - load keys - framing", () => {
         await finish(pos, sim);
     });
 
-    it.failing(
-        "does not ACK until a fragmented response is complete",
-        async () => {
-            const { sim, loadKeys } = await startLoadKeys();
-            const frame = buildIntegradoResponseFrame(APPROVED_RESPONSE);
+    it("does not ACK until a fragmented response is complete", async () => {
+        const { sim, loadKeys } = await startLoadKeys();
+        const frame = buildIntegradoResponseFrame(APPROVED_RESPONSE);
 
-            await sim.sendAck();
-            await sim.sendFragmented(frame, 1000);
+        await sim.sendAck();
+        await sim.sendFragmented(frame, 1000);
 
-            expect((await loadKeys).terminalId).toBe("80004133");
-        }
-    );
+        expect((await loadKeys).terminalId).toBe("80004133");
+    });
 
-    it.failing("accepts ACK and response in a single read", async () => {
+    it("accepts ACK and response in a single read", async () => {
         const { pos, sim, loadKeys } = await startLoadKeys();
 
         await sim.sendBytes(
@@ -120,7 +114,7 @@ describe("Integrado characterization - load keys - responses", () => {
         }
     );
 
-    it.failing("is retransmitted when the POS does not ACK", async () => {
+    it("is retransmitted when the POS does not ACK", async () => {
         const { sim, loadKeys } = await startLoadKeys();
 
         await sim.elapse(ACK_TIMEOUT_MS);
@@ -130,21 +124,18 @@ describe("Integrado characterization - load keys - responses", () => {
         expect((await loadKeys).success).toBe(true);
     });
 
-    it.failing(
-        "acks and ignores frames for other commands while waiting",
-        async () => {
-            const { pos, sim, loadKeys } = await startLoadKeys();
+    it("acks and ignores frames for other commands while waiting", async () => {
+        const { pos, sim, loadKeys } = await startLoadKeys();
 
-            await sim.sendAck();
-            await sim.sendResponse("0510|00|597029414300|80004133");
-            await sim.expectAck();
-            await sim.sendResponse(APPROVED_RESPONSE);
-            await sim.expectAck();
+        await sim.sendAck();
+        await sim.sendResponse("0510|00|597029414300|80004133");
+        await sim.expectAck();
+        await sim.sendResponse(APPROVED_RESPONSE);
+        await sim.expectAck();
 
-            expect((await loadKeys).functionCode).toBe("0810");
-            await finish(pos, sim);
-        }
-    );
+        expect((await loadKeys).functionCode).toBe("0810");
+        await finish(pos, sim);
+    });
 
     it("parses a real POS response with trailing separator and LRC equal to NACK", async () => {
         const { pos, sim, loadKeys } = await startLoadKeys();

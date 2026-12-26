@@ -139,32 +139,29 @@ describe("Autoservicio characterization - sale - approved debit responses", () =
 });
 
 describe("Autoservicio characterization - sale - approved credit responses", () => {
-    it.failing(
-        "parses the approved credit response with fragmented voucher",
-        async () => {
-            const { pos, sim } = await connectAutoservicio();
-            const frame = buildResponseFrame(creditWithVoucher());
+    it("parses the approved credit response with fragmented voucher", async () => {
+        const { pos, sim } = await connectAutoservicio();
+        const frame = buildResponseFrame(creditWithVoucher());
 
-            const pending = track(pos.sale(10000, "123456", false, true));
-            await sim.expectCommand("0200|10000|123456|1|0");
-            await sim.sendAck();
-            await sim.sendFragmented(frame, 200);
+        const pending = track(pos.sale(10000, "123456", false, true));
+        await sim.expectCommand("0200|10000|123456|1|0");
+        await sim.sendAck();
+        await sim.sendFragmented(frame, 200);
 
-            const response = await pending;
-            expect(response.authorizationCode).toBe("316557");
-            expect(response.amount).toBe(10000);
-            expect(response.last4Digits).toBe(6590);
-            expect(response.cardType).toBe("CR");
-            expect(response.accountNumber).toBeNull();
-            expect(response.cardBrand).toBe("VI");
-            expect(response.accountingDate).toBeNull();
-            expect(response.realDate).toBe("18032026");
-            expect(response.realTime).toBe("123429");
-            expectCreditInstallmentsVoucher(response);
-            await disconnect(pos);
-            await sim.assertNoMoreWrites();
-        }
-    );
+        const response = await pending;
+        expect(response.authorizationCode).toBe("316557");
+        expect(response.amount).toBe(10000);
+        expect(response.last4Digits).toBe(6590);
+        expect(response.cardType).toBe("CR");
+        expect(response.accountNumber).toBeNull();
+        expect(response.cardBrand).toBe("VI");
+        expect(response.accountingDate).toBeNull();
+        expect(response.realDate).toBe("18032026");
+        expect(response.realTime).toBe("123429");
+        expectCreditInstallmentsVoucher(response);
+        await disconnect(pos);
+        await sim.assertNoMoreWrites();
+    });
 
     it("parses the approved credit response without voucher", async () => {
         const response = await sale(
@@ -250,47 +247,38 @@ describe("Autoservicio characterization - sale - status and intermediate message
         expect(response.success).toBe(true);
     });
 
-    it.failing(
-        "publishes intermediate messages in order without ACK",
-        async () => {
-            const { pos, sim } = await connectAutoservicio();
-            const intermediates: Transbank.IntermediateResponse[] = [];
+    it("publishes intermediate messages in order without ACK", async () => {
+        const { pos, sim } = await connectAutoservicio();
+        const intermediates: Transbank.IntermediateResponse[] = [];
 
-            const pending = track(
-                pos.sale(
-                    1000,
-                    "123456",
-                    true,
-                    false,
-                    collectInto(intermediates)
-                )
-            );
-            await sim.expectCommand("0200|1000|123456|0|1");
-            await sim.sendAck();
-            await sim.sendResponse("0900|78");
-            await sim.sendBytes(buildFrameWithInvalidLrc("0900|80"));
-            await sim.assertNoMoreWrites();
-            await sim.sendResponse(DEBIT_WITHOUT_VOUCHER);
-            await sim.expectAck();
+        const pending = track(
+            pos.sale(1000, "123456", true, false, collectInto(intermediates))
+        );
+        await sim.expectCommand("0200|1000|123456|0|1");
+        await sim.sendAck();
+        await sim.sendResponse("0900|78");
+        await sim.sendBytes(buildFrameWithInvalidLrc("0900|80"));
+        await sim.assertNoMoreWrites();
+        await sim.sendResponse(DEBIT_WITHOUT_VOUCHER);
+        await sim.expectAck();
 
-            expect((await pending).success).toBe(true);
-            expect(intermediates).toStrictEqual([
-                {
-                    responseCode: 78,
-                    responseMessage: "Esperando Leer Tarjeta",
-                    rawResponse: "0900|78"
-                },
-                {
-                    responseCode: 80,
-                    responseMessage: "Selección de Cuotas",
-                    rawResponse: "0900|80"
-                }
-            ]);
-            await disconnect(pos);
-            await sim.assertNoMoreWrites();
-            expect(intermediates).toHaveLength(2);
-        }
-    );
+        expect((await pending).success).toBe(true);
+        expect(intermediates).toStrictEqual([
+            {
+                responseCode: 78,
+                responseMessage: "Esperando Leer Tarjeta",
+                rawResponse: "0900|78"
+            },
+            {
+                responseCode: 80,
+                responseMessage: "Selección de Cuotas",
+                rawResponse: "0900|80"
+            }
+        ]);
+        await disconnect(pos);
+        await sim.assertNoMoreWrites();
+        expect(intermediates).toHaveLength(2);
+    });
 });
 
 describe("Autoservicio characterization - sale - real POS responses", () => {

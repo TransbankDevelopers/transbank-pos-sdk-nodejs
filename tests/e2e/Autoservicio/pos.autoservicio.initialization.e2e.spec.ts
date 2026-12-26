@@ -24,7 +24,7 @@ describe("POS Autoservicio - Initialization", () => {
         const pos = await createConnectedPos(suite);
 
         const promise = pos.initialization();
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         await sendReply(pos, ACK_BYTE);
         expect(sentMessage).toStrictEqual(buildMessage("0070"));
         await expect(promise).resolves.toBe(true);
@@ -34,7 +34,7 @@ describe("POS Autoservicio - Initialization", () => {
         const pos = await createConnectedPos(suite);
 
         const promise = pos.initializationResponse();
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         const posResponse = "1080|90|16022026|103654";
         await sendReply(pos, ACK_BYTE);
         await sendReply(pos, posResponse);
