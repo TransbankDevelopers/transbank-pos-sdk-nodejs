@@ -3,13 +3,15 @@ type CommandInfo = {
     isRepeatable: boolean;
 };
 
+const SALES_DETAIL_CODE = "0260";
+
 const commands = new Map<string, CommandInfo>([
     ["0070", { responseCode: null, isRepeatable: false }],
     ["0080", { responseCode: "1080", isRepeatable: true }],
     ["0100", { responseCode: null, isRepeatable: true }],
     ["0200", { responseCode: "0210", isRepeatable: false }],
     ["0250", { responseCode: "0260", isRepeatable: true }],
-    ["0260", { responseCode: "0261", isRepeatable: true }],
+    [SALES_DETAIL_CODE, { responseCode: "0261", isRepeatable: true }],
     ["0270", { responseCode: "0271", isRepeatable: false }],
     ["0300", { responseCode: null, isRepeatable: false }],
     ["0500", { responseCode: "0510", isRepeatable: false }],
@@ -23,11 +25,15 @@ const unknownCommand: CommandInfo = { responseCode: null, isRepeatable: false };
 export const functionCodeOf = (payload: string): string =>
     (payload.split("|")[0] ?? "").trim();
 
+const printsOnPos = (payload: string): boolean =>
+    functionCodeOf(payload) === SALES_DETAIL_CODE &&
+    payload.split("|")[1] === "0";
+
 const commandInfoOf = (payload: string): CommandInfo =>
     commands.get(functionCodeOf(payload)) ?? unknownCommand;
 
 export const isRepeatable = (payload: string): boolean =>
-    commandInfoOf(payload).isRepeatable;
+    commandInfoOf(payload).isRepeatable && !printsOnPos(payload);
 
 export const answers = (payload: string, response: string): boolean => {
     const { responseCode } = commandInfoOf(payload);
