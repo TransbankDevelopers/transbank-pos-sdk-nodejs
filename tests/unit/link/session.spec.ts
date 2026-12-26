@@ -441,6 +441,16 @@ describe("session timeouts", () => {
     });
 });
 
+describe("session timeout limits", () => {
+    it.each([1, 2 ** 31 - 1])("accepts %p", (timeout) => {
+        const config = { ...CONFIG, ackTimeoutMs: timeout };
+
+        const transport = new FakeTransport();
+
+        expect(() => new Session(transport, config)).not.toThrow();
+    });
+});
+
 describe("session debug log", () => {
     it("never includes a frame without separators", async () => {
         const { session, transport, logger } = await openSession();
