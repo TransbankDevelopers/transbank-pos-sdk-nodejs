@@ -15,6 +15,7 @@ export type ProtocolConfig = {
 
 export type SendOptions = {
     retransmitOnAckTimeout: boolean;
+    ackRetries?: number;
 };
 
 export type UnacknowledgedReason = "nack" | "ackTimeout";
@@ -74,6 +75,12 @@ export const functionCodeOf = (payload: Uint8Array): string => {
 const isCorrupt = (decoded: Decoded): boolean =>
     decoded.type === "frame" && !decoded.lrcIsValid;
 
+const assertAckRetries = (ackRetries: number): void => {
+    if (!Number.isInteger(ackRetries) || ackRetries < 0) {
+        throw new RangeError("ackRetries must be a non-negative integer.");
+    }
+};
+
 export class Protocol {
     private readonly decoder: Decoder;
 
@@ -86,10 +93,7 @@ export class Protocol {
     private hasResponseInsideFrame = false;
 
     constructor({ ackRetries, responseLrc }: ProtocolConfig) {
-        if (!Number.isInteger(ackRetries) || ackRetries < 0) {
-            throw new RangeError("ackRetries must be a non-negative integer.");
-        }
-
+        assertAckRetries(ackRetries);
         this.decoder = new Decoder(responseLrc);
         this.ackRetries = ackRetries;
     }
@@ -100,12 +104,13 @@ export class Protocol {
 
     send(
         payload: Uint8Array,
-        { retransmitOnAckTimeout }: SendOptions
+        { retransmitOnAckTimeout, ackRetries = this.ackRetries }: SendOptions
     ): Output[] {
+        assertAckRetries(ackRetries);
         const frame = encodeCommand(payload);
         this.pending = {
             frame,
-            retriesLeft: this.ackRetries,
+            retriesLeft: ackRetries,
             retransmitOnAckTimeout
         };
         this.hasFrameFromBeforeCommand = this.decoder.isReceivingFrame();

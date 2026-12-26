@@ -6,7 +6,7 @@ import type {
     Output,
     ProtocolConfig,
     ProtocolEvent,
-    SendOptions,
+    SendOptions as ProtocolSendOptions,
     TransmitPurpose
 } from "./protocol";
 import { NACK } from "./protocol/frame";
@@ -15,6 +15,10 @@ import type { Transport } from "./transport";
 export type LinkConfig = ProtocolConfig & {
     ackTimeoutMs: number;
     frameTimeoutMs: number;
+};
+
+export type SendOptions = ProtocolSendOptions & {
+    ackTimeoutMs?: number;
 };
 
 export type LinkLogger = {
@@ -82,6 +86,8 @@ export class Session {
 
     private opened = false;
 
+    private ackTimeoutMs: number;
+
     private currentCommand: symbol | null = null;
 
     private cancelAckTimer: CancelTimer | null = null;
@@ -95,6 +101,7 @@ export class Session {
     ) {
         this.transport = transport;
         this.config = config;
+        this.ackTimeoutMs = config.ackTimeoutMs;
         this.protocol = new Protocol(config);
         this.clock = clock;
         this.logger = logger;
@@ -132,6 +139,7 @@ export class Session {
         }
 
         const outputs = this.protocol.send(payload, options);
+        this.ackTimeoutMs = options.ackTimeoutMs ?? this.config.ackTimeoutMs;
         this.currentCommand = Symbol("command");
         this.apply(outputs);
     }
@@ -223,7 +231,7 @@ export class Session {
             }
 
             this.apply(outputs);
-        }, this.config.ackTimeoutMs);
+        }, this.ackTimeoutMs);
     }
 
     private armFrameTimer(): void {

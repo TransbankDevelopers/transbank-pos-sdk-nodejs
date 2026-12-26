@@ -15,6 +15,7 @@ import {
     FRAME_TIMEOUT_MS,
     CONFIG,
     NOT_REPEATABLE,
+    REPEATABLE,
     SALE,
     commandHex,
     ACK_HEX,
@@ -345,5 +346,51 @@ describe("session diagnostics", () => {
             "debug no ACK in time",
             "debug command retransmitted"
         ]);
+    });
+});
+
+describe("session ACK policy of a command", () => {
+    it("uses the timeout and the retries of the command", async () => {
+        const { session, transport, clock, events } = await openSession();
+        session.send(Buffer.from("0100"), {
+            ...REPEATABLE,
+            ackTimeoutMs: 300,
+            ackRetries: 1
+        });
+
+        clock.advance(300);
+        clock.advance(300);
+
+        const poll = commandHex("0100");
+        expect(transport.writes).toStrictEqual([poll, poll]);
+        expect(events).toStrictEqual(["unacknowledged ackTimeout"]);
+    });
+
+    it("goes back to the configured timeout with the next command", async () => {
+        const { session, transport, clock } = await openSession();
+        session.send(Buffer.from("0100"), { ...REPEATABLE, ackTimeoutMs: 300 });
+        session.finish();
+        send(session, "0800");
+
+        clock.advance(ACK_TIMEOUT_MS - 1);
+        const early = transport.writes.length;
+        clock.advance(1);
+
+        expect(early).toBe(2);
+        expect(transport.writes).toHaveLength(3);
+    });
+
+    it("rejects invalid retries without replacing the command", async () => {
+        const { session, transport } = await openSession();
+
+        const sendInvalid = (): void => {
+            session.send(Buffer.from("0100"), {
+                ...REPEATABLE,
+                ackRetries: -1
+            });
+        };
+
+        expect(sendInvalid).toThrow(RangeError);
+        expect(transport.writes).toStrictEqual([]);
     });
 });
