@@ -89,10 +89,14 @@ export const exchange = <T>(
             reject(error);
         };
 
-        const deadline = new Deadline(options, () => {
-            const state = { requiresAck, isAcknowledged };
-            fail(new ExchangeError(timeoutFailure(state)));
-        });
+        const deadline = new Deadline(
+            options,
+            () => session.receivingTimeLeftMs(),
+            () => {
+                const state = { requiresAck, isAcknowledged };
+                fail(new ExchangeError(timeoutFailure(state)));
+            }
+        );
 
         const run = (handler: () => Step<T>): void => {
             try {

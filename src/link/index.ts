@@ -158,6 +158,12 @@ export class Session {
         this.apply(outputs);
     }
 
+    receivingTimeLeftMs(): number {
+        return this.protocol.isReceivingFrame()
+            ? this.config.frameTimeoutMs
+            : 0;
+    }
+
     rawResponse(payload: Uint8Array): Uint8Array {
         return encodeResponse(this.config.responseLrc, payload);
     }

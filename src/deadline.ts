@@ -10,12 +10,19 @@ export type DeadlinePolicy = {
 export class Deadline {
     private readonly policy: DeadlinePolicy;
 
+    private readonly receivingTimeLeftMs: () => number;
+
     private readonly onExpire: () => void;
 
     private cancelTimer: () => void = () => undefined;
 
-    constructor(policy: DeadlinePolicy, onExpire: () => void) {
+    constructor(
+        policy: DeadlinePolicy,
+        receivingTimeLeftMs: () => number,
+        onExpire: () => void
+    ) {
         this.policy = policy;
+        this.receivingTimeLeftMs = receivingTimeLeftMs;
         this.onExpire = onExpire;
     }
 
@@ -29,7 +36,9 @@ export class Deadline {
             return;
         }
 
-        this.schedule(this.onExpire, timeoutMs);
+        this.schedule(() => {
+            this.waitForLastFrame();
+        }, timeoutMs);
     }
 
     extend(): void {
@@ -40,6 +49,18 @@ export class Deadline {
 
     cancel(): void {
         this.cancelTimer();
+    }
+
+    private waitForLastFrame(): void {
+        const timeLeftMs = this.receivingTimeLeftMs();
+
+        if (timeLeftMs === 0) {
+            this.onExpire();
+
+            return;
+        }
+
+        this.schedule(this.onExpire, timeLeftMs);
     }
 
     private schedule(callback: () => void, delayMs: number): void {

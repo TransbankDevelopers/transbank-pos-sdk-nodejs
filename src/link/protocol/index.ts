@@ -101,6 +101,10 @@ export class Protocol {
         return this.pending !== null;
     }
 
+    isReceivingFrame(): boolean {
+        return this.decoder.isReceivingFrame();
+    }
+
     send(
         payload: Uint8Array,
         { retransmitOnAckTimeout, ackRetries = this.ackRetries }: SendOptions
