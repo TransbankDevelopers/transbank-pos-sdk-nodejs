@@ -1,6 +1,6 @@
 import { systemClock } from "./clock";
 import type { Clock } from "./clock";
-import { Protocol, functionCodeOf } from "./protocol";
+import { Protocol, loggableCodeOf } from "./protocol";
 import type {
     IgnoredMessage,
     Output,
@@ -60,7 +60,7 @@ const describeEvent = (event: ProtocolEvent): string => {
         case "frame":
             return `frame received: ${event.payload.length} bytes`;
         case "olderFrame":
-            return `frame older than the command received: ${functionCodeOf(event.payload)}, ${event.payload.length} bytes`;
+            return `frame older than the command received: ${loggableCodeOf(event.payload)}, ${event.payload.length} bytes`;
         case "intermediate":
             return `intermediate message received: ${event.payload.length} bytes`;
     }

@@ -6,6 +6,7 @@ import type { ResponseLrc } from "./frame";
 export type { ResponseLrc } from "./frame";
 
 const INTERMEDIATE_CODE = "0900";
+const FUNCTION_CODE_LENGTH = 4;
 const FIELD_SEPARATOR = 0x7c;
 
 export type ProtocolConfig = {
@@ -63,7 +64,7 @@ const answer = (control: number): Output => ({
 
 const publish = (event: ProtocolEvent): Output => ({ type: "event", event });
 
-export const functionCodeOf = (payload: Uint8Array): string => {
+const functionCodeOf = (payload: Uint8Array): string => {
     const separator = payload.indexOf(FIELD_SEPARATOR);
     const code = separator === -1 ? payload : payload.subarray(0, separator);
 
@@ -71,6 +72,9 @@ export const functionCodeOf = (payload: Uint8Array): string => {
         .join("")
         .trim();
 };
+
+export const loggableCodeOf = (payload: Uint8Array): string =>
+    functionCodeOf(payload.subarray(0, FUNCTION_CODE_LENGTH));
 
 const isCorrupt = (decoded: Decoded): boolean =>
     decoded.type === "frame" && !decoded.lrcIsValid;
@@ -214,7 +218,7 @@ export class Protocol {
             type: "ignored",
             message: {
                 type: "frame",
-                functionCode,
+                functionCode: loggableCodeOf(decoded.payload),
                 length: decoded.payload.length
             }
         };

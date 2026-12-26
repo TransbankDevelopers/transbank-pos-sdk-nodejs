@@ -394,3 +394,28 @@ describe("session ACK policy of a command", () => {
         expect(transport.writes).toStrictEqual([]);
     });
 });
+
+describe("session debug log", () => {
+    it("never includes a frame without separators", async () => {
+        const { session, transport, logger } = await openSession();
+        const secret = "0210 00 597029414300 IM750164 1234";
+        sendAfterNextFrame(session, SALE);
+
+        transport.receive(
+            Buffer.concat([
+                buildResponseFrame("0810|00"),
+                buildResponseFrame(secret),
+                buildFrameWithInvalidLrc(secret)
+            ])
+        );
+
+        const older = logger.entries.filter((entry) =>
+            entry.startsWith("debug frame older")
+        );
+
+        expect(older).toStrictEqual([
+            "debug frame older than the command received: 0210, 34 bytes",
+            "debug frame older than the command ignored: 0210, 34 bytes"
+        ]);
+    });
+});
