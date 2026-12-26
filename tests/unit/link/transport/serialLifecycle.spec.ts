@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it } from "@jest/globals";
 import { SerialPortMock } from "serialport";
+import { TransportWriteError } from "../../../../src/link/transport";
 import { SerialTransport } from "../../../../src/link/transport/serial";
 import { track } from "../../../support/characterization";
 import { settle } from "../../../support/posSimulator";
 import {
     PORT_PATH,
     createHandlers,
+    bindingOf,
     createTransport,
     openTransport,
     failCloses,
@@ -251,6 +253,43 @@ describe("serial transport failed writes", () => {
         await settle();
 
         expect(handlers.closed).toStrictEqual(["Write error"]);
+    });
+});
+
+describe("serial transport reason of the loss", () => {
+    const openWithReasons = async () => {
+        const transport = createTransport();
+        const reasons: (Error | null)[] = [];
+
+        await transport.open({
+            onData: () => undefined,
+            onClose: (error) => {
+                reasons.push(error);
+            }
+        });
+
+        return { transport, reasons, binding: bindingOf(transport) };
+    };
+
+    it("tells that a write lost the port", async () => {
+        const { transport, reasons, binding } = await openWithReasons();
+        binding.write = () => Promise.reject(new Error("EIO"));
+
+        const writing = transport.write(Buffer.from("0100"));
+
+        await expect(writing).rejects.toThrow("EIO");
+        expect(reasons).toHaveLength(1);
+        expect(reasons[0]).toBeInstanceOf(TransportWriteError);
+        expect(reasons[0]?.message).toBe("EIO");
+    });
+
+    it("does not blame a write when a read lost the port", async () => {
+        const { reasons, binding } = await openWithReasons();
+
+        await failReads(binding, new Error("EIO"));
+
+        expect(reasons).toHaveLength(1);
+        expect(reasons[0]).not.toBeInstanceOf(TransportWriteError);
     });
 });
 

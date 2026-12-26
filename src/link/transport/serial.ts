@@ -1,4 +1,5 @@
 import { SerialPort } from "serialport";
+import { TransportWriteError } from ".";
 import type { Transport, TransportHandlers } from ".";
 
 export type SerialOptions = {
@@ -31,6 +32,8 @@ class SerialConnection {
     private readonly handlers: TransportHandlers;
 
     private readonly writeErrors = new WeakSet<Error>();
+
+    private wasLostByWrite = false;
 
     private closeWaiters: (() => void)[] = [];
 
@@ -98,6 +101,8 @@ class SerialConnection {
                 this.writeErrors.add(error);
 
                 if (this.isClosing()) {
+                    this.wasLostByWrite = true;
+
                     void this.waitForClose().then(() => {
                         reject(error);
                     });
@@ -149,7 +154,11 @@ class SerialConnection {
         this.isClosed = true;
         this.port.removeListener("data", this.handlers.onData);
         this.releaseCloseWaiters();
-        this.handlers.onClose(error);
+        this.handlers.onClose(
+            error !== null && this.wasLostByWrite
+                ? new TransportWriteError(error)
+                : error
+        );
     }
 
     private releaseCloseWaiters(): void {
