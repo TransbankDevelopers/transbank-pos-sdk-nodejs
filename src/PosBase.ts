@@ -140,16 +140,16 @@ export default class POSBase extends EventEmitter {
             await this.closePreviousConnection();
             await this.openSession(portName, baudRate);
             await this.checkConnection();
+            this.connecting = false;
+            this.currentPort = portName;
+            this.emit("port_opened", this.currentPort);
         } catch (error) {
+            this.connecting = true;
             await this.closeQuietly();
             this.connected = false;
             this.connecting = false;
             throw error;
         }
-
-        this.connecting = false;
-        this.currentPort = portName;
-        this.emit("port_opened", this.currentPort);
 
         return true;
     }
