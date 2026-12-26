@@ -85,7 +85,9 @@ const splitAt = (bytes: Buffer, sizes: number[]): Buffer[] => {
 const payloads = fc
     .uint8Array({ maxLength: 64 })
     .map((bytes) =>
-        Buffer.from(bytes.filter((byte) => byte !== ETX)).toString("latin1")
+        Buffer.from(
+            bytes.filter((byte) => byte !== STX && byte !== ETX)
+        ).toString("latin1")
     );
 
 const publishesFramesSplitAnywhere = (

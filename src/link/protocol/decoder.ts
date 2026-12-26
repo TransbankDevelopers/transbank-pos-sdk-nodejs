@@ -35,15 +35,12 @@ export class Decoder {
             case "idle":
                 return this.pushOutsideFrame(byte);
             case "payload":
-                this.pushPayload(byte);
+            case "discarding":
+                this.pushInsideFrame(byte);
 
                 return null;
             case "lrc":
                 return this.completeFrame(byte);
-            case "discarding":
-                this.state = byte === ETX ? "discardedLrc" : "discarding";
-
-                return null;
             case "discardedLrc":
                 this.reset();
 
@@ -53,7 +50,7 @@ export class Decoder {
 
     private pushOutsideFrame(byte: number): Decoded | null {
         if (byte === STX) {
-            this.state = "payload";
+            this.startFrame();
 
             return null;
         }
@@ -65,13 +62,22 @@ export class Decoder {
         return byte === NACK ? { type: "nack" } : null;
     }
 
-    private pushPayload(byte: number): void {
-        if (byte === ETX) {
-            this.state = "lrc";
+    private startFrame(): void {
+        this.payload = [];
+        this.state = "payload";
+    }
 
-            return;
+    private pushInsideFrame(byte: number): void {
+        if (byte === STX) {
+            this.startFrame();
+        } else if (byte === ETX) {
+            this.state = this.state === "payload" ? "lrc" : "discardedLrc";
+        } else if (this.state === "payload") {
+            this.pushPayload(byte);
         }
+    }
 
+    private pushPayload(byte: number): void {
         if (this.payload.length < MAX_PAYLOAD_LENGTH) {
             this.payload.push(byte);
 
@@ -84,12 +90,13 @@ export class Decoder {
 
     private completeFrame(lrc: number): Decoded {
         const payload = Uint8Array.from(this.payload);
+        const lrcIsValid = lrc === responseLrcOf(this.responseLrc, payload);
         this.reset();
 
-        return {
-            type: "frame",
-            payload,
-            lrcIsValid: lrc === responseLrcOf(this.responseLrc, payload)
-        };
+        if (!lrcIsValid && lrc === STX) {
+            this.startFrame();
+        }
+
+        return { type: "frame", payload, lrcIsValid };
     }
 }

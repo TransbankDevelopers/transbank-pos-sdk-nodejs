@@ -76,9 +76,6 @@ const functionCodeOf = (payload: Uint8Array): string => {
 export const loggableCodeOf = (payload: Uint8Array): string =>
     functionCodeOf(payload.subarray(0, FUNCTION_CODE_LENGTH));
 
-const isCorrupt = (decoded: Decoded): boolean =>
-    decoded.type === "frame" && !decoded.lrcIsValid;
-
 const assertAckRetries = (ackRetries: number): void => {
     if (!Number.isInteger(ackRetries) || ackRetries < 0) {
         throw new RangeError("ackRetries must be a non-negative integer.");
@@ -93,8 +90,6 @@ export class Protocol {
     private pending: PendingCommand | null = null;
 
     private hasFrameFromBeforeCommand = false;
-
-    private hasResponseInsideFrame = false;
 
     constructor({ ackRetries, responseLrc }: ProtocolConfig) {
         assertAckRetries(ackRetries);
@@ -118,7 +113,6 @@ export class Protocol {
             retransmitOnAckTimeout
         };
         this.hasFrameFromBeforeCommand = this.decoder.isReceivingFrame();
-        this.hasResponseInsideFrame = false;
 
         return [transmitCommand(frame), { type: "armAckTimer" }];
     }
@@ -133,10 +127,7 @@ export class Protocol {
         }
 
         if (this.decoder.isReceivingFrame()) {
-            if (
-                !this.hasFrameFromBeforeCommand ||
-                this.hasResponseInsideFrame
-            ) {
+            if (!this.hasFrameFromBeforeCommand) {
                 return [{ type: "armAckTimer" }];
             }
 
@@ -152,7 +143,7 @@ export class Protocol {
 
     frameTimedOut(): void {
         this.decoder.reset();
-        this.forgetOlderFrame();
+        this.hasFrameFromBeforeCommand = false;
     }
 
     *receive(bytes: Uint8Array): Generator<Output, void, undefined> {
@@ -162,37 +153,28 @@ export class Protocol {
             this.pending !== null && this.pending !== commandAtStart;
 
         for (const byte of bytes) {
-            const decoded = this.decoder.push(byte);
             const startedBeforeCommand = this.hasFrameFromBeforeCommand;
-            const holdsResponse = this.hasResponseInsideFrame;
+            const decoded = this.decoder.push(byte);
 
-            if (!this.decoder.isReceivingFrame()) {
-                this.forgetOlderFrame();
-            } else if (startedBeforeCommand && byte === STX) {
-                this.hasResponseInsideFrame ||= !precedesCommand();
+            if (byte === STX || !this.decoder.isReceivingFrame()) {
+                this.hasFrameFromBeforeCommand =
+                    this.decoder.isReceivingFrame() && precedesCommand();
             }
 
-            if (decoded !== null) {
-                const isOlder =
-                    precedesCommand() ||
-                    (startedBeforeCommand &&
-                        !(holdsResponse && isCorrupt(decoded)));
+            if (decoded === null) {
+                continue;
+            }
 
-                yield* isOlder
-                    ? this.answerOlder(decoded)
-                    : this.handle(decoded);
+            if (startedBeforeCommand || precedesCommand()) {
+                yield* this.answerOlder(decoded);
+            } else {
+                yield* this.handle(decoded);
             }
         }
 
         if (this.decoder.isReceivingFrame()) {
-            this.hasFrameFromBeforeCommand ||= precedesCommand();
             yield { type: "armFrameTimer" };
         }
-    }
-
-    private forgetOlderFrame(): void {
-        this.hasFrameFromBeforeCommand = false;
-        this.hasResponseInsideFrame = false;
     }
 
     private handle(decoded: Decoded): Output[] {
