@@ -1,4 +1,4 @@
-const MAX_TIMEOUT_MS = 2 ** 31 - 1;
+export const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 
 export const assertTimeout = (name: string, timeoutMs: number): void => {
     if (!(timeoutMs >= 1 && timeoutMs <= MAX_TIMEOUT_MS)) {

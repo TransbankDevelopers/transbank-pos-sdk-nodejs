@@ -9,9 +9,14 @@ import type {
     SendOptions as ProtocolSendOptions,
     TransmitPurpose
 } from "./protocol";
-import { NACK } from "./protocol/frame";
+import { NACK, encodeResponse } from "./protocol/frame";
 import { assertTimeout } from "./timeout";
+import { TransportWriteError } from "./transport";
 import type { Transport } from "./transport";
+
+export { systemClock } from "./clock";
+export type { ResponseLrc, UnacknowledgedReason } from "./protocol";
+export { MAX_TIMEOUT_MS, assertTimeout } from "./timeout";
 
 export type LinkConfig = ProtocolConfig & {
     ackTimeoutMs: number;
@@ -30,7 +35,7 @@ export type LinkLogger = {
 export type SessionEvent =
     | ProtocolEvent
     | { type: "writeFailed"; error: Error }
-    | { type: "disconnected"; error: Error | null };
+    | { type: "disconnected"; error: Error | null; isWriteError: boolean };
 
 export type SessionListener = (event: SessionEvent) => void;
 
@@ -151,6 +156,10 @@ export class Session {
         this.ackTimeoutMs = ackTimeoutMs;
         this.currentCommand = Symbol("command");
         this.apply(outputs);
+    }
+
+    rawResponse(payload: Uint8Array): Uint8Array {
+        return encodeResponse(this.config.responseLrc, payload);
     }
 
     finish(): void {
@@ -274,7 +283,11 @@ export class Session {
         this.logger.debug(
             error ? `port closed: ${error.message}` : "port closed"
         );
-        this.publish({ type: "disconnected", error });
+        this.publish({
+            type: "disconnected",
+            error,
+            isWriteError: error instanceof TransportWriteError
+        });
     }
 
     private publish(event: SessionEvent): void {

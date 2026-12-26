@@ -4,6 +4,7 @@ type CommandInfo = {
 };
 
 const SALES_DETAIL_CODE = "0260";
+const SALES_DETAIL_RESPONSE_CODE = "0261";
 
 const commands = new Map<string, CommandInfo>([
     ["0070", { responseCode: null, isRepeatable: false }],
@@ -11,7 +12,10 @@ const commands = new Map<string, CommandInfo>([
     ["0100", { responseCode: null, isRepeatable: true }],
     ["0200", { responseCode: "0210", isRepeatable: false }],
     ["0250", { responseCode: "0260", isRepeatable: true }],
-    [SALES_DETAIL_CODE, { responseCode: "0261", isRepeatable: true }],
+    [
+        SALES_DETAIL_CODE,
+        { responseCode: SALES_DETAIL_RESPONSE_CODE, isRepeatable: true }
+    ],
     ["0270", { responseCode: "0271", isRepeatable: false }],
     ["0300", { responseCode: null, isRepeatable: false }],
     ["0500", { responseCode: "0510", isRepeatable: false }],
@@ -22,7 +26,7 @@ const commands = new Map<string, CommandInfo>([
 
 const unknownCommand: CommandInfo = { responseCode: null, isRepeatable: false };
 
-export const functionCodeOf = (payload: string): string =>
+const functionCodeOf = (payload: string): string =>
     (payload.split("|")[0] ?? "").trim();
 
 const printsOnPos = (payload: string): boolean =>
@@ -40,3 +44,6 @@ export const answers = (payload: string, response: string): boolean => {
 
     return responseCode === null || responseCode === functionCodeOf(response);
 };
+
+export const isSalesDetail = (response: string): boolean =>
+    functionCodeOf(response) === SALES_DETAIL_RESPONSE_CODE;

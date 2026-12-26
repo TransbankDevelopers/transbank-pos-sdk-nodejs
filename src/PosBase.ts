@@ -1,20 +1,17 @@
 import { EventEmitter } from "node:events";
-import { answers, functionCodeOf, isRepeatable } from "./commands";
-import { ExchangeError, exchange } from "./exchange";
-import type { ExchangeFailure, ExchangeHandlers, Step } from "./exchange";
-import { Session } from "./link";
-import type { SessionEvent } from "./link";
-import { encodeResponse } from "./link/protocol/frame";
-import type { ResponseLrc } from "./link/protocol/frame";
-import { assertTimeout } from "./link/timeout";
-import { SerialTransport, listSerialPorts } from "./link/transport/serial";
-import type { SerialPortInfo } from "./link/transport/serial";
+import { requestAck, requestResponse } from "./client";
+import type { ResponseListeners } from "./client";
+import { ExchangeError } from "./exchange";
+import type { ExchangeFailure, ExchangePolicy } from "./exchange";
+import { assertTimeout } from "./link";
+import type { ResponseLrc, Session, SessionEvent } from "./link";
+import { createSerialSession, listSerialPorts } from "./link/serial";
+import type { SerialPortInfo } from "./link/serial";
 import responseMessages from "./responseCodes";
 import { normalizeEmptyField, parseNumber } from "./helpers/fieldParser";
 
 const ACK = 0x06;
 const FRAME_TIMEOUT_MS = 2000;
-const FUNCTION_CODE_SALES_DETAIL_RESPONSE = "0261";
 const SUCCESSFUL_RESPONSE_CODE = 0;
 
 export type PortInfo = SerialPortInfo;
@@ -46,14 +43,6 @@ export type SendCallback = {
         data: Buffer
     ): boolean | void;
 }["bivarianceHack"];
-
-type ResponseHandlers<T> = Omit<ExchangeHandlers<T>, "onRelease">;
-
-const ignore: { type: "ignore" } = { type: "ignore" };
-
-const done = <T>(value: T): Step<T> => ({ type: "done", value });
-
-const textOf = (payload: Uint8Array): string => Buffer.from(payload).toString();
 
 export type DebugLogger = {
     log: (...args: unknown[]) => void;
@@ -152,6 +141,8 @@ export default class POSBase extends EventEmitter {
             await this.openSession(portName, baudRate);
             await this.checkConnection();
         } catch (error) {
+            await this.closeQuietly();
+            this.connected = false;
             this.connecting = false;
             throw error;
         }
@@ -189,8 +180,8 @@ export default class POSBase extends EventEmitter {
             this.debug(message);
         };
 
-        const session = new Session(
-            new SerialTransport({ path, baudRate }),
+        const session = createSerialSession(
+            { path, baudRate },
             {
                 ackTimeoutMs: this.ackTimeout,
                 ackRetries: this.ackRetries,
@@ -218,14 +209,10 @@ export default class POSBase extends EventEmitter {
         this.connected = true;
     }
 
-    private async checkConnection(): Promise<void> {
-        try {
-            await this.sendForAck("0100", true);
-        } catch (error) {
-            await this.closeQuietly();
-            this.connected = false;
-            throw error;
-        }
+    private checkConnection(): Promise<true> {
+        return this.transmit("0100", (session) =>
+            requestAck(session, "0100", this.policy(true))
+        );
     }
 
     private handleSessionEvent(event: SessionEvent): void {
@@ -296,120 +283,71 @@ export default class POSBase extends EventEmitter {
         waitResponse = true,
         callback: SendCallback | null = null
     ): Promise<string | true> {
-        return waitResponse
-            ? this.sendForResponse(payload, callback)
-            : this.sendForAck(payload, false);
+        if (!waitResponse) {
+            return this.transmit(payload, (session) =>
+                requestAck(session, payload, this.policy(false))
+            );
+        }
+
+        return this.transmit(payload, (session) =>
+            requestResponse(
+                session,
+                payload,
+                this.policy(false),
+                this.listenersOf(callback)
+            )
+        );
     }
 
-    private sendForAck(payload: string, requiresAck: boolean): Promise<true> {
-        return this.transmit<true>(payload, requiresAck, {
-            onAck: () => done(true),
-            onFrame: () => ignore,
-            onIntermediate: () => undefined
-        });
+    private policy(requiresAck: boolean): ExchangePolicy {
+        assertTimeout("POS", this.posTimeout);
+
+        return {
+            timeoutMs: this.posTimeout,
+            ackTimeoutMs: this.ackTimeout,
+            ackRetries: this.ackRetries,
+            requiresAck
+        };
     }
 
-    private sendForResponse(
-        payload: string,
-        callback: SendCallback | null
-    ): Promise<string> {
-        let isAcknowledged = false;
+    private listenersOf(callback: SendCallback | null): ResponseListeners {
+        if (typeof callback !== "function") {
+            return { onIntermediate: () => undefined, onSalesDetail: null };
+        }
 
-        return this.transmit<string>(payload, false, {
-            onAck: () => {
-                isAcknowledged = true;
+        return {
+            onIntermediate: ({ text, raw }) => {
+                const response = this.intermediateResponse(text);
 
-                return ignore;
+                if (response.responseCode !== null) {
+                    callback(response, raw);
+                }
             },
-            onFrame: (frame) => {
-                const response = textOf(frame);
-
-                const isDetail =
-                    functionCodeOf(response) ===
-                    FUNCTION_CODE_SALES_DETAIL_RESPONSE;
-
-                if (
-                    !answers(payload, response) ||
-                    (isDetail && !isAcknowledged)
-                ) {
-                    return ignore;
-                }
-
-                if (isDetail && typeof callback === "function") {
-                    const isFinished = Boolean(
-                        callback(response, this.rawFrame(frame))
-                    );
-
-                    return isFinished ? done(response) : { type: "continue" };
-                }
-
-                return done(response);
-            },
-            onIntermediate: (frame) => {
-                const response = this.intermediateResponse(textOf(frame));
-
-                if (
-                    response.responseCode !== null &&
-                    typeof callback === "function"
-                ) {
-                    callback(response, this.rawFrame(frame));
-                }
-            }
-        });
-    }
-
-    private rawFrame(payload: Uint8Array): Buffer {
-        return Buffer.from(encodeResponse(this.responseLrc, payload));
+            onSalesDetail: ({ text, raw }) => Boolean(callback(text, raw))
+        };
     }
 
     private async transmit<T>(
         payload: string,
-        requiresAck: boolean,
-        handlers: ResponseHandlers<T>
+        request: (session: Session) => Promise<T>
     ): Promise<T> {
-        const rejection = this.sendRejection(payload);
-
-        if (rejection !== null) {
-            throw rejection;
-        }
-
-        const { session } = this;
-
-        if (session === null) {
-            throw this.notConnectedError(payload);
-        }
-
-        assertTimeout("POS", this.posTimeout);
-        this.waiting = true;
+        const session = this.sessionFor(payload);
         this.debug(`Sending message: ${payload}`);
+        this.waiting = true;
 
         try {
-            return await exchange(
-                session,
-                {
-                    payload: Buffer.from(payload, "latin1"),
-                    timeoutMs: this.posTimeout,
-                    ackTimeoutMs: this.ackTimeout,
-                    ackRetries: this.ackRetries,
-                    isRepeatable: isRepeatable(payload),
-                    requiresAck
-                },
-                {
-                    ...handlers,
-                    onRelease: () => {
-                        this.waiting = false;
-                    }
-                }
-            );
+            return await request(session);
         } catch (error) {
-            this.debug("Error sending message", error);
-
-            throw error instanceof ExchangeError
-                ? new Error(this.failureMessage(error.failure), {
-                      cause: error
-                  })
-                : error;
+            throw this.publicError(error);
+        } finally {
+            this.waiting = false;
         }
+    }
+
+    private publicError(error: unknown): unknown {
+        return error instanceof ExchangeError
+            ? new Error(this.failureMessage(error.failure), { cause: error })
+            : error;
     }
 
     private failureMessage(failure: ExchangeFailure): string {
@@ -429,24 +367,20 @@ export default class POSBase extends EventEmitter {
         }
     }
 
-    private notConnectedError(payload: string): Error {
-        return new Error(
-            "You have to connect to a POS to send this message: " + payload
-        );
-    }
-
-    private sendRejection(payload: string): Error | null {
-        if (!this.connected) {
-            return this.notConnectedError(payload);
+    private sessionFor(payload: string): Session {
+        if (!this.connected || this.session === null) {
+            throw new Error(
+                "You have to connect to a POS to send this message: " + payload
+            );
         }
 
         if (this.waiting) {
-            return new Error(
+            throw new Error(
                 "Another message was already sent and it is still waiting for a response from the POS"
             );
         }
 
-        return null;
+        return this.session;
     }
 
     getResponseMessage(response: number | null): string | null {

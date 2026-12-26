@@ -1,7 +1,6 @@
-import type { Session, SessionEvent } from "./link";
-import { systemClock } from "./link/clock";
-import type { UnacknowledgedReason } from "./link/protocol";
-import { TransportWriteError } from "./link/transport";
+import { Deadline } from "./deadline";
+import type { DeadlinePolicy } from "./deadline";
+import type { Session, SessionEvent, UnacknowledgedReason } from "./link";
 
 export type Step<T> =
     { type: "ignore" } | { type: "continue" } | { type: "done"; value: T };
@@ -10,16 +9,17 @@ export type ExchangeHandlers<T> = {
     onAck: () => Step<T>;
     onFrame: (payload: Uint8Array) => Step<T>;
     onIntermediate: (payload: Uint8Array) => void;
-    onRelease: () => void;
 };
 
-export type ExchangeOptions = {
-    payload: Uint8Array;
-    timeoutMs: number;
+export type ExchangePolicy = DeadlinePolicy & {
     ackTimeoutMs: number;
     ackRetries: number;
-    isRepeatable: boolean;
     requiresAck: boolean;
+};
+
+export type ExchangeOptions = ExchangePolicy & {
+    payload: Uint8Array;
+    isRepeatable: boolean;
 };
 
 export type ExchangeFailure =
@@ -38,17 +38,6 @@ export class ExchangeError extends Error {
 
 type ExchangeState = { requiresAck: boolean; isAcknowledged: boolean };
 
-const closingFailure = (
-    error: Error | null,
-    isAcknowledged: boolean
-): ExchangeFailure => ({
-    reason:
-        error instanceof TransportWriteError && !isAcknowledged
-            ? "writeFailed"
-            : "disconnected",
-    error
-});
-
 const failureOf = (
     event: SessionEvent,
     { requiresAck, isAcknowledged }: ExchangeState
@@ -61,7 +50,13 @@ const failureOf = (
         case "writeFailed":
             return { reason: "writeFailed", error: event.error };
         case "disconnected":
-            return closingFailure(event.error, isAcknowledged);
+            return {
+                reason:
+                    event.isWriteError && !isAcknowledged
+                        ? "writeFailed"
+                        : "disconnected",
+                error: event.error
+            };
         case "ack":
         case "frame":
         case "olderFrame":
@@ -72,18 +67,17 @@ const failureOf = (
 
 export const exchange = <T>(
     session: Session,
-    { payload, timeoutMs, isRepeatable, requiresAck, ...ack }: ExchangeOptions,
+    options: ExchangeOptions,
     handlers: ExchangeHandlers<T>
 ): Promise<T> =>
     new Promise((resolve, reject) => {
+        const { requiresAck } = options;
         let isAcknowledged = false;
-        let cancelTimeout: () => void = () => undefined;
 
         const release = (): void => {
-            cancelTimeout();
+            deadline.cancel();
             unsubscribe();
             session.finish();
-            handlers.onRelease();
         };
 
         const fail = (error: unknown): void => {
@@ -91,13 +85,9 @@ export const exchange = <T>(
             reject(error);
         };
 
-        const armTimeout = (): void => {
-            cancelTimeout();
-
-            cancelTimeout = systemClock.schedule(() => {
-                fail(new ExchangeError({ reason: "timeout", isAcknowledged }));
-            }, timeoutMs);
-        };
+        const deadline = new Deadline(options, () => {
+            fail(new ExchangeError({ reason: "timeout", isAcknowledged }));
+        });
 
         const run = (handler: () => Step<T>): void => {
             try {
@@ -107,7 +97,7 @@ export const exchange = <T>(
                     release();
                     resolve(step.value);
                 } else if (step.type === "continue") {
-                    armTimeout();
+                    deadline.extend();
                 }
             } catch (error) {
                 fail(error);
@@ -126,18 +116,19 @@ export const exchange = <T>(
                 run(() => handlers.onFrame(event.payload));
             } else if (event.type === "intermediate") {
                 isAcknowledged = true;
-                armTimeout();
+                deadline.extend();
                 handlers.onIntermediate(event.payload);
             }
         });
 
-        armTimeout();
-
         try {
-            session.send(payload, {
-                retransmitOnAckTimeout: isRepeatable,
-                ...ack
+            session.send(options.payload, {
+                retransmitOnAckTimeout: options.isRepeatable,
+                ackTimeoutMs: options.ackTimeoutMs,
+                ackRetries: options.ackRetries
             });
+
+            deadline.start();
         } catch (error) {
             fail(error);
         }
