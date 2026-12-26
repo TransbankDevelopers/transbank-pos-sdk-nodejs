@@ -218,3 +218,24 @@ describe("POSBase connection without an answer", () => {
         expect(pos.isConnected()).toBe(false);
     });
 });
+
+describe("POSBase invalid timeouts", () => {
+    it.each(["posTimeout", "ackTimeout"] as const)(
+        "rejects the command with an invalid %s and accepts the next one",
+        async (property) => {
+            const { pos, sim } = await connectAutoservicio();
+            const valid = pos[property];
+            pos[property] = Number.NaN;
+
+            await expect(pos.poll()).rejects.toThrow(RangeError);
+            await sim.assertNoMoreWrites();
+            pos[property] = valid;
+            const poll = track(pos.poll());
+            await sim.expectCommand("0100");
+            await sim.sendAck();
+
+            await expect(poll).resolves.toBe(true);
+            await finish(pos, sim);
+        }
+    );
+});

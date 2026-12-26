@@ -6,6 +6,7 @@ import { Session } from "./link";
 import type { SessionEvent } from "./link";
 import { encodeResponse } from "./link/protocol/frame";
 import type { ResponseLrc } from "./link/protocol/frame";
+import { assertTimeout } from "./link/timeout";
 import { SerialTransport, listSerialPorts } from "./link/transport/serial";
 import type { SerialPortInfo } from "./link/transport/serial";
 import responseMessages from "./responseCodes";
@@ -188,24 +189,24 @@ export default class POSBase extends EventEmitter {
             this.debug(message);
         };
 
+        const session = new Session(
+            new SerialTransport({ path, baudRate }),
+            {
+                ackTimeoutMs: this.ackTimeout,
+                ackRetries: this.ackRetries,
+                frameTimeoutMs: FRAME_TIMEOUT_MS,
+                responseLrc: this.responseLrc
+            },
+            { logger: { debug: log, trace: log } }
+        );
+
+        this.session = session;
+
+        this.unsubscribe = session.subscribe((event) => {
+            this.handleSessionEvent(event);
+        });
+
         try {
-            const session = new Session(
-                new SerialTransport({ path, baudRate }),
-                {
-                    ackTimeoutMs: this.ackTimeout,
-                    ackRetries: this.ackRetries,
-                    frameTimeoutMs: FRAME_TIMEOUT_MS,
-                    responseLrc: this.responseLrc
-                },
-                { logger: { debug: log, trace: log } }
-            );
-
-            this.session = session;
-
-            this.unsubscribe = session.subscribe((event) => {
-                this.handleSessionEvent(event);
-            });
-
             await session.open();
         } catch (error) {
             this.debug("Error opening port", error);
@@ -378,6 +379,7 @@ export default class POSBase extends EventEmitter {
             throw this.notConnectedError(payload);
         }
 
+        assertTimeout("POS", this.posTimeout);
         this.waiting = true;
         this.debug(`Sending message: ${payload}`);
 

@@ -411,6 +411,36 @@ describe("session command waiting for its ACK", () => {
     });
 });
 
+describe("session timeouts", () => {
+    const invalid = [Number.NaN, 0, -1, 2 ** 31, Number.POSITIVE_INFINITY];
+
+    it.each(invalid)("rejects %p in the configuration", (timeout) => {
+        const transport = new FakeTransport();
+
+        expect(
+            () => new Session(transport, { ...CONFIG, ackTimeoutMs: timeout })
+        ).toThrow(RangeError);
+        expect(
+            () => new Session(transport, { ...CONFIG, frameTimeoutMs: timeout })
+        ).toThrow(RangeError);
+    });
+
+    it.each(invalid)("rejects %p as the ACK timeout", async (timeout) => {
+        const { session, transport, clock } = await openSession();
+
+        const sendInvalid = (): void => {
+            session.send(Buffer.from("0100"), {
+                ...REPEATABLE,
+                ackTimeoutMs: timeout
+            });
+        };
+
+        expect(sendInvalid).toThrow(RangeError);
+        expect(transport.writes).toStrictEqual([]);
+        expect(clock.pendingTimers()).toBe(0);
+    });
+});
+
 describe("session debug log", () => {
     it("never includes a frame without separators", async () => {
         const { session, transport, logger } = await openSession();

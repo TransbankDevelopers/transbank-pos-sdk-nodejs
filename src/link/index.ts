@@ -10,6 +10,7 @@ import type {
     TransmitPurpose
 } from "./protocol";
 import { NACK } from "./protocol/frame";
+import { assertTimeout } from "./timeout";
 import type { Transport } from "./transport";
 
 export type LinkConfig = ProtocolConfig & {
@@ -99,6 +100,8 @@ export class Session {
         config: LinkConfig,
         { clock = systemClock, logger = silentLogger }: SessionDependencies = {}
     ) {
+        assertTimeout("ACK", config.ackTimeoutMs);
+        assertTimeout("frame", config.frameTimeoutMs);
         this.transport = transport;
         this.config = config;
         this.ackTimeoutMs = config.ackTimeoutMs;
@@ -142,8 +145,10 @@ export class Session {
             throw new Error("Another command is waiting for its ACK.");
         }
 
+        const ackTimeoutMs = options.ackTimeoutMs ?? this.config.ackTimeoutMs;
+        assertTimeout("ACK", ackTimeoutMs);
         const outputs = this.protocol.send(payload, options);
-        this.ackTimeoutMs = options.ackTimeoutMs ?? this.config.ackTimeoutMs;
+        this.ackTimeoutMs = ackTimeoutMs;
         this.currentCommand = Symbol("command");
         this.apply(outputs);
     }
