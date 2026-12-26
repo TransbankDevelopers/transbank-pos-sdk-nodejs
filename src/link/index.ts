@@ -138,6 +138,10 @@ export class Session {
             throw new Error("The session is not open.");
         }
 
+        if (this.protocol.isAwaitingAck()) {
+            throw new Error("Another command is waiting for its ACK.");
+        }
+
         const outputs = this.protocol.send(payload, options);
         this.ackTimeoutMs = options.ackTimeoutMs ?? this.config.ackTimeoutMs;
         this.currentCommand = Symbol("command");

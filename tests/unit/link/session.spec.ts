@@ -395,6 +395,22 @@ describe("session ACK policy of a command", () => {
     });
 });
 
+describe("session command waiting for its ACK", () => {
+    it("rejects another command and keeps the first one", async () => {
+        const { session, transport } = await openSession();
+        send(session, SALE, NOT_REPEATABLE);
+
+        const sendAnother = (): void => {
+            send(session, "0200|2000|2|0|0", NOT_REPEATABLE);
+        };
+
+        expect(sendAnother).toThrow("Another command is waiting for its ACK.");
+        transport.receive(Uint8Array.of(NACK));
+        const sale = commandHex(SALE);
+        expect(transport.writes).toStrictEqual([sale, sale]);
+    });
+});
+
 describe("session debug log", () => {
     it("never includes a frame without separators", async () => {
         const { session, transport, logger } = await openSession();
