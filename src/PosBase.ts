@@ -332,10 +332,11 @@ export default class POSBase extends EventEmitter {
         request: (session: Session) => Promise<T>
     ): Promise<T> {
         const session = this.sessionFor(payload);
-        this.debug(`Sending message: ${payload}`);
         this.waiting = true;
 
         try {
+            this.debug(`Sending message: ${payload}`);
+
             return await request(session);
         } catch (error) {
             throw this.publicError(error);
@@ -367,7 +368,11 @@ export default class POSBase extends EventEmitter {
         }
     }
 
-    private sessionFor(payload: string): Session {
+    private sessionFor(payload: unknown): Session {
+        if (typeof payload !== "string") {
+            throw new TypeError("The message for the POS must be a string.");
+        }
+
         if (!this.connected || this.session === null) {
             throw new Error(
                 "You have to connect to a POS to send this message: " + payload
