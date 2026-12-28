@@ -65,7 +65,7 @@ const describeEvent = (event: ProtocolEvent): string => {
         case "unacknowledged":
             return `command not acknowledged: ${event.reason}`;
         case "frame":
-            return `frame received: ${event.payload.length} bytes`;
+            return `frame received: ${loggableCodeOf(event.payload)}, ${event.payload.length} bytes`;
         case "olderFrame":
             return `frame older than the command received: ${loggableCodeOf(event.payload)}, ${event.payload.length} bytes`;
         case "intermediate":

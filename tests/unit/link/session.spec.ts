@@ -452,6 +452,14 @@ describe("session timeout limits", () => {
 });
 
 describe("session debug log", () => {
+    it("tells the function code of each frame", async () => {
+        const { transport, logger } = await openSession();
+
+        transport.receive(buildResponseFrame("0810|00"));
+
+        expect(logger.entries).toContain("debug frame received: 0810, 7 bytes");
+    });
+
     it("never includes a frame without separators", async () => {
         const { session, transport, logger } = await openSession();
         const secret = "0210 00 597029414300 IM750164 1234";
