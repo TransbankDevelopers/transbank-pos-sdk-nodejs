@@ -5,15 +5,18 @@ import { responseCodeOf } from "../../../src/response/responseCode";
 import { voucherOf } from "../../../src/response/voucher";
 
 describe("response code", () => {
-    it.each([
-        [0, "Aprobado"],
-        [90, "Inicialización Exitosa"]
-    ])("%p is a success", (value, message) => {
-        expect(responseCodeOf(value)).toStrictEqual({
-            value,
-            message,
+    it("0 is a success", () => {
+        expect(responseCodeOf(0)).toStrictEqual({
+            value: 0,
+            message: "Aprobado",
             isSuccess: true
         });
+    });
+
+    it("90 is a success only when the command expects it", () => {
+        expect(responseCodeOf(90).isSuccess).toBe(false);
+        expect(responseCodeOf(90, 90).isSuccess).toBe(true);
+        expect(responseCodeOf(0, 90).isSuccess).toBe(false);
     });
 
     it.each([1, 11, 26, 54, 91, 99, 255])("%p is not a success", (value) => {
@@ -69,7 +72,9 @@ describe("response installments", () => {
     it.each(["0210|03||3334", "0210||3|3334", "0210|3|3|", "0210"])(
         "is missing in %p",
         (payload) => {
-            expect(installmentsOf(new Fields(payload), 1)).toBeNull();
+            const fields = new Fields(payload);
+
+            expect(installmentsOf(fields, 1)).toBeNull();
         }
     );
 });
