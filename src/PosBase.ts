@@ -7,7 +7,7 @@ import { assertAckRetries, assertTimeout } from "./link";
 import type { ResponseLrc, Session, SessionEvent } from "./link";
 import { createSerialSession, listSerialPorts } from "./link/serial";
 import type { SerialPortInfo } from "./link/serial";
-import responseMessages from "./responseCodes";
+import responseMessages from "./response/messages";
 import { normalizeEmptyField, parseNumber } from "./helpers/fieldParser";
 
 const ACK = 0x06;

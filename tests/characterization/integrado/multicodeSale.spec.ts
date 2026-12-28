@@ -141,7 +141,7 @@ describe("Integrado characterization - multi code sale - cancelled and credit re
         expect(response.responseCode).toBe(7);
         expect(response.success).toBe(false);
         expect(response.responseMessage).toBe(
-            "Transacción Cancelada desde el POS"
+            "Transacción cancelada desde el POS"
         );
         expect(response.commerceCode).toBeNull();
         expect(response.terminalId).toBeNull();

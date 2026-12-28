@@ -98,7 +98,7 @@ describe("Integrado characterization - load keys - responses", () => {
 
         const response = await loadKeys;
         expect(response.success).toBe(false);
-        expect(response.responseMessage).toBe("Debe Cargar Llaves");
+        expect(response.responseMessage).toBe("Debe cargar llaves");
     });
 
     it.failing(

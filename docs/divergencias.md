@@ -97,7 +97,6 @@ Los tests verifican el valor que devuelve hoy el SDK JS. Estas diferencias se re
 | `last4Digits` | texto (`"0123"`) | número: pierde los ceros a la izquierda |
 | Fecha contable o fecha real inválida (`00-00-00`, `000000`, `abc`) | fecha marcada como inválida, con el texto original | texto sin validar, indistinguible de una fecha válida |
 | Voucher de largo no múltiplo de 40 | sin líneas, texto original conservado | `printingField` con la última línea corta |
-| Código 91 | `Inicialización Fallida` | `responseMessage: null` (no está en `responseCodes.js`) |
 
 ### Forma
 
@@ -113,7 +112,6 @@ Los tests verifican el valor que devuelve hoy el SDK JS. Estas diferencias se re
 | Close de Autoservicio sin voucher | sin voucher | `printingField: undefined` si falta el campo, `null` si viene vacío |
 | Nombres | `raw`, `operationNumber`, `transactionCount`, `totalAmount`, `installmentsCount` | `rawResponse`, `operationId`, `txCount`, `txTotal`, `installmentsNumber` |
 | Texto legible de la respuesta | `Function: 0210`, `Response code:0`, … | no existe |
-| Mayúsculas de `responseMessage` | `Debe cargar llaves`, `Transacción cancelada desde el POS`, `Host no responde`, `Inicialización Exitosa` | `Debe Cargar Llaves`, `Transacción Cancelada desde el POS`, `Host no Responde`, `Inicialización exitosa` (y otros: códigos 4, 21, 70) |
 
 ## Pruebas con un POS real
 

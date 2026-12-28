@@ -117,7 +117,7 @@ describe("Autoservicio characterization - load keys - response parsing", () => {
 
         const response = await loadKeys;
         expect(response.success).toBe(false);
-        expect(response.responseMessage).toBe("Debe Cargar Llaves");
+        expect(response.responseMessage).toBe("Debe cargar llaves");
     });
 
     it("returns null for missing fields", async () => {

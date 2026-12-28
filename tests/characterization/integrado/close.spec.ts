@@ -46,7 +46,7 @@ describe("Integrado characterization - close batch", () => {
 
         expect(response.responseCode).toBe(2);
         expect(response.success).toBe(false);
-        expect(response.responseMessage).toBe("Host no Responde");
+        expect(response.responseMessage).toBe("Host no responde");
     });
 
     it("waits for a slow response", async () => {

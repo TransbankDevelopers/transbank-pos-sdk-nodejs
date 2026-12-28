@@ -27,7 +27,7 @@ describe("Autoservicio characterization - initialization response", () => {
             responseCode: 90,
             transactionDate: "03022026",
             transactionTime: "111543",
-            responseMessage: "Inicialización exitosa",
+            responseMessage: "Inicialización Exitosa",
             success: true,
             rawResponse: APPROVED_RESPONSE
         });
@@ -49,7 +49,7 @@ describe("Autoservicio characterization - initialization response", () => {
         );
 
         expect(response.success).toBe(false);
-        expect(response.responseMessage).toBeNull();
+        expect(response.responseMessage).toBe("Inicialización Fallida");
     });
 
     it("keeps an invalid real date", async () => {
