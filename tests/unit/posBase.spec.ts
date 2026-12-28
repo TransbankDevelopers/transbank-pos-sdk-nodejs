@@ -148,7 +148,7 @@ describe("POSBase connection state", () => {
         expect(connecting.state.settled).toBe(true);
         expect(connecting.state.error).toHaveProperty(
             "message",
-            "ACK has not been received in 1000 ms."
+            "ACK has not been received in 4000 ms."
         );
         expect(pos.connecting).toBe(false);
     });

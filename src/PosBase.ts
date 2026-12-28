@@ -354,7 +354,7 @@ export default class POSBase extends EventEmitter {
     private failureMessage(failure: ExchangeFailure): string {
         switch (failure.reason) {
             case "ackTimeout":
-                return `ACK has not been received in ${this.ackTimeout} ms.`;
+                return `ACK has not been received in ${this.ackTimeout * (this.ackRetries + 1)} ms.`;
             case "nack":
                 return "The POS did not accept the message.";
             case "writeFailed":
