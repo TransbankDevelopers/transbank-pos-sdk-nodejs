@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
+import { inspect } from "node:util";
 import { MalformedResponseError, PosError } from "../../../src/errors";
 import { parseIntermediate, parseLoadKeys } from "../../../src/response";
 
@@ -32,13 +33,14 @@ describe("load keys response", () => {
         }
     );
 
-    it("keeps the payload out of the error message", () => {
+    it("keeps the payload out of the printed error", () => {
         const error = new MalformedResponseError("0810|XX|597029414300");
 
         expect(error).toBeInstanceOf(PosError);
         expect(error.name).toBe("MalformedResponseError");
-        expect(error.payload).toBe("0810|XX|597029414300");
-        expect(error.message).not.toContain("597029414300");
+        expect(error.raw).toBe("0810|XX|597029414300");
+        expect(inspect(error)).not.toContain("597029414300");
+        expect(JSON.stringify(error)).not.toContain("597029414300");
     });
 });
 
