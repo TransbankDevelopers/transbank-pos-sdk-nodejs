@@ -5,10 +5,12 @@ import type { Session, SessionEvent, UnacknowledgedReason } from "./link";
 export type Step<T> =
     { type: "ignore" } | { type: "continue" } | { type: "done"; value: T };
 
+export type ReceivedFrame = { payload: Uint8Array; raw: Uint8Array };
+
 export type ExchangeHandlers<T> = {
     onAck: () => Step<T>;
-    onFrame: (payload: Uint8Array) => Step<T>;
-    onIntermediate: (payload: Uint8Array) => void;
+    onFrame: (frame: ReceivedFrame) => Step<T>;
+    onIntermediate: (frame: ReceivedFrame) => void;
 };
 
 export type ExchangePolicy = DeadlinePolicy;
@@ -122,11 +124,11 @@ export const exchange = <T>(
                 isAcknowledged = true;
                 run(handlers.onAck);
             } else if (event.type === "frame") {
-                run(() => handlers.onFrame(event.payload));
+                run(() => handlers.onFrame(event));
             } else if (event.type === "intermediate") {
                 isAcknowledged = true;
                 deadline.extend();
-                handlers.onIntermediate(event.payload);
+                handlers.onIntermediate(event);
             }
         });
 

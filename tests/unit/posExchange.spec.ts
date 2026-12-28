@@ -108,6 +108,28 @@ describe("POSBase intermediate callback", () => {
         await finish(pos, sim);
     });
 
+    it("receives the bytes sent by the POS when the LRC is invalid", async () => {
+        const { pos, sim } = await connectAutoservicio();
+        const invalid = buildFrameWithInvalidLrc("0900|78");
+        const frames: Buffer[] = [];
+
+        const pending = track(
+            pos.send("0200|1000|123456|0|1", true, (_response, frame) => {
+                frames.push(frame);
+            })
+        );
+
+        await sim.expectCommand("0200|1000|123456|0|1");
+        await sim.sendAck();
+        await sim.sendBytes(invalid);
+        await sim.sendResponse("0210|00");
+        await sim.expectAck();
+        await pending;
+
+        expect(frames).toStrictEqual([invalid]);
+        await finish(pos, sim);
+    });
+
     it("restarts the command timeout with each message", async () => {
         const { pos, sim } = await connectAutoservicio();
         pos.posTimeout = TIMEOUT_MS;

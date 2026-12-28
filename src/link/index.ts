@@ -9,7 +9,7 @@ import type {
     SendOptions as ProtocolSendOptions,
     TransmitPurpose
 } from "./protocol";
-import { NACK, encodeResponse } from "./protocol/frame";
+import { NACK } from "./protocol/frame";
 import { assertTimeout } from "./timeout";
 import { TransportWriteError } from "./transport";
 import type { Transport } from "./transport";
@@ -163,10 +163,6 @@ export class Session {
         return this.protocol.isReceivingFrame()
             ? this.config.frameTimeoutMs
             : 0;
-    }
-
-    rawResponse(payload: Uint8Array): Uint8Array {
-        return encodeResponse(this.config.responseLrc, payload);
     }
 
     finish(): void {

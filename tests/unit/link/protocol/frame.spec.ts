@@ -2,15 +2,10 @@ import { describe, expect, it } from "@jest/globals";
 import fc from "fast-check";
 import {
     encodeCommand,
-    encodeResponse,
     responseLrcOf,
     xorOf
 } from "../../../../src/link/protocol/frame";
-import {
-    buildCommandFrame,
-    buildIntegradoResponseFrame,
-    buildResponseFrame
-} from "../../../support/frames";
+import { buildCommandFrame } from "../../../support/frames";
 
 const LOAD_KEYS = Buffer.from("0810|00");
 
@@ -52,18 +47,6 @@ describe("large command frame", () => {
 
         expect(frame).toHaveLength(payload.length + 3);
         expect([...frame.subarray(-3)]).toStrictEqual([0x41, 0x03, 0x03]);
-    });
-});
-
-describe("response frame", () => {
-    it("matches the reference frame of each model", () => {
-        const withStx = encodeResponse("includesStx", LOAD_KEYS);
-        const withoutStx = encodeResponse("excludesStx", LOAD_KEYS);
-
-        expect([...withStx]).toStrictEqual([...buildResponseFrame("0810|00")]);
-        expect([...withoutStx]).toStrictEqual([
-            ...buildIntegradoResponseFrame("0810|00")
-        ]);
     });
 });
 

@@ -1,6 +1,6 @@
 import { answers, isRepeatable, isSalesDetail } from "./commands";
 import { exchange } from "./exchange";
-import type { ExchangePolicy, Step } from "./exchange";
+import type { ExchangePolicy, ReceivedFrame, Step } from "./exchange";
 import type { Session } from "./link";
 
 export type ResponseMessage = {
@@ -17,7 +17,10 @@ const ignore: { type: "ignore" } = { type: "ignore" };
 
 const done = <T>(value: T): Step<T> => ({ type: "done", value });
 
-const textOf = (payload: Uint8Array): string => Buffer.from(payload).toString();
+const messageOf = ({ payload, raw }: ReceivedFrame): ResponseMessage => ({
+    text: Buffer.from(payload).toString(),
+    raw: Buffer.from(raw)
+});
 
 const optionsOf = (command: string, policy: ExchangePolicy) => ({
     ...policy,
@@ -45,19 +48,14 @@ export const requestResponse = (
     const { onSalesDetail } = listeners;
     let isAcknowledged = false;
 
-    const messageOf = (payload: Uint8Array): ResponseMessage => ({
-        text: textOf(payload),
-        raw: Buffer.from(session.rawResponse(payload))
-    });
-
     return exchange<string>(session, optionsOf(command, policy), {
         onAck: () => {
             isAcknowledged = true;
 
             return ignore;
         },
-        onFrame: (payload) => {
-            const message = messageOf(payload);
+        onFrame: (frame) => {
+            const message = messageOf(frame);
             const isDetail = isSalesDetail(message.text);
 
             if (
@@ -72,8 +70,8 @@ export const requestResponse = (
 
             return isFinished ? done(message.text) : { type: "continue" };
         },
-        onIntermediate: (payload) => {
-            listeners.onIntermediate(messageOf(payload));
+        onIntermediate: (frame) => {
+            listeners.onIntermediate(messageOf(frame));
         }
     });
 };

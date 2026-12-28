@@ -50,14 +50,25 @@ const sendNack = transmit("answer", Uint8Array.of(NACK));
 
 const ackEvent: Output = { type: "event", event: { type: "ack" } };
 
-const frameEvent = (payload: string): Output => ({
+const frameEvent = (payload: string, build = buildResponseFrame): Output => ({
     type: "event",
-    event: { type: "frame", payload: bytesOf(payload) }
+    event: {
+        type: "frame",
+        payload: bytesOf(payload),
+        raw: Uint8Array.from(build(payload))
+    }
 });
 
-const intermediateEvent = (payload: string): Output => ({
+const intermediateEvent = (
+    payload: string,
+    build = buildResponseFrame
+): Output => ({
     type: "event",
-    event: { type: "intermediate", payload: bytesOf(payload) }
+    event: {
+        type: "intermediate",
+        payload: bytesOf(payload),
+        raw: Uint8Array.from(build(payload))
+    }
 });
 
 const armFrameTimer: Output = { type: "armFrameTimer" };
@@ -114,7 +125,8 @@ const publishesFramesSplitAnywhere = (
                             type: "frame",
                             payload: Uint8Array.from(
                                 Buffer.from(payload, "latin1")
-                            )
+                            ),
+                            raw: Uint8Array.from(build(payload))
                         }
                     }
                 ])
@@ -314,7 +326,10 @@ describe("protocol frames", () => {
         const valid = receive(protocol, buildIntegradoResponseFrame("0810"));
         const invalid = receive(protocol, buildResponseFrame("0810"));
 
-        expect(valid).toStrictEqual([sendAck, frameEvent("0810")]);
+        expect(valid).toStrictEqual([
+            sendAck,
+            frameEvent("0810", buildIntegradoResponseFrame)
+        ]);
         expect(invalid).toStrictEqual([sendNack]);
     });
 
@@ -530,7 +545,11 @@ describe("protocol stray STX", () => {
             sendAck,
             {
                 type: "event",
-                event: { type: "olderFrame", payload: bytesOf(LATE_PAYLOAD) }
+                event: {
+                    type: "olderFrame",
+                    payload: bytesOf(LATE_PAYLOAD),
+                    raw: Uint8Array.from(late)
+                }
             }
         ]);
     });
@@ -551,7 +570,9 @@ describe("protocol intermediate messages", () => {
 
         const outputs = receive(createProtocol(), frame);
 
-        expect(outputs).toStrictEqual([intermediateEvent("0900|80")]);
+        expect(outputs).toStrictEqual([
+            intermediateEvent("0900|80", buildFrameWithInvalidLrc)
+        ]);
     });
 
     it("recognizes the function code with spaces around it", () => {

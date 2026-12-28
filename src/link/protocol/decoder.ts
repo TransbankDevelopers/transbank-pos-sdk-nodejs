@@ -6,7 +6,12 @@ const MAX_PAYLOAD_LENGTH = 64 * 1024;
 export type Decoded =
     | { type: "ack" }
     | { type: "nack" }
-    | { type: "frame"; payload: Uint8Array; lrcIsValid: boolean };
+    | {
+          type: "frame";
+          payload: Uint8Array;
+          raw: Uint8Array;
+          lrcIsValid: boolean;
+      };
 
 type State = "idle" | "payload" | "lrc" | "discarding" | "discardedLrc";
 
@@ -97,6 +102,11 @@ export class Decoder {
             this.startFrame();
         }
 
-        return { type: "frame", payload, lrcIsValid };
+        return {
+            type: "frame",
+            payload,
+            raw: Uint8Array.from([STX, ...payload, ETX, lrc]),
+            lrcIsValid
+        };
     }
 }
