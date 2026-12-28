@@ -147,6 +147,26 @@ describe("POSBase intermediate callback", () => {
         await expect(sale).rejects.toThrow("in 5 seconds");
     });
 
+    it("completes the sale when the callback throws", async () => {
+        const { pos, sim } = await connectAutoservicio();
+
+        const sale = track(
+            pos.sale(1000, "123456", true, false, () => {
+                throw new Error("Callback error");
+            })
+        );
+
+        await sim.expectCommand("0200|1000|123456|0|1");
+        await sim.sendAck();
+        const intermediate = sim.sendResponse("0900|78");
+        await expect(intermediate).rejects.toThrow("Callback error");
+        await sim.sendResponse("0210|00");
+        await sim.expectAck();
+
+        await expect(sale).resolves.toMatchObject({ success: true });
+        await finish(pos, sim);
+    });
+
     it("rejects the detail when its callback throws", async () => {
         const { pos, sim } = await connectIntegrado();
         const failure = new Error("Callback error");
