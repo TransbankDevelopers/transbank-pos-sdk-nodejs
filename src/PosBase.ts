@@ -1,6 +1,7 @@
 import { EventEmitter } from "node:events";
 import { requestAck, requestResponse } from "./client";
 import type { ResponseListeners } from "./client";
+import { messageOf } from "./commands";
 import { ExchangeError } from "./exchange";
 import type { ExchangeFailure, ExchangePolicy } from "./exchange";
 import { assertAckRetries, assertTimeout } from "./link";
@@ -212,7 +213,7 @@ export default class POSBase extends EventEmitter {
 
     private checkConnection(policy: ExchangePolicy): Promise<true> {
         return this.transmit("0100", (session) =>
-            requestAck(session, "0100", policy)
+            requestAck(session, messageOf("0100"), policy)
         );
     }
 
@@ -287,14 +288,14 @@ export default class POSBase extends EventEmitter {
     ): Promise<string | true> {
         if (!waitResponse) {
             return this.transmit(payload, (session) =>
-                requestAck(session, payload, this.policy(false))
+                requestAck(session, messageOf(payload), this.policy(false))
             );
         }
 
         return this.transmit(payload, (session) =>
             requestResponse(
                 session,
-                payload,
+                messageOf(payload),
                 this.policy(false),
                 this.listenersOf(callback)
             )

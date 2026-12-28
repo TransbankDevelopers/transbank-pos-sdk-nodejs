@@ -1,3 +1,5 @@
+import type { RequestMessage } from "./client";
+
 type CommandInfo = {
     responseCode: string | null;
     isRepeatable: boolean;
@@ -36,14 +38,12 @@ const mayPrintOnPos = (payload: string): boolean =>
 const commandInfoOf = (payload: string): CommandInfo =>
     commands.get(functionCodeOf(payload)) ?? unknownCommand;
 
-export const isRepeatable = (payload: string): boolean =>
-    commandInfoOf(payload).isRepeatable && !mayPrintOnPos(payload);
+export const messageOf = (payload: string): RequestMessage => {
+    const { responseCode, isRepeatable } = commandInfoOf(payload);
 
-export const answers = (payload: string, response: string): boolean => {
-    const { responseCode } = commandInfoOf(payload);
-
-    return responseCode === null || responseCode === functionCodeOf(response);
+    return {
+        payload,
+        responseCode,
+        isRepeatable: isRepeatable && !mayPrintOnPos(payload)
+    };
 };
-
-export const isSalesDetail = (response: string): boolean =>
-    functionCodeOf(response) === SALES_DETAIL_RESPONSE_CODE;
