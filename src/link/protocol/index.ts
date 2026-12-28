@@ -133,10 +133,17 @@ export class Protocol {
             this.frameTimedOut();
         }
 
-        return this.pending.retransmitOnAckTimeout &&
-            this.pending.retriesLeft > 0
-            ? this.retransmit(this.pending)
-            : [publish({ type: "unacknowledged", reason: "ackTimeout" })];
+        const { retransmitOnAckTimeout, retriesLeft } = this.pending;
+
+        if (retransmitOnAckTimeout && retriesLeft > 0) {
+            return this.retransmit(this.pending);
+        }
+
+        if (!retransmitOnAckTimeout) {
+            this.pending = null;
+        }
+
+        return [publish({ type: "unacknowledged", reason: "ackTimeout" })];
     }
 
     frameTimedOut(): void {

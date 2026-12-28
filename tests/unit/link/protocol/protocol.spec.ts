@@ -259,7 +259,7 @@ describe("protocol retransmissions", () => {
         expect(protocol.ackTimedOut()).toStrictEqual([
             unacknowledged("ackTimeout")
         ]);
-        expect(protocol.isAwaitingAck()).toBe(true);
+        expect(protocol.isAwaitingAck()).toBe(false);
     });
 
     it("retransmits a non repeatable command on NACK", () => {
