@@ -1,11 +1,9 @@
-import { afterEach, beforeEach, jest } from "@jest/globals";
-import { SerialPortMock } from "serialport";
 import Transbank from "../../src/index";
+import { PORT_PATH, setupFakePort } from "./fakePort";
 import { forgetOpenedPort } from "./openedPorts";
 import { MODEL, PosSimulator, settle } from "./posSimulator";
 import type { AnyPos, Model } from "./posSimulator";
 
-export const PORT_PATH = "/dev/mock-pos";
 export const DEFAULT_COMMAND_TIMEOUT_MS = 150000;
 
 export type TrackedState<T> = {
@@ -51,25 +49,10 @@ const closePos = async (pos: AnyPos): Promise<void> => {
 export function setupCharacterization() {
     const opened: AnyPos[] = [];
 
-    beforeEach(() => {
-        jest.useFakeTimers({
-            doNotFake: ["nextTick", "setImmediate", "queueMicrotask"]
-        });
-        SerialPortMock.binding.reset();
-        forgetOpenedPort();
-        SerialPortMock.binding.createPort(PORT_PATH, {
-            echo: false,
-            record: true
-        });
-    });
-
-    afterEach(async () => {
+    setupFakePort(async () => {
         for (const pos of opened.splice(0).reverse()) {
             await closePos(pos);
         }
-
-        jest.clearAllTimers();
-        jest.useRealTimers();
     });
 
     const open = async <T extends AnyPos>(pos: T, model: Model) => {
