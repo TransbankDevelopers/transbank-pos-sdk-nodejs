@@ -18,7 +18,7 @@ const ignore: { type: "ignore" } = { type: "ignore" };
 const done = <T>(value: T): Step<T> => ({ type: "done", value });
 
 const messageOf = ({ payload, raw }: ReceivedFrame): ResponseMessage => ({
-    text: Buffer.from(payload).toString(),
+    text: Buffer.from(payload).toString("latin1"),
     raw: Buffer.from(raw)
 });
 
