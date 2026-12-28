@@ -239,3 +239,34 @@ describe("POSBase invalid timeouts", () => {
         }
     );
 });
+
+describe("POSBase invalid configuration", () => {
+    it.each([
+        ["posTimeout", 0],
+        ["ackTimeout", Number.NaN],
+        ["ackRetries", -1]
+    ] as const)("autoconnect rejects %s = %p", async (property, value) => {
+        const pos = new Transbank.POSAutoservicio();
+        let searches = 0;
+        pos[property] = value;
+
+        pos.listPorts = () => {
+            searches += 1;
+
+            return Promise.resolve([]);
+        };
+
+        await expect(pos.autoconnect()).rejects.toThrow(RangeError);
+        expect(searches).toBe(0);
+    });
+
+    it("keeps the connection when connect has an invalid timeout", async () => {
+        const { pos } = await connectAutoservicio();
+        pos.ackTimeout = 0;
+
+        await expect(pos.connect(PORT_PATH)).rejects.toThrow(RangeError);
+
+        expect(pos.isConnected()).toBe(true);
+        expect(pos.connecting).toBe(false);
+    });
+});

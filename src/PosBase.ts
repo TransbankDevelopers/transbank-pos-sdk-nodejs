@@ -3,7 +3,7 @@ import { requestAck, requestResponse } from "./client";
 import type { ResponseListeners } from "./client";
 import { ExchangeError } from "./exchange";
 import type { ExchangeFailure, ExchangePolicy } from "./exchange";
-import { assertTimeout } from "./link";
+import { assertAckRetries, assertTimeout } from "./link";
 import type { ResponseLrc, Session, SessionEvent } from "./link";
 import { createSerialSession, listSerialPorts } from "./link/serial";
 import type { SerialPortInfo } from "./link/serial";
@@ -134,12 +134,13 @@ export default class POSBase extends EventEmitter {
             throw new Error("A port name is required to connect to the POS.");
         }
 
+        const policy = this.policy(true);
         this.connecting = true;
 
         try {
             await this.closePreviousConnection();
             await this.openSession(portName, baudRate);
-            await this.checkConnection();
+            await this.checkConnection(policy);
             this.connecting = false;
             this.currentPort = portName;
             this.emit("port_opened", this.currentPort);
@@ -209,9 +210,9 @@ export default class POSBase extends EventEmitter {
         this.connected = true;
     }
 
-    private checkConnection(): Promise<true> {
+    private checkConnection(policy: ExchangePolicy): Promise<true> {
         return this.transmit("0100", (session) =>
-            requestAck(session, "0100", this.policy(true))
+            requestAck(session, "0100", policy)
         );
     }
 
@@ -240,6 +241,7 @@ export default class POSBase extends EventEmitter {
             return false;
         }
 
+        this.policy(true);
         const ports = await this.listPorts();
 
         for (const port of ports) {
@@ -301,6 +303,8 @@ export default class POSBase extends EventEmitter {
 
     private policy(requiresAck: boolean): ExchangePolicy {
         assertTimeout("POS", this.posTimeout);
+        assertTimeout("ACK", this.ackTimeout);
+        assertAckRetries(this.ackRetries);
 
         return {
             timeoutMs: this.posTimeout,

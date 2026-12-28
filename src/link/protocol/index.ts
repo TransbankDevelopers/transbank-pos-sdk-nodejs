@@ -2,6 +2,7 @@ import { Decoder } from "./decoder";
 import type { Decoded } from "./decoder";
 import { ACK, NACK, STX, encodeCommand } from "./frame";
 import type { ResponseLrc } from "./frame";
+import { assertAckRetries } from "./retries";
 
 export type { ResponseLrc } from "./frame";
 
@@ -75,12 +76,6 @@ const functionCodeOf = (payload: Uint8Array): string => {
 
 export const loggableCodeOf = (payload: Uint8Array): string =>
     functionCodeOf(payload.subarray(0, FUNCTION_CODE_LENGTH));
-
-const assertAckRetries = (ackRetries: number): void => {
-    if (!Number.isInteger(ackRetries) || ackRetries < 0) {
-        throw new RangeError("ackRetries must be a non-negative integer.");
-    }
-};
 
 export class Protocol {
     private readonly decoder: Decoder;

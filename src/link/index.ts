@@ -16,6 +16,7 @@ import type { Transport } from "./transport";
 
 export { systemClock } from "./clock";
 export type { ResponseLrc, UnacknowledgedReason } from "./protocol";
+export { assertAckRetries } from "./protocol/retries";
 export { MAX_TIMEOUT_MS, assertTimeout } from "./timeout";
 
 export type LinkConfig = ProtocolConfig & {
