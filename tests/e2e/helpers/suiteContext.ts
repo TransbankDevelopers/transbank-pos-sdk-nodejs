@@ -1,6 +1,7 @@
 import { afterEach, beforeEach } from "@jest/globals";
 import Transbank from "../../../src/index";
 import { SerialPortMock } from "serialport";
+import { forgetOpenedPort } from "../../support/openedPorts";
 import type { AnyPos } from "../../support/posSimulator";
 import { PORT_PATH, cleanupPos } from "./mockPos";
 
@@ -15,6 +16,7 @@ export function setupSuiteContext(): SuiteContext {
     beforeEach(() => {
         pos = null;
         SerialPortMock.binding.reset();
+        forgetOpenedPort();
         SerialPortMock.binding.createPort(PORT_PATH, {
             echo: false,
             record: true

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, jest } from "@jest/globals";
 import { SerialPortMock } from "serialport";
 import Transbank from "../../src/index";
+import { forgetOpenedPort } from "./openedPorts";
 import { MODEL, PosSimulator, settle } from "./posSimulator";
 import type { AnyPos, Model } from "./posSimulator";
 
@@ -45,10 +46,6 @@ const closePos = async (pos: AnyPos): Promise<void> => {
     if (pos.isConnected()) {
         await pos.disconnect();
     }
-
-    pos.raw_parser()?.removeAllListeners();
-    pos.raw_parser()?.destroy();
-    pos.raw_serial_port()?.removeAllListeners();
 };
 
 export function setupCharacterization() {
@@ -59,6 +56,7 @@ export function setupCharacterization() {
             doNotFake: ["nextTick", "setImmediate", "queueMicrotask"]
         });
         SerialPortMock.binding.reset();
+        forgetOpenedPort();
         SerialPortMock.binding.createPort(PORT_PATH, {
             echo: false,
             record: true
@@ -76,7 +74,8 @@ export function setupCharacterization() {
 
     const open = async <T extends AnyPos>(pos: T, model: Model) => {
         opened.push(pos);
-        const sim = new PosSimulator(pos, model);
+        forgetOpenedPort();
+        const sim = new PosSimulator(model);
         const connecting = track(pos.connect(PORT_PATH));
         await sim.expectCommand("0100");
         await sim.sendAck();

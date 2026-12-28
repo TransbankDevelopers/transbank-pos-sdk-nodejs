@@ -89,22 +89,19 @@ describe("Integrado characterization - refund - protocol", () => {
         }
     );
 
-    it.failing(
-        "sends NACK and keeps waiting when the response LRC is invalid",
-        async () => {
-            const { sim, pending } = await startRefund(142, "1200|142|");
+    it("sends NACK and keeps waiting when the response LRC is invalid", async () => {
+        const { sim, pending } = await startRefund(142, "1200|142|");
 
-            await sim.sendAck();
-            await sim.sendBytes(buildFrameWithInvalidLrc(CREDIT_APPROVED));
-            await sim.expectNack();
-            await sim.sendResponse(CREDIT_APPROVED);
-            await sim.expectAck();
+        await sim.sendAck();
+        await sim.sendBytes(buildFrameWithInvalidLrc(CREDIT_APPROVED));
+        await sim.expectNack();
+        await sim.sendResponse(CREDIT_APPROVED);
+        await sim.expectAck();
 
-            expect((await pending).success).toBe(true);
-        }
-    );
+        expect((await pending).success).toBe(true);
+    });
 
-    it.failing("is not retransmitted without ACK", async () => {
+    it("is not retransmitted without ACK", async () => {
         const { pos, sim } = await connectIntegrado();
         pos.posTimeout = NOT_RETRANSMITTED_TIMEOUT_MS;
 

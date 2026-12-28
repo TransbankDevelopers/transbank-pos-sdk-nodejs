@@ -90,22 +90,19 @@ describe("Integrado characterization - totals - protocol", () => {
         }
     );
 
-    it.failing(
-        "sends NACK and keeps waiting when the response LRC is invalid",
-        async () => {
-            const { sim, pending } = await startTotals();
+    it("sends NACK and keeps waiting when the response LRC is invalid", async () => {
+        const { sim, pending } = await startTotals();
 
-            await sim.sendAck();
-            await sim.sendBytes(buildFrameWithInvalidLrc(WITH_SALES));
-            await sim.expectNack();
-            await sim.sendResponse(WITH_SALES);
-            await sim.expectAck();
+        await sim.sendAck();
+        await sim.sendBytes(buildFrameWithInvalidLrc(WITH_SALES));
+        await sim.expectNack();
+        await sim.sendResponse(WITH_SALES);
+        await sim.expectAck();
 
-            expect((await pending).txCount).toBe(2);
-        }
-    );
+        expect((await pending).txCount).toBe(2);
+    });
 
-    it.failing("is retransmitted when the POS does not ACK", async () => {
+    it("is retransmitted when the POS does not ACK", async () => {
         const { sim, pending } = await startTotals();
 
         await sim.elapse(ACK_TIMEOUT_MS);

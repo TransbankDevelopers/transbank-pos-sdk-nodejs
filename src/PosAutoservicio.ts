@@ -18,6 +18,8 @@ type Amount = number | string;
 type CommerceCode = number | string | null;
 
 export default class POSAutoservicio extends POSBase {
+    protected override readonly responseLrc = "includesStx";
+
     getBooleanFlag(value: unknown): "1" | "0" {
         const enabled = Boolean(value);
 

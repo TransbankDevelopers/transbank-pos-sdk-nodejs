@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 import { setupCharacterization, track } from "../support/characterization";
-import type { AnyPos } from "../support/posSimulator";
+import { lastOpenedPort } from "../support/openedPorts";
 
 const PORT_PATH = "/dev/mock-pos";
 const LOAD_KEYS_APPROVED = "0810|00|597029414300|IM750164";
@@ -10,25 +10,14 @@ const WRITE_FAILED = "Failed to send message to POS.";
 const { connectAutoservicio, connectIntegrado, disconnect, finish } =
     setupCharacterization();
 
-const failNextWrite = (pos: AnyPos): void => {
-    const port = pos.raw_serial_port();
+const failWrites = (): void => {
+    const port = lastOpenedPort();
 
     if (!port) {
-        throw new Error("The POS did not create a serial port");
+        throw new Error("The POS did not open a serial port");
     }
 
-    const write = port.write.bind(port);
-
-    port.write = (...args: unknown[]) => {
-        port.write = write;
-        const callback = args.at(-1);
-
-        if (typeof callback === "function") {
-            Reflect.apply(callback, port, [new Error("Write error")]);
-        }
-
-        return true;
-    };
+    port.write = () => Promise.reject(new Error("Write error"));
 };
 
 describe("POSBase port events", () => {
@@ -88,23 +77,37 @@ describe("POSBase command in progress", () => {
 });
 
 describe("POSBase write errors", () => {
-    it("rejects the command", async () => {
+    it("rejects the command and reports the lost port", async () => {
         const { pos } = await connectAutoservicio();
-        failNextWrite(pos);
+        let closed = 0;
+
+        pos.on("port_closed", () => {
+            closed += 1;
+        });
+
+        failWrites();
 
         await expect(pos.poll()).rejects.toThrow(WRITE_FAILED);
+        expect(closed).toBe(1);
+        expect(pos.isConnected()).toBe(false);
     });
 
-    it.failing("accepts a new command right after the failure", async () => {
+    it("accepts a new command after connecting again", async () => {
         const { pos, sim } = await connectAutoservicio();
-        failNextWrite(pos);
+        failWrites();
         await expect(pos.poll()).rejects.toThrow(WRITE_FAILED);
 
+        const connecting = track(pos.connect(PORT_PATH));
+        await sim.restart();
+        await sim.expectCommand("0100");
+        await sim.sendAck();
+        await connecting;
         const retry = track(pos.poll());
         await sim.expectCommand("0100");
         await sim.sendAck();
 
         await expect(retry).resolves.toBe(true);
+        await finish(pos, sim);
     });
 });
 

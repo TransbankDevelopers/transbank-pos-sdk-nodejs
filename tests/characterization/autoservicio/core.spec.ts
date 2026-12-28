@@ -24,51 +24,41 @@ describe("Autoservicio characterization - core", () => {
         await sim.assertNoMoreWrites();
     });
 
-    it.failing(
-        "poll fails with timeout after 150 seconds without ACK",
-        async () => {
-            const { pos, sim } = await connectAutoservicio();
+    it("poll fails with timeout after 150 seconds without ACK", async () => {
+        const { pos, sim } = await connectAutoservicio();
 
-            const poll = track(pos.poll());
-            await sim.expectCommand("0100");
-            await sim.elapse(DEFAULT_COMMAND_TIMEOUT_MS - 1);
-            expect(poll.state.settled).toBe(false);
-            await sim.elapse(1);
+        const poll = track(pos.poll());
+        await sim.expectCommand("0100");
+        await sim.elapse(DEFAULT_COMMAND_TIMEOUT_MS - 1);
+        expect(poll.state.settled).toBe(false);
+        await sim.elapse(1);
 
-            await expect(poll).rejects.toThrow();
-        }
-    );
+        await expect(poll).rejects.toThrow();
+    });
 
-    it.failing(
-        "poll fails with the configured timeout without ACK",
-        async () => {
-            const { pos, sim } = await connectAutoservicio();
-            pos.posTimeout = CONFIGURED_TIMEOUT_MS;
+    it("poll fails with the configured timeout without ACK", async () => {
+        const { pos, sim } = await connectAutoservicio();
+        pos.posTimeout = CONFIGURED_TIMEOUT_MS;
 
-            const poll = track(pos.poll());
-            await sim.expectCommand("0100");
-            await sim.elapse(CONFIGURED_TIMEOUT_MS - 1);
-            expect(poll.state.settled).toBe(false);
-            await sim.elapse(1);
+        const poll = track(pos.poll());
+        await sim.expectCommand("0100");
+        await sim.elapse(CONFIGURED_TIMEOUT_MS - 1);
+        expect(poll.state.settled).toBe(false);
+        await sim.elapse(1);
 
-            await expect(poll).rejects.toThrow();
-        }
-    );
+        await expect(poll).rejects.toThrow();
+    });
 
-    it.failing(
-        "poll fails right away when the connection closes before ACK",
-        async () => {
-            const { pos, sim } = await connectAutoservicio();
+    it("poll fails right away when the connection closes before ACK", async () => {
+        const { pos, sim } = await connectAutoservicio();
 
-            const poll = track(pos.poll());
-            await sim.expectCommand("0100");
-            await (await sim.binding()).close();
-            await sim.elapse(0);
+        const poll = track(pos.poll());
+        await sim.expectCommand("0100");
+        await sim.loseConnection();
 
-            expect(poll.state.settled).toBe(true);
-            await expect(poll).rejects.toThrow();
-        }
-    );
+        expect(poll.state.settled).toBe(true);
+        await expect(poll).rejects.toThrow();
+    });
 
     it("initialization sends the expected command and completes on ACK", async () => {
         const { pos, sim } = await connectAutoservicio();
@@ -82,20 +72,17 @@ describe("Autoservicio characterization - core", () => {
         await sim.assertNoMoreWrites();
     });
 
-    it.failing(
-        "initialization fails with timeout after 150 seconds without ACK",
-        async () => {
-            const { pos, sim } = await connectAutoservicio();
+    it("initialization fails with timeout after 150 seconds without ACK", async () => {
+        const { pos, sim } = await connectAutoservicio();
 
-            const initialization = track(pos.initialization());
-            await sim.expectCommand("0070");
-            await sim.elapse(DEFAULT_COMMAND_TIMEOUT_MS - 1);
-            expect(initialization.state.settled).toBe(false);
-            await sim.elapse(1);
+        const initialization = track(pos.initialization());
+        await sim.expectCommand("0070");
+        await sim.elapse(DEFAULT_COMMAND_TIMEOUT_MS - 1);
+        expect(initialization.state.settled).toBe(false);
+        await sim.elapse(1);
 
-            await expect(initialization).rejects.toThrow();
-        }
-    );
+        await expect(initialization).rejects.toThrow();
+    });
 });
 
 describe("Autoservicio characterization - link", () => {
@@ -111,18 +98,15 @@ describe("Autoservicio characterization - link", () => {
         await sim.assertNoMoreWrites();
     });
 
-    it.failing(
-        "nacks invalid frames without a command in progress",
-        async () => {
-            const { pos, sim } = await connectAutoservicio();
+    it("nacks invalid frames without a command in progress", async () => {
+        const { pos, sim } = await connectAutoservicio();
 
-            await sim.sendBytes(buildFrameWithInvalidLrc(RESPONSE));
-            await sim.expectNack();
+        await sim.sendBytes(buildFrameWithInvalidLrc(RESPONSE));
+        await sim.expectNack();
 
-            await disconnect(pos);
-            await sim.assertNoMoreWrites();
-        }
-    );
+        await disconnect(pos);
+        await sim.assertNoMoreWrites();
+    });
 
     it("disconnect releases the port before returning", async () => {
         const { pos, sim } = await connectAutoservicio();

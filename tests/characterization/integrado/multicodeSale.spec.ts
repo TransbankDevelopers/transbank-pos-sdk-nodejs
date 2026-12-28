@@ -250,7 +250,7 @@ describe("Integrado characterization - multi code sale - validation", () => {
 });
 
 describe("Integrado characterization - multi code sale - protocol", () => {
-    it.failing("is not retransmitted without ACK", async () => {
+    it("is not retransmitted without ACK", async () => {
         const { pos, sim } = await connectIntegrado();
         pos.posTimeout = NOT_RETRANSMITTED_TIMEOUT_MS;
 

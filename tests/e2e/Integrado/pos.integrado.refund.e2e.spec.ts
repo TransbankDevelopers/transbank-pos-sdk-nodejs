@@ -23,7 +23,7 @@ describe("POS Integrado - Refund", () => {
     it("parse denied debit refund", async () => {
         const pos = await createConnectedPos(suite);
         const refundPromise = pos.refund(143);
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         const posResponse = "1210|21|597029414300|IT750050||143||";
         await sendReply(pos, ACK_BYTE);
         await sendReply(pos, posResponse);
@@ -45,7 +45,7 @@ describe("POS Integrado - Refund", () => {
     it("parse approved credit refund", async () => {
         const pos = await createConnectedPos(suite);
         const refundPromise = pos.refund(142);
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         const posResponse = "1210|00|597029414300|IT750050|162529|000142||";
         await sendReply(pos, ACK_BYTE);
         await sendReply(pos, posResponse);

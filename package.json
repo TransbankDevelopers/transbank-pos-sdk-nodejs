@@ -39,7 +39,6 @@
   ],
   "license": "BSD-3-Clause",
   "dependencies": {
-    "@serialport/parser-inter-byte-timeout": "13.0.0",
     "serialport": "13.0.0"
   },
   "devDependencies": {

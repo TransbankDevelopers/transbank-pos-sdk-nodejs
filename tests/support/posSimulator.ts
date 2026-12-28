@@ -1,5 +1,4 @@
 import { expect, jest } from "@jest/globals";
-import { SerialPortMock } from "serialport";
 import type Transbank from "../../src/index";
 import {
     ACK,
@@ -9,6 +8,8 @@ import {
     buildIntegradoResponseFrame,
     buildFrameWithInvalidLrc
 } from "./frames";
+import { lastOpenedPort } from "./openedPorts";
+import type { MockBinding } from "./openedPorts";
 
 export type AnyPos = Transbank.POSIntegrado | Transbank.POSAutoservicio;
 
@@ -18,8 +19,6 @@ export const MODEL = {
 } as const;
 
 export type Model = (typeof MODEL)[keyof typeof MODEL];
-
-export type MockBinding = NonNullable<SerialPortMock["port"]>;
 
 export const INTER_BYTE_GAP_MS = 100;
 const MAX_TURNS = 500;
@@ -35,30 +34,21 @@ export const settle = async (turns = 20): Promise<void> => {
     }
 };
 
-export const findBinding = (pos: AnyPos): MockBinding | undefined => {
-    const serialPort: unknown = pos.raw_serial_port();
-
-    return serialPort instanceof SerialPortMock ? serialPort.port : undefined;
-};
-
 const hex = (bytes: Buffer): string[] =>
     [...bytes].map((byte) => `0x${byte.toString(16).padStart(2, "0")}`);
 
 export class PosSimulator {
     cursor = 0;
 
-    private readonly pos: AnyPos;
-
     private readonly model: Model;
 
-    constructor(pos: AnyPos, model: Model) {
-        this.pos = pos;
+    constructor(model: Model) {
         this.model = model;
     }
 
     async binding(): Promise<MockBinding> {
         for (let turn = 0; turn < MAX_TURNS; turn++) {
-            const binding = findBinding(this.pos);
+            const binding = lastOpenedPort();
 
             if (binding) {
                 return binding;
@@ -128,6 +118,12 @@ export class PosSimulator {
         const binding = await this.binding();
         binding.emitData(Buffer.from(bytes));
         await this.elapse(INTER_BYTE_GAP_MS);
+    }
+
+    async loseConnection(): Promise<void> {
+        const binding = await this.binding();
+        binding.read = () => Promise.reject(new Error("Port lost"));
+        await this.sendBytes(Buffer.from([0]));
     }
 
     async elapse(ms: number): Promise<void> {

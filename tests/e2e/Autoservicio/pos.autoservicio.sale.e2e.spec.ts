@@ -48,7 +48,7 @@ describe("POS Autoservicio - Debit sale transaction", () => {
         const pos = await createConnectedPos(suite);
 
         const salePromise = pos.sale(1000, "123456", false, true);
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         await sendReply(pos, ACK_BYTE);
         await sendReply(pos, saleDebitWithVoucherResponsePayload);
         const response = await salePromise;
@@ -90,7 +90,7 @@ describe("POS Autoservicio - Debit sale transaction", () => {
         const pos = await createConnectedPos(suite);
 
         const salePromise = pos.sale(1000, "123456");
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         await sendReply(pos, ACK_BYTE);
         await sendReply(pos, saleDebitWithoutVoucherResponsePayload);
         const response = await salePromise;
@@ -130,7 +130,7 @@ describe("POS Autoservicio - Credit sale transaction", () => {
         const pos = await createConnectedPos(suite);
 
         const salePromise = pos.sale(1000, "123456", false, true);
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         await sendReply(pos, ACK_BYTE);
         await sendReply(pos, saleCreditWithVoucherResponsePayload);
         const response = await salePromise;
@@ -174,7 +174,7 @@ describe("POS Autoservicio - Credit sale transaction", () => {
         const pos = await createConnectedPos(suite);
 
         const salePromise = pos.sale(10000, "123456");
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         await sendReply(pos, ACK_BYTE);
         await sendReply(pos, saleCreditWithoutVoucherResponsePayload);
         const response = await salePromise;

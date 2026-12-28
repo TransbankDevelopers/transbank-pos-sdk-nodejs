@@ -116,28 +116,25 @@ describe("Autoservicio characterization - last sale - vouchers", () => {
         expect(response.installmentsTypeDescription).toBeNull();
     });
 
-    it.failing(
-        "parses the approved credit response with a fragmented voucher",
-        async () => {
-            const payload = `0260|00|597029414300|IM750164|123456|575354|10000|6590|34|CR|||VI|17032026|115006|${lastSaleCreditVoucher}|03|03|3334|CUOTAS SIN INTERES`;
-            const frame = buildResponseFrame(payload);
-            const { pos, sim } = await connectAutoservicio();
+    it("parses the approved credit response with a fragmented voucher", async () => {
+        const payload = `0260|00|597029414300|IM750164|123456|575354|10000|6590|34|CR|||VI|17032026|115006|${lastSaleCreditVoucher}|03|03|3334|CUOTAS SIN INTERES`;
+        const frame = buildResponseFrame(payload);
+        const { pos, sim } = await connectAutoservicio();
 
-            const pending = track(pos.getLastSale(true));
-            await sim.expectCommand("0250|1");
-            await sim.sendAck();
-            await sim.sendFragmented(frame, 200);
+        const pending = track(pos.getLastSale(true));
+        await sim.expectCommand("0250|1");
+        await sim.sendAck();
+        await sim.sendFragmented(frame, 200);
 
-            const response = await pending;
-            expect(response.authorizationCode).toBe("575354");
-            expect(response.accountingDate).toBeNull();
-            expect(response.realDate).toBe("17032026");
-            expect(response.realTime).toBe("115006");
-            expectCreditInstallmentsVoucher(response);
-            await disconnect(pos);
-            await sim.assertNoMoreWrites();
-        }
-    );
+        const response = await pending;
+        expect(response.authorizationCode).toBe("575354");
+        expect(response.accountingDate).toBeNull();
+        expect(response.realDate).toBe("17032026");
+        expect(response.realTime).toBe("115006");
+        expectCreditInstallmentsVoucher(response);
+        await disconnect(pos);
+        await sim.assertNoMoreWrites();
+    });
 
     it("parses the approved credit response without voucher", async () => {
         const response = await lastSale(

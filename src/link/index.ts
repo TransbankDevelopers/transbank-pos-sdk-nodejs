@@ -1,20 +1,31 @@
 import { systemClock } from "./clock";
 import type { Clock } from "./clock";
-import { Protocol, functionCodeOf } from "./protocol";
+import { Protocol, loggableCodeOf } from "./protocol";
 import type {
     IgnoredMessage,
     Output,
     ProtocolConfig,
     ProtocolEvent,
-    SendOptions,
+    SendOptions as ProtocolSendOptions,
     TransmitPurpose
 } from "./protocol";
 import { NACK } from "./protocol/frame";
+import { assertTimeout } from "./timeout";
+import { TransportWriteError } from "./transport";
 import type { Transport } from "./transport";
+
+export { systemClock } from "./clock";
+export type { ResponseLrc, UnacknowledgedReason } from "./protocol";
+export { assertAckRetries } from "./protocol/retries";
+export { MAX_TIMEOUT_MS, assertTimeout } from "./timeout";
 
 export type LinkConfig = ProtocolConfig & {
     ackTimeoutMs: number;
     frameTimeoutMs: number;
+};
+
+export type SendOptions = ProtocolSendOptions & {
+    ackTimeoutMs?: number;
 };
 
 export type LinkLogger = {
@@ -25,7 +36,7 @@ export type LinkLogger = {
 export type SessionEvent =
     | ProtocolEvent
     | { type: "writeFailed"; error: Error }
-    | { type: "disconnected"; error: Error | null };
+    | { type: "disconnected"; error: Error | null; isWriteError: boolean };
 
 export type SessionListener = (event: SessionEvent) => void;
 
@@ -54,9 +65,9 @@ const describeEvent = (event: ProtocolEvent): string => {
         case "unacknowledged":
             return `command not acknowledged: ${event.reason}`;
         case "frame":
-            return `frame received: ${event.payload.length} bytes`;
+            return `frame received: ${loggableCodeOf(event.payload)}, ${event.payload.length} bytes`;
         case "olderFrame":
-            return `frame older than the command received: ${functionCodeOf(event.payload)}, ${event.payload.length} bytes`;
+            return `frame older than the command received: ${loggableCodeOf(event.payload)}, ${event.payload.length} bytes`;
         case "intermediate":
             return `intermediate message received: ${event.payload.length} bytes`;
     }
@@ -82,6 +93,8 @@ export class Session {
 
     private opened = false;
 
+    private ackTimeoutMs: number;
+
     private currentCommand: symbol | null = null;
 
     private cancelAckTimer: CancelTimer | null = null;
@@ -93,8 +106,11 @@ export class Session {
         config: LinkConfig,
         { clock = systemClock, logger = silentLogger }: SessionDependencies = {}
     ) {
+        assertTimeout("ACK", config.ackTimeoutMs);
+        assertTimeout("frame", config.frameTimeoutMs);
         this.transport = transport;
         this.config = config;
+        this.ackTimeoutMs = config.ackTimeoutMs;
         this.protocol = new Protocol(config);
         this.clock = clock;
         this.logger = logger;
@@ -131,9 +147,22 @@ export class Session {
             throw new Error("The session is not open.");
         }
 
+        if (this.protocol.isAwaitingAck()) {
+            throw new Error("Another command is waiting for its ACK.");
+        }
+
+        const ackTimeoutMs = options.ackTimeoutMs ?? this.config.ackTimeoutMs;
+        assertTimeout("ACK", ackTimeoutMs);
         const outputs = this.protocol.send(payload, options);
+        this.ackTimeoutMs = ackTimeoutMs;
         this.currentCommand = Symbol("command");
         this.apply(outputs);
+    }
+
+    receivingTimeLeftMs(): number {
+        return this.protocol.isReceivingFrame()
+            ? this.config.frameTimeoutMs
+            : 0;
     }
 
     finish(): void {
@@ -223,7 +252,7 @@ export class Session {
             }
 
             this.apply(outputs);
-        }, this.config.ackTimeoutMs);
+        }, this.ackTimeoutMs);
     }
 
     private armFrameTimer(): void {
@@ -257,7 +286,11 @@ export class Session {
         this.logger.debug(
             error ? `port closed: ${error.message}` : "port closed"
         );
-        this.publish({ type: "disconnected", error });
+        this.publish({
+            type: "disconnected",
+            error,
+            isWriteError: error instanceof TransportWriteError
+        });
     }
 
     private publish(event: SessionEvent): void {

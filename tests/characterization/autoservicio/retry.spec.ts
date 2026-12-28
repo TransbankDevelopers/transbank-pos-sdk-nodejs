@@ -8,26 +8,23 @@ const LOAD_KEYS_RESPONSE = "0810|00|597029414300|IM750164";
 const { connectAutoservicio, disconnect } = setupCharacterization();
 
 describe("Autoservicio characterization - retry - command retransmission", () => {
-    it.failing(
-        "retransmits the command when the ACK does not arrive in time",
-        async () => {
-            const { pos, sim } = await connectAutoservicio();
-            pos.ackTimeout = CONFIGURED_ACK_TIMEOUT_MS;
+    it("retransmits the command when the ACK does not arrive in time", async () => {
+        const { pos, sim } = await connectAutoservicio();
+        pos.ackTimeout = CONFIGURED_ACK_TIMEOUT_MS;
 
-            const poll = track(pos.poll());
-            await sim.expectCommand("0100");
-            await sim.assertNoWriteWithin(CONFIGURED_ACK_TIMEOUT_MS - 1);
-            await sim.elapse(1);
-            await sim.expectCommand("0100");
-            await sim.sendAck();
+        const poll = track(pos.poll());
+        await sim.expectCommand("0100");
+        await sim.assertNoWriteWithin(CONFIGURED_ACK_TIMEOUT_MS - 1);
+        await sim.elapse(1);
+        await sim.expectCommand("0100");
+        await sim.sendAck();
 
-            await expect(poll).resolves.toBe(true);
-            await disconnect(pos);
-            await sim.assertNoMoreWrites();
-        }
-    );
+        await expect(poll).resolves.toBe(true);
+        await disconnect(pos);
+        await sim.assertNoMoreWrites();
+    });
 
-    it.failing("retransmits one second after by default", async () => {
+    it("retransmits one second after by default", async () => {
         const { pos, sim } = await connectAutoservicio();
 
         const poll = track(pos.poll());
@@ -40,52 +37,50 @@ describe("Autoservicio characterization - retry - command retransmission", () =>
         await expect(poll).resolves.toBe(true);
     });
 
-    it.failing(
-        "retransmits the command when the POS answers NACK",
-        async () => {
-            const { pos, sim } = await connectAutoservicio();
+    it("retransmits the command when the POS answers NACK", async () => {
+        const { pos, sim } = await connectAutoservicio();
 
-            const loadKeys = track(pos.loadKeys());
-            await sim.expectCommand("0800");
-            await sim.sendNack();
-            await sim.expectCommand("0800");
-            await sim.sendAck();
-            await sim.sendResponse(LOAD_KEYS_RESPONSE);
-            await sim.expectAck();
+        const loadKeys = track(pos.loadKeys());
+        await sim.expectCommand("0800");
+        await sim.sendNack();
+        await sim.expectCommand("0800");
+        await sim.sendAck();
+        await sim.sendResponse(LOAD_KEYS_RESPONSE);
+        await sim.expectAck();
 
-            expect((await loadKeys).success).toBe(true);
-            await disconnect(pos);
-            await sim.assertNoMoreWrites();
-        }
-    );
+        expect((await loadKeys).success).toBe(true);
+        await disconnect(pos);
+        await sim.assertNoMoreWrites();
+    });
 
-    it.failing(
-        "stops retransmitting after the configured retries",
-        async () => {
-            const { pos, sim } = await connectAutoservicio();
-            pos.posTimeout = 10000;
+    it("stops retransmitting after the configured retries", async () => {
+        const { pos, sim } = await connectAutoservicio();
+        pos.posTimeout = 10000;
+        pos.ackRetries = 2;
 
-            const poll = track(pos.poll());
-            await sim.expectCommand("0100");
-            await sim.elapse(DEFAULT_ACK_TIMEOUT_MS);
-            await sim.expectCommand("0100");
-            await sim.elapse(DEFAULT_ACK_TIMEOUT_MS);
-            await sim.expectCommand("0100");
-            await sim.assertNoWriteWithin(9000);
+        const poll = track(pos.poll());
+        await sim.expectCommand("0100");
+        await sim.elapse(DEFAULT_ACK_TIMEOUT_MS);
+        await sim.expectCommand("0100");
+        await sim.elapse(DEFAULT_ACK_TIMEOUT_MS);
+        await sim.expectCommand("0100");
+        await sim.assertNoWriteWithin(9000);
+        await sim.elapse(1000);
 
-            await expect(poll).rejects.toThrow();
-        }
-    );
+        await expect(poll).rejects.toThrow();
+    });
 });
 
 describe("Autoservicio characterization - retry - no retransmission", () => {
     it("does not retransmit when retries are disabled", async () => {
         const { pos, sim } = await connectAutoservicio();
         pos.posTimeout = 5000;
+        pos.ackRetries = 0;
 
         const poll = track(pos.poll());
         await sim.expectCommand("0100");
         await sim.assertNoWriteWithin(4000);
+        await sim.elapse(1000);
 
         await expect(poll).rejects.toThrow();
     });
@@ -109,6 +104,7 @@ describe("Autoservicio characterization - retry - no retransmission", () => {
         const sale = track(pos.sale(1000, "123456"));
         await sim.expectCommand("0200|1000|123456|0|0");
         await sim.assertNoWriteWithin(9000);
+        await sim.elapse(1000);
 
         await expect(sale).rejects.toThrow();
     });
@@ -122,6 +118,7 @@ describe("Autoservicio characterization - retry - no retransmission", () => {
             const sale = track(pos.multicodeSale(1000, "123456", null));
             await sim.expectCommand("0270|1000|123456|0|0|");
             await sim.assertNoWriteWithin(9000);
+            await sim.elapse(1000);
 
             await expect(sale).rejects.toThrow();
         }
@@ -134,13 +131,14 @@ describe("Autoservicio characterization - retry - no retransmission", () => {
         const initialization = track(pos.initialization());
         await sim.expectCommand("0070");
         await sim.assertNoWriteWithin(9000);
+        await sim.elapse(1000);
 
         await expect(initialization).rejects.toThrow();
     });
 });
 
 describe("Autoservicio characterization - retry - transaction retransmission", () => {
-    it.failing("retransmits a sale when the POS answers NACK", async () => {
+    it("retransmits a sale when the POS answers NACK", async () => {
         const { pos, sim } = await connectAutoservicio();
 
         const sale = track(pos.sale(1000, "123456"));
@@ -154,20 +152,17 @@ describe("Autoservicio characterization - retry - transaction retransmission", (
         expect((await sale).success).toBe(true);
     });
 
-    it.failing(
-        "retransmits last sale when the ACK does not arrive in time",
-        async () => {
-            const { pos, sim } = await connectAutoservicio();
+    it("retransmits last sale when the ACK does not arrive in time", async () => {
+        const { pos, sim } = await connectAutoservicio();
 
-            const lastSale = track(pos.getLastSale(false));
-            await sim.expectCommand("0250|0");
-            await sim.elapse(DEFAULT_ACK_TIMEOUT_MS);
-            await sim.expectCommand("0250|0");
-            await sim.sendAck();
-            await sim.sendResponse("0260|11");
-            await sim.expectAck();
+        const lastSale = track(pos.getLastSale(false));
+        await sim.expectCommand("0250|0");
+        await sim.elapse(DEFAULT_ACK_TIMEOUT_MS);
+        await sim.expectCommand("0250|0");
+        await sim.sendAck();
+        await sim.sendResponse("0260|11");
+        await sim.expectAck();
 
-            expect((await lastSale).responseCode).toBe(11);
-        }
-    );
+        expect((await lastSale).responseCode).toBe(11);
+    });
 });

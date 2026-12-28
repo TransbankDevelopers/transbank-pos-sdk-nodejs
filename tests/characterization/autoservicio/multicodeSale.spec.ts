@@ -121,32 +121,29 @@ describe("Autoservicio characterization - multicode sale - approved debit respon
 });
 
 describe("Autoservicio characterization - multicode sale - approved credit responses", () => {
-    it.failing(
-        "parses the approved credit response with fragmented voucher",
-        async () => {
-            const payload = `0271|00|597029414303|IM750164|123456|194937|10000|6590|64|CR|||VI|18032026|171153|597012345678|${multiCodeSaleCreditVoucher}|03|03|3334|CUOTAS SIN INTERES`;
-            const { pos, sim } = await connectAutoservicio();
-            const frame = buildResponseFrame(payload);
+    it("parses the approved credit response with fragmented voucher", async () => {
+        const payload = `0271|00|597029414303|IM750164|123456|194937|10000|6590|64|CR|||VI|18032026|171153|597012345678|${multiCodeSaleCreditVoucher}|03|03|3334|CUOTAS SIN INTERES`;
+        const { pos, sim } = await connectAutoservicio();
+        const frame = buildResponseFrame(payload);
 
-            const pending = track(
-                pos.multicodeSale(10000, "123456", COMMERCE, true)
-            );
-            await sim.expectCommand("0270|10000|123456|1|0|597029414303");
-            await sim.sendAck();
-            await sim.sendFragmented(frame, 200);
+        const pending = track(
+            pos.multicodeSale(10000, "123456", COMMERCE, true)
+        );
+        await sim.expectCommand("0270|10000|123456|1|0|597029414303");
+        await sim.sendAck();
+        await sim.sendFragmented(frame, 200);
 
-            const response = await pending;
-            expect(response.authorizationCode).toBe("194937");
-            expect(response.accountingDate).toBeNull();
-            expect(response.accountNumber).toBeNull();
-            expect(response.realDate).toBe("18032026");
-            expect(response.realTime).toBe("171153");
-            expect(response.commerceProviderCode).toBe(597012345678);
-            expectCreditInstallmentsVoucher(response);
-            await disconnect(pos);
-            await sim.assertNoMoreWrites();
-        }
-    );
+        const response = await pending;
+        expect(response.authorizationCode).toBe("194937");
+        expect(response.accountingDate).toBeNull();
+        expect(response.accountNumber).toBeNull();
+        expect(response.realDate).toBe("18032026");
+        expect(response.realTime).toBe("171153");
+        expect(response.commerceProviderCode).toBe(597012345678);
+        expectCreditInstallmentsVoucher(response);
+        await disconnect(pos);
+        await sim.assertNoMoreWrites();
+    });
 
     it("parses the approved credit response without voucher", async () => {
         const response = await multicodeSale(

@@ -26,9 +26,14 @@ const decode = (
         .filter((decoded) => decoded !== null);
 };
 
-const frameOf = (payload: string, lrcIsValid = true): Decoded => ({
+const frameOf = (
+    payload: string,
+    lrcIsValid = true,
+    build = lrcIsValid ? buildResponseFrame : buildFrameWithInvalidLrc
+): Decoded => ({
     type: "frame",
     payload: Uint8Array.from(Buffer.from(payload, "latin1")),
+    raw: Uint8Array.from(build(payload)),
     lrcIsValid
 });
 
@@ -45,8 +50,8 @@ describe("decoder control bytes", () => {
         expect(decoded).toStrictEqual([{ type: "nack" }]);
     });
 
-    it("keeps ACK and STX inside a frame as payload", () => {
-        const payload = String.fromCodePoint(0x31, ACK, STX, 0x32);
+    it("keeps ACK and NACK inside a frame as payload", () => {
+        const payload = String.fromCodePoint(0x31, ACK, NACK, 0x32);
         const decoded = decode([buildResponseFrame(payload)]);
 
         expect(decoded).toStrictEqual([frameOf(payload)]);
@@ -72,13 +77,17 @@ describe("decoder LRC", () => {
     it("rejects an LRC without STX when the model includes it", () => {
         const decoded = decode([buildIntegradoResponseFrame("0810|00")]);
 
-        expect(decoded).toStrictEqual([frameOf("0810|00", false)]);
+        expect(decoded).toStrictEqual([
+            frameOf("0810|00", false, buildIntegradoResponseFrame)
+        ]);
     });
 
     it("rejects an LRC with STX when the model excludes it", () => {
         const decoded = decode([buildResponseFrame("0810|00")], "excludesStx");
 
-        expect(decoded).toStrictEqual([frameOf("0810|00", false)]);
+        expect(decoded).toStrictEqual([
+            frameOf("0810|00", false, buildResponseFrame)
+        ]);
     });
 });
 
@@ -159,11 +168,21 @@ describe("decoder partial frames", () => {
         }
     );
 
+    it("starts a new frame with an STX inside a discarded frame", () => {
+        const decoded = decode([
+            Uint8Array.of(STX),
+            Buffer.alloc(MAX_PAYLOAD_LENGTH + 1, "A"),
+            buildResponseFrame("0810")
+        ]);
+
+        expect(decoded).toStrictEqual([frameOf("0810")]);
+    });
+
     it("ignores control bytes inside a discarded frame", () => {
         const decoded = decode([
             Uint8Array.of(STX),
             Buffer.alloc(MAX_PAYLOAD_LENGTH + 1, "A"),
-            Uint8Array.of(ACK, NACK, STX, ETX, 0x00),
+            Uint8Array.of(ACK, NACK, ETX, 0x00),
             buildResponseFrame("0810")
         ]);
 

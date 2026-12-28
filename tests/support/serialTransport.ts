@@ -41,18 +41,15 @@ export const openTransport = async () => {
     return { transport, handlers, binding: bindingOf(transport) };
 };
 
-export const failCloses = (transport: SerialTransport, failure: Error) => {
-    const port = transport.serialPort;
+export const failClose = (
+    binding: ReturnType<typeof bindingOf>,
+    failure: Error
+): void => {
+    const close = binding.close.bind(binding);
 
-    if (!port) {
-        throw new Error("The transport has no port");
-    }
-
-    const close = port.close.bind(port);
-    port.close = (callback) => callback?.(failure);
-
-    return (): void => {
-        port.close = close;
+    binding.close = async () => {
+        await close();
+        throw failure;
     };
 };
 

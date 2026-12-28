@@ -76,7 +76,7 @@ describe("POS Integrado - Debit multicode sale transaction - voucher", () => {
             false,
             true
         );
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         await sendReply(pos, ACK_BYTE);
         await sendReply(pos, multiCodeSaleDebitWithVoucherResponsePayload);
         const response = await salePromise;
@@ -134,7 +134,7 @@ describe("POS Integrado - Debit multicode sale transaction", () => {
             false,
             false
         );
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         await sendReply(pos, ACK_BYTE);
         await sendReply(pos, multiCodeSaleDebitWithoutVoucherResponsePayload);
         const response = await salePromise;
@@ -188,7 +188,7 @@ describe("POS Integrado - Cancelled transaction", () => {
             false,
             true
         );
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         await sendReply(pos, ACK_BYTE);
         await sendReply(pos, multiCodeSaleCancelledResponsePayload);
         const response = await salePromise;
@@ -220,7 +220,7 @@ describe("POS Integrado - Credit multicode sale transaction - voucher", () => {
             false,
             true
         );
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         await sendReply(pos, ACK_BYTE);
         await sendReply(pos, multiCodeSaleCreditWithVoucherResponsePayload);
         const response = await salePromise;
@@ -280,7 +280,7 @@ describe("POS Integrado - Credit multicode sale transaction", () => {
             false,
             false
         );
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         await sendReply(pos, ACK_BYTE);
         await sendReply(pos, multiCodeSaleCreditWithoutVoucherResponsePayload);
         const response = await salePromise;

@@ -2,10 +2,12 @@ import { Decoder } from "./decoder";
 import type { Decoded } from "./decoder";
 import { ACK, NACK, STX, encodeCommand } from "./frame";
 import type { ResponseLrc } from "./frame";
+import { assertAckRetries } from "./retries";
 
 export type { ResponseLrc } from "./frame";
 
 const INTERMEDIATE_CODE = "0900";
+const FUNCTION_CODE_LENGTH = 4;
 const FIELD_SEPARATOR = 0x7c;
 
 export type ProtocolConfig = {
@@ -15,6 +17,7 @@ export type ProtocolConfig = {
 
 export type SendOptions = {
     retransmitOnAckTimeout: boolean;
+    ackRetries?: number;
 };
 
 export type UnacknowledgedReason = "nack" | "ackTimeout";
@@ -22,9 +25,9 @@ export type UnacknowledgedReason = "nack" | "ackTimeout";
 export type ProtocolEvent =
     | { type: "ack" }
     | { type: "unacknowledged"; reason: UnacknowledgedReason }
-    | { type: "frame"; payload: Uint8Array }
-    | { type: "olderFrame"; payload: Uint8Array }
-    | { type: "intermediate"; payload: Uint8Array };
+    | { type: "frame"; payload: Uint8Array; raw: Uint8Array }
+    | { type: "olderFrame"; payload: Uint8Array; raw: Uint8Array }
+    | { type: "intermediate"; payload: Uint8Array; raw: Uint8Array };
 
 export type TransmitPurpose = "command" | "answer";
 
@@ -62,7 +65,7 @@ const answer = (control: number): Output => ({
 
 const publish = (event: ProtocolEvent): Output => ({ type: "event", event });
 
-export const functionCodeOf = (payload: Uint8Array): string => {
+const functionCodeOf = (payload: Uint8Array): string => {
     const separator = payload.indexOf(FIELD_SEPARATOR);
     const code = separator === -1 ? payload : payload.subarray(0, separator);
 
@@ -71,8 +74,8 @@ export const functionCodeOf = (payload: Uint8Array): string => {
         .trim();
 };
 
-const isCorrupt = (decoded: Decoded): boolean =>
-    decoded.type === "frame" && !decoded.lrcIsValid;
+export const loggableCodeOf = (payload: Uint8Array): string =>
+    functionCodeOf(payload.subarray(0, FUNCTION_CODE_LENGTH));
 
 export class Protocol {
     private readonly decoder: Decoder;
@@ -83,13 +86,8 @@ export class Protocol {
 
     private hasFrameFromBeforeCommand = false;
 
-    private hasResponseInsideFrame = false;
-
     constructor({ ackRetries, responseLrc }: ProtocolConfig) {
-        if (!Number.isInteger(ackRetries) || ackRetries < 0) {
-            throw new RangeError("ackRetries must be a non-negative integer.");
-        }
-
+        assertAckRetries(ackRetries);
         this.decoder = new Decoder(responseLrc);
         this.ackRetries = ackRetries;
     }
@@ -98,18 +96,22 @@ export class Protocol {
         return this.pending !== null;
     }
 
+    isReceivingFrame(): boolean {
+        return this.decoder.isReceivingFrame();
+    }
+
     send(
         payload: Uint8Array,
-        { retransmitOnAckTimeout }: SendOptions
+        { retransmitOnAckTimeout, ackRetries = this.ackRetries }: SendOptions
     ): Output[] {
+        assertAckRetries(ackRetries);
         const frame = encodeCommand(payload);
         this.pending = {
             frame,
-            retriesLeft: this.ackRetries,
+            retriesLeft: ackRetries,
             retransmitOnAckTimeout
         };
         this.hasFrameFromBeforeCommand = this.decoder.isReceivingFrame();
-        this.hasResponseInsideFrame = false;
 
         return [transmitCommand(frame), { type: "armAckTimer" }];
     }
@@ -124,76 +126,75 @@ export class Protocol {
         }
 
         if (this.decoder.isReceivingFrame()) {
-            if (
-                !this.hasFrameFromBeforeCommand ||
-                this.hasResponseInsideFrame
-            ) {
+            if (!this.hasFrameFromBeforeCommand) {
                 return [{ type: "armAckTimer" }];
             }
 
             this.frameTimedOut();
         }
 
-        if (!this.pending.retransmitOnAckTimeout) {
-            return this.giveUp("ackTimeout");
+        const { retransmitOnAckTimeout, retriesLeft } = this.pending;
+
+        if (retransmitOnAckTimeout && retriesLeft > 0) {
+            return this.retransmit(this.pending);
         }
 
-        return this.retransmit("ackTimeout");
+        if (!retransmitOnAckTimeout) {
+            this.pending = null;
+        }
+
+        return [publish({ type: "unacknowledged", reason: "ackTimeout" })];
     }
 
     frameTimedOut(): void {
         this.decoder.reset();
-        this.forgetOlderFrame();
+        this.hasFrameFromBeforeCommand = false;
     }
 
     *receive(bytes: Uint8Array): Generator<Output, void, undefined> {
         const commandAtStart = this.pending;
+        let isRejected = false;
 
         const precedesCommand = (): boolean =>
             this.pending !== null && this.pending !== commandAtStart;
 
         for (const byte of bytes) {
-            const decoded = this.decoder.push(byte);
             const startedBeforeCommand = this.hasFrameFromBeforeCommand;
-            const holdsResponse = this.hasResponseInsideFrame;
+            const decoded = this.decoder.push(byte);
 
-            if (!this.decoder.isReceivingFrame()) {
-                this.forgetOlderFrame();
-            } else if (startedBeforeCommand && byte === STX) {
-                this.hasResponseInsideFrame ||= !precedesCommand();
+            if (byte === STX || !this.decoder.isReceivingFrame()) {
+                this.hasFrameFromBeforeCommand =
+                    this.decoder.isReceivingFrame() && precedesCommand();
             }
 
-            if (decoded !== null) {
-                const isOlder =
-                    precedesCommand() ||
-                    (startedBeforeCommand &&
-                        !(holdsResponse && isCorrupt(decoded)));
+            if (decoded === null) {
+                continue;
+            }
 
-                yield* isOlder
-                    ? this.answerOlder(decoded)
-                    : this.handle(decoded);
+            if (startedBeforeCommand || precedesCommand()) {
+                yield* this.answerOlder(decoded);
+            } else if (decoded.type === "nack") {
+                isRejected = true;
+            } else {
+                yield* this.handle(decoded);
             }
         }
 
+        if (isRejected && !precedesCommand()) {
+            yield* this.answerRejection();
+        }
+
         if (this.decoder.isReceivingFrame()) {
-            this.hasFrameFromBeforeCommand ||= precedesCommand();
             yield { type: "armFrameTimer" };
         }
     }
 
-    private forgetOlderFrame(): void {
-        this.hasFrameFromBeforeCommand = false;
-        this.hasResponseInsideFrame = false;
-    }
-
-    private handle(decoded: Decoded): Output[] {
+    private handle(decoded: Exclude<Decoded, { type: "nack" }>): Output[] {
         switch (decoded.type) {
             case "ack":
                 this.pending = null;
 
                 return [publish({ type: "ack" })];
-            case "nack":
-                return this.retransmit("nack");
             case "frame":
                 return this.handleFrame(decoded);
         }
@@ -209,7 +210,7 @@ export class Protocol {
             type: "ignored",
             message: {
                 type: "frame",
-                functionCode,
+                functionCode: loggableCodeOf(decoded.payload),
                 length: decoded.payload.length
             }
         };
@@ -221,42 +222,46 @@ export class Protocol {
         return [
             answer(ACK),
             decoded.lrcIsValid
-                ? publish({ type: "olderFrame", payload: decoded.payload })
+                ? publish({
+                      type: "olderFrame",
+                      payload: decoded.payload,
+                      raw: decoded.raw
+                  })
                 : ignored
         ];
     }
 
-    private handleFrame({ payload, lrcIsValid }: DecodedFrame): Output[] {
+    private handleFrame({ payload, raw, lrcIsValid }: DecodedFrame): Output[] {
         if (functionCodeOf(payload) === INTERMEDIATE_CODE) {
             this.pending = null;
 
-            return [publish({ type: "intermediate", payload })];
+            return [publish({ type: "intermediate", payload, raw })];
         }
 
         if (!lrcIsValid) {
             return [answer(NACK)];
         }
 
-        return [answer(ACK), publish({ type: "frame", payload })];
+        return [answer(ACK), publish({ type: "frame", payload, raw })];
     }
 
-    private retransmit(reason: UnacknowledgedReason): Output[] {
+    private answerRejection(): Output[] {
         if (this.pending === null) {
             return [];
         }
 
-        if (this.pending.retriesLeft === 0) {
-            return this.giveUp(reason);
+        if (this.pending.retriesLeft > 0) {
+            return this.retransmit(this.pending);
         }
 
-        this.pending.retriesLeft -= 1;
-
-        return [transmitCommand(this.pending.frame), { type: "armAckTimer" }];
-    }
-
-    private giveUp(reason: UnacknowledgedReason): Output[] {
         this.pending = null;
 
-        return [publish({ type: "unacknowledged", reason })];
+        return [publish({ type: "unacknowledged", reason: "nack" })];
+    }
+
+    private retransmit(command: PendingCommand): Output[] {
+        command.retriesLeft -= 1;
+
+        return [transmitCommand(command.frame), { type: "armAckTimer" }];
     }
 }

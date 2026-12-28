@@ -23,7 +23,7 @@ describe("POS Integrado - Totals", () => {
         const pos = await createConnectedPos(suite);
 
         const totalsPromise = pos.getTotals();
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         const posResponse = "0710|00|002|15000||";
         await sendReply(pos, ACK_BYTE);
         await sendReply(pos, posResponse);
@@ -44,7 +44,7 @@ describe("POS Integrado - Totals", () => {
         const pos = await createConnectedPos(suite);
 
         const totalsPromise = pos.getTotals();
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         const posResponse = "0710|00|000|0||";
         await sendReply(pos, ACK_BYTE);
         await sendReply(pos, posResponse);

@@ -15,6 +15,7 @@ import {
     FRAME_TIMEOUT_MS,
     CONFIG,
     NOT_REPEATABLE,
+    REPEATABLE,
     SALE,
     commandHex,
     ACK_HEX,
@@ -344,6 +345,141 @@ describe("session diagnostics", () => {
             "debug incomplete frame discarded",
             "debug no ACK in time",
             "debug command retransmitted"
+        ]);
+    });
+});
+
+describe("session ACK policy of a command", () => {
+    it("uses the timeout and the retries of the command", async () => {
+        const { session, transport, clock, events } = await openSession();
+        session.send(Buffer.from("0100"), {
+            ...REPEATABLE,
+            ackTimeoutMs: 300,
+            ackRetries: 1
+        });
+
+        clock.advance(300);
+        clock.advance(300);
+
+        const poll = commandHex("0100");
+        expect(transport.writes).toStrictEqual([poll, poll]);
+        expect(events).toStrictEqual(["unacknowledged ackTimeout"]);
+    });
+
+    it("goes back to the configured timeout with the next command", async () => {
+        const { session, transport, clock } = await openSession();
+        session.send(Buffer.from("0100"), { ...REPEATABLE, ackTimeoutMs: 300 });
+        session.finish();
+        send(session, "0800");
+
+        clock.advance(ACK_TIMEOUT_MS - 1);
+        const early = transport.writes.length;
+        clock.advance(1);
+
+        expect(early).toBe(2);
+        expect(transport.writes).toHaveLength(3);
+    });
+
+    it("rejects invalid retries without replacing the command", async () => {
+        const { session, transport } = await openSession();
+
+        const sendInvalid = (): void => {
+            session.send(Buffer.from("0100"), {
+                ...REPEATABLE,
+                ackRetries: -1
+            });
+        };
+
+        expect(sendInvalid).toThrow(RangeError);
+        expect(transport.writes).toStrictEqual([]);
+    });
+});
+
+describe("session command waiting for its ACK", () => {
+    it("rejects another command and keeps the first one", async () => {
+        const { session, transport } = await openSession();
+        send(session, SALE, NOT_REPEATABLE);
+
+        const sendAnother = (): void => {
+            send(session, "0200|2000|2|0|0", NOT_REPEATABLE);
+        };
+
+        expect(sendAnother).toThrow("Another command is waiting for its ACK.");
+        transport.receive(Uint8Array.of(NACK));
+        const sale = commandHex(SALE);
+        expect(transport.writes).toStrictEqual([sale, sale]);
+    });
+});
+
+describe("session timeouts", () => {
+    const invalid = [Number.NaN, 0, -1, 2 ** 31, Number.POSITIVE_INFINITY];
+
+    it.each(invalid)("rejects %p in the configuration", (timeout) => {
+        const transport = new FakeTransport();
+
+        expect(
+            () => new Session(transport, { ...CONFIG, ackTimeoutMs: timeout })
+        ).toThrow(RangeError);
+        expect(
+            () => new Session(transport, { ...CONFIG, frameTimeoutMs: timeout })
+        ).toThrow(RangeError);
+    });
+
+    it.each(invalid)("rejects %p as the ACK timeout", async (timeout) => {
+        const { session, transport, clock } = await openSession();
+
+        const sendInvalid = (): void => {
+            session.send(Buffer.from("0100"), {
+                ...REPEATABLE,
+                ackTimeoutMs: timeout
+            });
+        };
+
+        expect(sendInvalid).toThrow(RangeError);
+        expect(transport.writes).toStrictEqual([]);
+        expect(clock.pendingTimers()).toBe(0);
+    });
+});
+
+describe("session timeout limits", () => {
+    it.each([1, 2 ** 31 - 1])("accepts %p", (timeout) => {
+        const config = { ...CONFIG, ackTimeoutMs: timeout };
+
+        const transport = new FakeTransport();
+
+        expect(() => new Session(transport, config)).not.toThrow();
+    });
+});
+
+describe("session debug log", () => {
+    it("tells the function code of each frame", async () => {
+        const { transport, logger } = await openSession();
+
+        transport.receive(buildResponseFrame("0810|00"));
+
+        expect(logger.entries).toContain("debug frame received: 0810, 7 bytes");
+    });
+
+    it("never includes a frame without separators", async () => {
+        const { session, transport, logger } = await openSession();
+        const secret = "0210 00 597029414300 IM750164 1234";
+        sendAfterNextFrame(session, SALE);
+
+        transport.receive(
+            Buffer.concat([
+                buildResponseFrame("0810|00"),
+                buildResponseFrame(secret),
+                buildFrameWithInvalidLrc(secret)
+            ])
+        );
+
+        const older = logger.entries.filter((entry) =>
+            entry.startsWith("debug frame older")
+        );
+
+        expect(older).toStrictEqual([
+            "debug frame older than the command received: 0210, 34 bytes",
+            "debug frame older than the command ignored: 0210, 34 bytes"
         ]);
     });
 });

@@ -15,7 +15,6 @@ import {
     SALE,
     commandHex,
     ACK_HEX,
-    NACK_HEX,
     describeEvent,
     createSession,
     openSession,
@@ -173,21 +172,16 @@ describe("session older frame split between reads", () => {
         expect(transport.writes).toStrictEqual([commandHex(SALE), ACK_HEX]);
     });
 
-    it("asks to resend a response joined to a stray STX", async () => {
+    it("receives a response after a stray STX", async () => {
         const { session, transport, events } = await openSession();
         transport.receive(Uint8Array.of(STX));
         send(session, SALE, NOT_REPEATABLE);
 
         transport.receive(Uint8Array.of(ACK));
         transport.receive(older);
-        transport.receive(older);
 
         expect(events).toStrictEqual(["frame 0210|00"]);
-        expect(transport.writes).toStrictEqual([
-            commandHex(SALE),
-            NACK_HEX,
-            ACK_HEX
-        ]);
+        expect(transport.writes).toStrictEqual([commandHex(SALE), ACK_HEX]);
     });
 
     it("publishes the response that follows it in the same read", async () => {
@@ -214,7 +208,7 @@ describe("session older frame split between reads", () => {
 describe("session stray STX before a command", () => {
     const response = buildResponseFrame("0210|00");
 
-    it("does not ask to resend a frame joined to it before the command", async () => {
+    it("publishes as older a frame that follows it before the command", async () => {
         const { session, transport, events } = await openSession();
         transport.receive(
             Buffer.concat([Uint8Array.of(STX), response.subarray(0, 5)])
@@ -223,7 +217,7 @@ describe("session stray STX before a command", () => {
 
         transport.receive(response.subarray(5));
 
-        expect(events).toStrictEqual([]);
+        expect(events).toStrictEqual(["olderFrame 0210|00"]);
         expect(transport.writes).toStrictEqual([commandHex(SALE), ACK_HEX]);
     });
 
@@ -237,14 +231,9 @@ describe("session stray STX before a command", () => {
 
         clock.advance(ACK_TIMEOUT_MS);
         transport.receive(response.subarray(5));
-        transport.receive(response);
 
         expect(events).toStrictEqual(["frame 0210|00"]);
-        expect(transport.writes).toStrictEqual([
-            commandHex(SALE),
-            NACK_HEX,
-            ACK_HEX
-        ]);
+        expect(transport.writes).toStrictEqual([commandHex(SALE), ACK_HEX]);
     });
 
     it("reports a sale without ACK when that response stops", async () => {

@@ -49,7 +49,7 @@ describe("POS Autoservicio - Debit multicode sale transaction", () => {
             597029414303,
             true
         );
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         await sendReply(pos, ACK_BYTE);
         await sendReply(pos, multiCodeSaleDebitWithVoucherResponsePayload);
         const response = await salePromise;
@@ -95,7 +95,7 @@ describe("POS Autoservicio - Debit multicode sale transaction", () => {
         const posResponse =
             "0271|00|597029414303|IM750164|123456|673501|1000|3331|63|DB|00-00-00|331|P |18032026|171113|597012345678";
         const salePromise = pos.multicodeSale(1000, "123456", 597029414303);
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         await sendReply(pos, ACK_BYTE);
         await sendReply(pos, posResponse);
         const response = await salePromise;
@@ -138,7 +138,7 @@ describe("POS Autoservicio - Credit multicode sale transaction", () => {
             597029414303,
             true
         );
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         await sendReply(pos, ACK_BYTE);
         await sendReply(pos, multiCodeSaleCreditWithVoucherResponsePayload);
         const response = await salePromise;
@@ -183,7 +183,7 @@ describe("POS Autoservicio - Credit multicode sale transaction", () => {
     it("performs credit multicode sale and parses approved response without voucher", async () => {
         const pos = await createConnectedPos(suite);
         const salePromise = pos.multicodeSale(10000, "123456", 597029414303);
-        const sentMessage = await captureSend(pos);
+        const sentMessage = await captureSend();
         await sendReply(pos, ACK_BYTE);
         await sendReply(
             pos,
