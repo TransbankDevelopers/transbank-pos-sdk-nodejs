@@ -29,15 +29,15 @@ const unknownCommand: CommandInfo = { responseCode: null, isRepeatable: false };
 const functionCodeOf = (payload: string): string =>
     (payload.split("|")[0] ?? "").trim();
 
-const printsOnPos = (payload: string): boolean =>
+const mayPrintOnPos = (payload: string): boolean =>
     functionCodeOf(payload) === SALES_DETAIL_CODE &&
-    payload.split("|")[1] === "0";
+    payload.split("|")[1] !== "1";
 
 const commandInfoOf = (payload: string): CommandInfo =>
     commands.get(functionCodeOf(payload)) ?? unknownCommand;
 
 export const isRepeatable = (payload: string): boolean =>
-    commandInfoOf(payload).isRepeatable && !printsOnPos(payload);
+    commandInfoOf(payload).isRepeatable && !mayPrintOnPos(payload);
 
 export const answers = (payload: string, response: string): boolean => {
     const { responseCode } = commandInfoOf(payload);

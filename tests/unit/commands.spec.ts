@@ -24,6 +24,13 @@ describe("repeatable commands", () => {
     it("never repeats a detail that the POS prints", () => {
         expect(isRepeatable("0260|0|")).toBe(false);
     });
+
+    it.each(["0260", "0260|", "0260|2|", "0260|01|"])(
+        "only repeats a detail sent to the application, not %s",
+        (payload) => {
+            expect(isRepeatable(payload)).toBe(false);
+        }
+    );
 });
 
 describe("command responses", () => {
