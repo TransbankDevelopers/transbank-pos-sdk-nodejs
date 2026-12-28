@@ -133,11 +133,10 @@ export class Protocol {
             this.frameTimedOut();
         }
 
-        if (!this.pending.retransmitOnAckTimeout) {
-            return this.giveUp("ackTimeout");
-        }
-
-        return this.retransmit("ackTimeout");
+        return this.pending.retransmitOnAckTimeout &&
+            this.pending.retriesLeft > 0
+            ? this.retransmit(this.pending)
+            : [publish({ type: "unacknowledged", reason: "ackTimeout" })];
     }
 
     frameTimedOut(): void {
@@ -175,7 +174,7 @@ export class Protocol {
         }
 
         if (isRejected && !precedesCommand()) {
-            yield* this.retransmit("nack");
+            yield* this.answerRejection();
         }
 
         if (this.decoder.isReceivingFrame()) {
@@ -235,23 +234,23 @@ export class Protocol {
         return [answer(ACK), publish({ type: "frame", payload })];
     }
 
-    private retransmit(reason: UnacknowledgedReason): Output[] {
+    private answerRejection(): Output[] {
         if (this.pending === null) {
             return [];
         }
 
-        if (this.pending.retriesLeft === 0) {
-            return this.giveUp(reason);
+        if (this.pending.retriesLeft > 0) {
+            return this.retransmit(this.pending);
         }
 
-        this.pending.retriesLeft -= 1;
-
-        return [transmitCommand(this.pending.frame), { type: "armAckTimer" }];
-    }
-
-    private giveUp(reason: UnacknowledgedReason): Output[] {
         this.pending = null;
 
-        return [publish({ type: "unacknowledged", reason })];
+        return [publish({ type: "unacknowledged", reason: "nack" })];
+    }
+
+    private retransmit(command: PendingCommand): Output[] {
+        command.retriesLeft -= 1;
+
+        return [transmitCommand(command.frame), { type: "armAckTimer" }];
     }
 }

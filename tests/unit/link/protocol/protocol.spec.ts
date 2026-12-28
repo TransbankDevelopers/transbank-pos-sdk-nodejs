@@ -215,7 +215,7 @@ describe("protocol retransmissions", () => {
         expect(protocol.ackTimedOut()).toStrictEqual([
             unacknowledged("ackTimeout")
         ]);
-        expect(protocol.isAwaitingAck()).toBe(false);
+        expect(protocol.isAwaitingAck()).toBe(true);
     });
 
     it("retransmits the original frame when the caller changes the bytes", () => {
@@ -247,7 +247,7 @@ describe("protocol retransmissions", () => {
         expect(protocol.ackTimedOut()).toStrictEqual([
             unacknowledged("ackTimeout")
         ]);
-        expect(protocol.isAwaitingAck()).toBe(false);
+        expect(protocol.isAwaitingAck()).toBe(true);
     });
 
     it("retransmits a non repeatable command on NACK", () => {

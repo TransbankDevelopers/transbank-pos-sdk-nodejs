@@ -145,6 +145,39 @@ describe("POSBase intermediate callback", () => {
     });
 });
 
+describe("POSBase NACK after the ACK timeout", () => {
+    it("sends again a sale that the POS rejects late", async () => {
+        const { pos, sim } = await connectAutoservicio();
+        const sale = track(pos.sale(1000, "123456"));
+        await sim.expectCommand(SALE_COMMAND);
+        await sim.elapse(1500);
+
+        await sim.sendNack();
+        await sim.expectCommand(SALE_COMMAND);
+        await sim.sendAck();
+        await sim.sendResponse("0210|00");
+        await sim.expectAck();
+
+        await expect(sale).resolves.toMatchObject({ success: true });
+        await finish(pos, sim);
+    });
+
+    it("fails a command without retries left", async () => {
+        const { pos, sim } = await connectAutoservicio();
+        pos.ackRetries = 0;
+        const sale = track(pos.sale(1000, "123456"));
+        await sim.expectCommand(SALE_COMMAND);
+        await sim.elapse(1500);
+
+        await sim.sendNack();
+
+        await expect(sale).rejects.toThrow(
+            "The POS did not accept the message."
+        );
+        await finish(pos, sim);
+    });
+});
+
 describe("POSBase failed commands", () => {
     it("reports a message that the POS never accepts", async () => {
         const { pos, sim } = await connectAutoservicio();
