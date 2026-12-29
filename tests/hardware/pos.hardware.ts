@@ -107,22 +107,35 @@ const openIntegrado = (timeoutMs: number) =>
 const open = (timeoutMs: number): Promise<AnyPos> =>
     isIntegrado ? openIntegrado(timeoutMs) : openAutoservicio(timeoutMs);
 
-const connectAfterRestart = async (pos: AnyPos): Promise<void> => {
+const readInitialization = async (pos: PosAutoservicio) => {
+    try {
+        await pos.connect(port);
+
+        return await pos.initializationResponse();
+    } catch (error) {
+        log("sin resultado de inicialización", String(error));
+
+        return null;
+    }
+};
+
+const waitForInitialization = async (
+    pos: PosAutoservicio,
+    previousDate: string | undefined
+) => {
     const limit = Date.now() + RESTART_TIMEOUT_MS;
-    let isConnected = false;
 
-    while (!isConnected) {
+    while (Date.now() < limit) {
         await pause(RECONNECTION_PAUSE_MS);
+        const response = await readInitialization(pos);
+        const date = response?.realDate?.raw;
 
-        try {
-            await pos.connect(port);
-            isConnected = true;
-        } catch (error) {
-            if (Date.now() > limit) {
-                throw error;
-            }
+        if (date !== undefined && date !== previousDate) {
+            return response;
         }
     }
+
+    throw new Error("El POS no informó una inicialización nueva");
 };
 
 afterEach(async () => {
@@ -170,14 +183,16 @@ describeHardware(`POS real (${model}) en ${port} - common commands`, () => {
 describeHardware(`POS real (${model}) en ${port} - autoservicio`, () => {
     itWhen(runs.autoservicioInitialization)("initializes the POS", async () => {
         const pos = await openAutoservicio(SHORT_TIMEOUT_MS);
+        const previous = await readInitialization(pos);
         await pos.initialization();
-        await connectAfterRestart(pos);
 
-        const response = await pos.initializationResponse();
+        const response = await waitForInitialization(
+            pos,
+            previous?.realDate?.raw
+        );
 
         log("resultado de la inicialización", response);
-        expect(response.functionCode).toBe("1080");
-        expect(response.realDate).not.toBeNull();
+        expect(response?.responseCode.isSuccess).toBe(true);
     });
 
     itWhen(runs.autoservicioSale)("answers a sale", async () => {
