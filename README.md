@@ -18,329 +18,159 @@ npm install transbank-pos-sdk
 
 ### ¿Cómo se usa?
 
-Como se explica más abajo, la documentación oficial está en [Transbank developers](https://www.transbankdevelopers.cl/producto/posintegrado), pero como una breve introducción:
+La documentación oficial está en [Transbank developers](https://www.transbankdevelopers.cl/producto/posintegrado). Una breve introducción:
 
 ```javascript
-//Dependiendo del modelo de POS
-const { POSAutoservicio } = require("transbank-pos-sdk");
-const { POSIntegrado } = require("transbank-pos-sdk");
+const { PosIntegrado } = require("transbank-pos-sdk");
 
-const pos = new POSIntegrado();
-pos.setDebug(true);
+const pos = new PosIntegrado();
 
-pos.autoconnect() // Esta línea permite busca en todos los puertos si existe uno que tenga conectado un equipo POS y se intenta conectar con el primero que encuentra.
-    .then((port) => {
-        if (port === false) {
-            console.log("No se encontró ningún POS conectado");
-        }
+const main = async () => {
+    const port = await pos.autoconnect();
 
-        console.log("Connected to PORT: ", port.path);
-        pos.loadKeys(); // Cargar llaves
-    })
-    .catch((err) => {
-        console.log("Ocurrió un error inesperado", err);
-    });
-```
+    if (port === null) {
+        console.log("No se encontró ningún POS conectado");
 
-### Métodos
+        return;
+    }
 
-La mayoría de los métodos devuelve un `Promise` que al resolverse devuelve la respuesta del POS o el resultado de la operación
-
-#### Formato de respuestas
-
-Las respuestas de los métodos del SDK usan nombres de campos consistentes entre `POSIntegrado` y `POSAutoservicio`.
-
-Convenciones generales:
-
-- `success` indica si la operación fue aprobada.
-- `responseCode` contiene el código de respuesta retornado por el POS.
-- `responseMessage` contiene la glosa asociada al código de respuesta.
-- Los campos vacíos se retornan como `null`.
-- Los campos string se retornan sin espacios al inicio o al final.
-- `rawResponse` contiene la respuesta original del POS sin modificaciones.
-- `rawVoucher` contiene el voucher original sin modificaciones.
-- `printingField` contiene el voucher separado en líneas de 40 caracteres cuando aplica.
-
-Desde la versión 5 del SDK se han normalizado los nombres de los campos de respuesta:
-
-| Campo anterior       | Campo actual                  |
-| -------------------- | ----------------------------- |
-| `successful`         | `success`                     |
-| `voucher`            | `printingField`               |
-| `sharesType`         | `installmentsType`            |
-| `sharesNumber`       | `installmentsNumber`          |
-| `sharesAmount`       | `installmentsAmount`          |
-| `sharesTypeGloss`    | `installmentsTypeDescription` |
-| `lenderCommerceCode` | `commerceProviderCode`        |
-
-> `rawResponse` y `rawVoucher` son campos crudos: preservan el contenido original recibido desde el POS.
-
----
-
-#### `setDebug(true/false)`
-
-Habilita/Deshabilita el que se imprima información de debug en la consola.
-
-```javascript
-pos.setDebug(true);
-```
-
-#### `autoconnect()`
-
-Este método permite en un solo comando buscar un POS dentro de los puertos disponibles y conectarse automáticamente al primer POS que encuentre (en caso de haber más de uno)
-
-```javascript
-pos.autoconnect()
-    .then((response) => {
-        console.log(response);
-    })
-    .catch((err) => {
-        console.log("Ocurrió un error inesperado", err);
-    });
-```
-
-#### `listPorts()`
-
-Devuelve una lista de los puertos del computador disponibles para conectarse.
-
-```javascript
-pos.listPorts()
-    .then((ports) => {
-        console.log(ports);
-    })
-    .catch((err) => {
-        console.log("Ocurrió un error inesperado", err);
-    });
-```
-
-#### `connect(portName)`
-
-Este método permite en un solo comando buscar un POS dentro de los puertos disponibles y conectarse automáticamente al primer POS que encuentre (en caso de haber más de uno).
-
-```javascript
-let portName = "/dev/tty.usb2412412"; //Ejemplo En caso de mac
-let portName = "COM4"; //Ejempo en caso de windows
-pos.connect(portName)
-    .then((response) => {
-        console.log("Conectado correctamente");
-    })
-    .catch((err) => {
-        console.log("Ocurrió un error inesperado", err);
-    });
-```
-
-#### `disconnect()`
-
-Desconectar (cerrar conexión serial) con el POS actualmente conectado.
-
-```javascript
-pos.disconnect()
-    .then((response) => {
-        console.log("Puerto descontactado correctamente");
-    })
-    .catch((err) => {
-        console.log("Ocurrió un error inesperado", err);
-    });
-```
-
-#### `isConnected()`
-
-Devuelve `true` en caso de que exista una conexión activa con el POS y `false` en caso contrario
-
-```javascript
-let connected = pos.isConnected();
-```
-
-#### `getConnectedPort()`
-
-Devuelve el puerto al que se está conectado en caso de que exista una conexión activa con el POS y `false` en caso contrario.
-
-```javascript
-let connectedToPort = pos.getConnectedPort();
-```
-
-#### `send(payload, waitResponse = true, callback = null)`
-
-Este comando, si bien es de uso interno, es posible usarlo públicamente y permite enviar un payload al POS. Este es el
-método que ocupan todos los siguientes helpers para comunicarse con el POS.
-
-Este método devuelve una promesa. Si `waitResponse` es `false` esta promesa se resuelve cuando el comando es recibido
-correctamente por el POS (se recibe ack). Si `waitResponse` es `true` la promesa se resuelve cuando llega un mensaje de
-respuesta del POS (ejemplo, cuando la venta termina y el POS envía el resultado de esta venta).
-
-`payload` es el mensaje a enviar, como string (`"0200"`). La respuesta siempre se resuelve como texto. `getResponsesAsHexArray()` se mantiene por compatibilidad, pero ya no cambia lo que se resuelve; para ver los bytes enviados y recibidos usa `setDebug(true)`.
-
-Si `callback` es una función, esta se ejecutará cada vez que el POS envíe algo. Se usa para obtener los status intermedios de una venta que se envían antes de que llegue la respuesta final.
-
-```javascript
-pos.send("0500||", false) // Cerrar día  con waitResponse false
-    .then((response) => {
-        console.log(
-            "Comando enviado correctamente (se recibió ack del POS)",
-            response
-        );
-    })
-    .catch((err) => {
-        console.log("Ocurrió un error inesperado", err);
+    const { responseCode, voucher } = await pos.sale({
+        amount: 1500,
+        ticket: "ABC123",
+        sendVoucher: true
     });
 
-pos.send("0500||", true) // Cerrar día con waitResponse true
-    .then((response) => {
-        console.log("Respuesta recibida por el POS", response);
-    })
-    .catch((err) => {
-        console.log("Ocurrió un error inesperado", err);
-    });
-```
-
-#### `poll()`
-
-Ejecuta un comando `poll` en el POS.
-
-```javascript
-pos.poll()
-    .then((response) => {
-        console.log("poll ejecutado. Respuesta: ", response);
-    })
-    .catch((err) => {
-        console.log("Ocurrió un error inesperado", err);
-    });
-```
-
-#### `loadKeys()`
-
-Ejecuta un comando `loadKeys` en el POS.
-
-```javascript
-pos.loadKeys()
-    .then((response) => {
-        console.log("loadKeys ejecutado. Respuesta: ", response);
-    })
-    .catch((err) => {
-        console.log("Ocurrió un error inesperado", err);
-    });
-```
-
-#### `closeDay()`
-
-Ejecuta un comando `closeDay` en el POS.
-
-```javascript
-pos.closeDay()
-    .then((response) => {
-        console.log("closeDay ejecutado. Respuesta: ", response);
-    })
-    .catch((err) => {
-        console.log("Ocurrió un error inesperado", err);
-    });
-```
-
-#### `getLastSale()`
-
-Ejecuta un comando `getLastSale` en el POS.
-
-```javascript
-pos.getLastSale()
-    .then((response) => {
-        console.log("getLastSale ejecutado. Respuesta: ", response);
-    })
-    .catch((err) => {
-        console.log("Ocurrió un error inesperado", err);
-    });
-```
-
-#### `getTotals()`
-
-Ejecuta un comando `getTotals` en el POS.
-
-```javascript
-pos.getTotals()
-    .then((response) => {
-        console.log("getTotals ejecutado. Respuesta: ", response);
-    })
-    .catch((err) => {
-        console.log("Ocurrió un error inesperado", err);
-    });
-```
-
-#### `salesDetail(printOnPos = false)`
-
-Obtiene detalle de las ventas del POS. `printOnPos` indica si se desea imprimir en papel el detalle de ventas en el POS.
-Si `printOnPos` es true, el POS no enviará respuesta al computador y solo lo imprimirá, por lo que la promesa de
-respuesta se ejecutará cuando llegue el ack de que el POS recibió el comando. En caso contrario, la promesa se resuelve
-cuando llega la lista con todas las ventas.
-
-```javascript
-pos.salesDetail()
-    .then((response) => {
-        console.log("salesDetail ejecutado. Respuesta: ", response);
-    })
-    .catch((err) => {
-        console.log("Ocurrió un error inesperado", err);
-    });
-```
-
-#### `refund(operationId)`
-
-Ejecuta un comando `refund` en el POS. `operationId` es el ID de la operación que se desea anular.
-
-```javascript
-pos.refund("102")
-    .then((response) => {
-        console.log("refund ejecutado. Respuesta: ", response);
-    })
-    .catch((err) => {
-        console.log("Ocurrió un error inesperado", err);
-    });
-```
-
-#### `changeToNormalMode()`
-
-Ejecuta un comando `changeToNormalMode` en el POS.
-
-```javascript
-pos.changeToNormalMode()
-    .then((response) => {
-        console.log("changeToNormalMode ejecutado. Respuesta: ", response);
-    })
-    .catch((err) => {
-        console.log("Ocurrió un error inesperado", err);
-    });
-```
-
-#### `sale(amount, ticket, sendStatus = false, callback = null)`
-
-Ejecuta un comando `sale` en el POS.
-`amount` es el integer que representa el monto a pagar. `ticket` es un número de ticket que te permita
-referenciar la venta internamente.
-
-Si `sendStatus` es `false` el POS solo enviará un mensaje cuando se termine el proceso de venta. Si `sendStatus` es
-`false` el POS enviará mensajes a medida que se va avanzando en el proceso (se selecciona método de pago,
-el usuario pasa la tarjeta, se ingresa la clave, etc). Estos mensajes de estados intermedios se pueden capturar
-definiendo una función en el parámetro `callback`
-
-```javascript
-// Venta simple sin estados intermedios
-pos.sale(1500, "12423")
-    .then((response) => {
-        console.log("sale finalizado. Respuesta: ", response);
-    })
-    .catch((err) => {
-        console.log("Ocurrió un error inesperado", err);
-    });
-
-// Venta con estados intermedios
-let callback = function (data) {
-    console.log("Mensaje intermedio recibido:  ", data);
+    console.log(responseCode.isSuccess, responseCode.message, voucher?.lines);
+    await pos.disconnect();
 };
-pos.sale(1500, "12423", true, callback)
-    .then((response) => {
-        console.log("sale finalizado. Respuesta: ", response);
-    })
-    .catch((err) => {
-        console.log("Ocurrió un error inesperado", err);
-    });
+
+main().catch(console.error);
 ```
+
+Para un POS Autoservicio usa `PosAutoservicio`. El paquete incluye los tipos de TypeScript.
+
+### Opciones
+
+Se entregan al crear el POS y todas son opcionales:
+
+| Opción | Uso | Por defecto |
+|---|---|---|
+| `baudRate` | velocidad del puerto | 115200 en Integrado y 19200 en Autoservicio |
+| `timeoutMs` | espera máxima de la respuesta de un comando; se reinicia con cada mensaje intermedio | 150000 |
+| `ackTimeoutMs` | espera del ACK antes de reenviar un comando que se puede repetir | 1000 |
+| `ackRetries` | reenvíos de un comando | 3 |
+| `logger` | objeto con `debug(texto)` y `trace(texto)` | sin registro |
+
+```javascript
+const pos = new PosAutoservicio({
+    timeoutMs: 60000,
+    logger: { debug: console.log, trace: () => undefined }
+});
+```
+
+`trace` recibe los bytes enviados y recibidos, que incluyen los datos de las transacciones.
+
+### Conexión
+
+| Método | Resultado |
+|---|---|
+| `connect(puerto)` | conecta al puerto, por ejemplo `/dev/cu.usbmodem1101` o `COM4`, y comprueba que responde un POS |
+| `autoconnect()` | busca en todos los puertos y entrega el primero en que responde un POS, o `null` |
+| `disconnect()` | cierra el puerto |
+| `connectedPort` | nombre del puerto conectado, o `null` |
+| `listPorts()` | función del paquete que lista los puertos del computador |
+
+```javascript
+const { listPorts } = require("transbank-pos-sdk");
+
+const ports = await listPorts();
+await pos.connect(ports[0].path);
+```
+
+### Eventos
+
+| Evento | Contenido |
+|---|---|
+| `connected` | nombre del puerto |
+| `disconnected` | el error que cortó la conexión, o `null` si la cerró el SDK |
+| `intermediate` | mensaje de avance de una venta, con `responseCode` |
+
+El POS envía mensajes intermedios cuando la venta se pide con `sendStatus: true`:
+
+```javascript
+pos.on("intermediate", ({ responseCode }) => {
+    console.log(responseCode.value, responseCode.message);
+});
+
+await pos.sale({ amount: 1500, ticket: "ABC123", sendStatus: true });
+```
+
+### Comandos comunes
+
+| Método | Uso |
+|---|---|
+| `poll()` | comprueba que el POS responde |
+| `loadKeys()` | carga de llaves |
+| `sale({ amount, ticket, sendVoucher, sendStatus })` | venta |
+| `multiCodeSale({ amount, ticket, commerceProviderCode, sendVoucher, sendStatus })` | venta multicódigo; `commerceProviderCode` es el código del comercio prestador |
+
+- `amount` es un entero entre 50 y 999999999.
+- `ticket` es un texto. En Integrado admite hasta 6 caracteres, y exactamente 6 en la venta multicódigo. En Autoservicio admite hasta 20.
+- `commerceProviderCode` es un texto de hasta 12 dígitos.
+- `sendVoucher` y `sendStatus` son `false` por defecto.
+
+### Comandos de `PosIntegrado`
+
+| Método | Uso |
+|---|---|
+| `lastSale()` | última venta |
+| `multiCodeLastSale({ sendVoucher })` | última venta multicódigo |
+| `refund(numeroDeOperacion)` | anula una venta; recibe el `operationNumber` de la venta, como número |
+| `totals()` | cantidad de transacciones y monto total |
+| `details({ printOnPos })` | lista de ventas; con `printOnPos: true` el POS las imprime y la lista llega vacía |
+| `multiCodeDetails({ printOnPos })` | lista de ventas multicódigo |
+| `closeBatch()` | cierre de lote |
+| `setNormalMode()` | cambia el POS a modo normal |
+
+Si el POS rechaza el detalle de ventas, la lista llega vacía, igual que cuando no hay ventas. `totals()` informa el código de respuesta.
+
+### Comandos de `PosAutoservicio`
+
+| Método | Uso |
+|---|---|
+| `lastSale({ sendVoucher })` | última venta |
+| `refund()` | anula la última venta |
+| `closeBatch({ sendVoucher })` | cierre de lote |
+| `initialization()` | inicializa el POS |
+| `initializationResponse()` | resultado de la última inicialización |
+
+El POS se reinicia después de `initialization()`. Espera a que termine antes de enviar otro comando: uno enviado mientras tanto puede esperar hasta `timeoutMs`.
+
+### Respuestas
+
+- `responseCode` tiene `value`, `message` e `isSuccess`. Un rechazo del POS no lanza un error: revisa `responseCode.isSuccess`.
+- `raw` es la respuesta original del POS.
+- Los campos vacíos llegan como `null`.
+- `commerceCode`, `commerceProviderCode` y `last4Digits` son textos, para conservar los ceros iniciales.
+- Las fechas tienen `raw`, el texto original, e `iso`, que es `null` si la fecha no es válida. `iso` no incluye zona horaria.
+- `voucher` es `null` o tiene `raw` y `lines`, con líneas de 40 caracteres. `lines` es `null` si el largo del voucher no lo permite.
+- `installmentsCount` e `installmentAmount` son el número y el monto de las cuotas en ambos modelos. `PosAutoservicio` agrega `installmentsType` e `installmentsTypeDescription`.
+
+### Errores
+
+Todos los errores del SDK extienden `PosError`:
+
+| Error | Causa |
+|---|---|
+| `InvalidRequestError` | un dato del comando no es válido; `field` indica cuál. No se envió nada al POS |
+| `NotConnectedError` | no hay un POS conectado |
+| `BusyError` | hay otra operación en curso |
+| `RejectedError` | el POS no aceptó el comando |
+| `TimeoutError` | el POS no respondió a tiempo |
+| `ConnectionError` | el puerto no se pudo abrir o usar, o se perdió la conexión |
+| `MalformedResponseError` | la respuesta no tiene un código válido; `raw` la conserva |
+
+`TimeoutError` y `ConnectionError` tienen `isAcknowledged`, que indica si el POS confirmó que recibió el comando. **`false` no significa que no se cobró:** la confirmación pudo perderse. Después de una venta que termina con uno de estos errores, o con `MalformedResponseError`, consulta `lastSale()` antes de repetirla.
 
 ### Proyecto de ejemplo
 
@@ -365,7 +195,7 @@ La documentación relevante para usar este SDK es:
 npm test
 ```
 
-Corre los tests unitarios, los e2e y la caracterización contra un POS simulado (`tests/characterization`). Las diferencias con el comportamiento esperado están en [docs/divergencias.md](docs/divergencias.md).
+Corre los tests unitarios y los de cada modelo (`tests/integrado` y `tests/autoservicio`) contra un POS simulado. `npm run test:bundle` corre los de cada modelo contra `dist`, así que requiere `npm run build`.
 
 ## **Lint**
 
@@ -389,10 +219,10 @@ Sin `TBK_POS_PORT` se omiten todas. Ninguna otra aplicación puede tener abierto
 | `TBK_POS_MODEL` | `autoservicio` o `integrado` (obligatoria) |
 | `TBK_POS_BAUD_RATE` | velocidad del puerto; por defecto 19200 en Autoservicio y 115200 en Integrado |
 | `TBK_POS_SALE` | monto: habilita la venta, que hay que operar con una tarjeta de prueba |
-| `TBK_POS_TICKET` | ticket de la venta en Integrado (por defecto `NODE01`) |
-| `TBK_POS_VOUCHER` | `0` para no pedir voucher en Integrado |
+| `TBK_POS_TICKET` | ticket de las ventas (por defecto `NODE01`, y `NODE02` en la multicódigo) |
+| `TBK_POS_VOUCHER` | `0` para no pedir el voucher de las ventas |
 | `TBK_POS_MULTI_CODE_SALE`, `TBK_POS_MULTI_CODE_COMMERCE` | monto y comercio: habilitan la venta multicódigo |
-| `TBK_POS_REFUND` | número de operación: anula esa venta (Integrado) |
+| `TBK_POS_REFUND` | en Integrado, el número de operación de la venta que se anula; en Autoservicio, cualquier valor anula la última venta |
 | `TBK_POS_CLOSE_BATCH` | cualquier valor: ejecuta un cierre de lote real |
 | `TBK_POS_SET_NORMAL_MODE` | cualquier valor: deja el POS Integrado en modo normal |
 | `TBK_POS_DETAILS_PRINT` | cualquier valor: imprime el detalle de ventas en el POS Integrado |
