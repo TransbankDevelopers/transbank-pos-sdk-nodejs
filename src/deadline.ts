@@ -14,6 +14,8 @@ export class Deadline {
 
     private readonly onExpire: () => void;
 
+    private isSettling = false;
+
     private cancelTimer: () => void = () => undefined;
 
     constructor(
@@ -37,30 +39,38 @@ export class Deadline {
         }
 
         this.schedule(() => {
-            this.waitForLastFrame();
+            this.waitForLastFrame(this.onExpire);
         }, timeoutMs);
     }
 
     extend(): void {
-        if (!this.policy.requiresAck) {
+        if (!this.policy.requiresAck && !this.isSettling) {
             this.start();
         }
+    }
+
+    settle(delayMs: number, onSettled: () => void): void {
+        this.isSettling = true;
+
+        this.schedule(() => {
+            this.waitForLastFrame(onSettled);
+        }, delayMs);
     }
 
     cancel(): void {
         this.cancelTimer();
     }
 
-    private waitForLastFrame(): void {
+    private waitForLastFrame(onFinished: () => void): void {
         const timeLeftMs = this.receivingTimeLeftMs();
 
         if (timeLeftMs === 0) {
-            this.onExpire();
+            onFinished();
 
             return;
         }
 
-        this.schedule(this.onExpire, timeLeftMs);
+        this.schedule(onFinished, timeLeftMs);
     }
 
     private schedule(callback: () => void, delayMs: number): void {

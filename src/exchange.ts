@@ -3,7 +3,10 @@ import type { DeadlinePolicy } from "./deadline";
 import type { Session, SessionEvent, UnacknowledgedReason } from "./link";
 
 export type Step<T> =
-    { type: "ignore" } | { type: "continue" } | { type: "done"; value: T };
+    | { type: "ignore" }
+    | { type: "continue" }
+    | { type: "settle"; value: T; afterMs: number }
+    | { type: "done"; value: T };
 
 export type ReceivedFrame = { payload: Uint8Array; raw: Uint8Array };
 
@@ -109,13 +112,21 @@ export const exchange = <T>(
             }
         );
 
+        const finish = (value: T): void => {
+            release();
+            resolve(value);
+        };
+
         const run = (handler: () => Step<T>): void => {
             try {
                 const step = handler();
 
                 if (step.type === "done") {
-                    release();
-                    resolve(step.value);
+                    finish(step.value);
+                } else if (step.type === "settle") {
+                    deadline.settle(step.afterMs, () => {
+                        finish(step.value);
+                    });
                 } else if (step.type === "continue") {
                     deadline.extend();
                 }

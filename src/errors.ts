@@ -2,14 +2,12 @@ export class PosError extends Error {
     override readonly name: string = "PosError";
 }
 
-export type RequestField = "amount" | "ticket";
-
 export class InvalidRequestError extends PosError {
     override readonly name = "InvalidRequestError";
 
-    readonly field: RequestField;
+    readonly field: string;
 
-    constructor(field: RequestField, reason: string) {
+    constructor(field: string, reason: string) {
         super(reason);
         this.field = field;
     }

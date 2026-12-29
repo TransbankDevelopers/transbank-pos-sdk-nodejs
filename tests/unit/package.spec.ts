@@ -3,12 +3,13 @@ import EventEmitter from "node:events";
 import Transbank = require("../../src/index");
 
 describe("package entry point", () => {
-    it("exports only the two POS classes", () => {
+    it("exports only the POS classes", () => {
         const exportedNames = Object.keys(Transbank).sort();
 
         expect(exportedNames).toStrictEqual([
             "POSAutoservicio",
-            "POSIntegrado"
+            "POSIntegrado",
+            "PosIntegrado"
         ]);
     });
 
