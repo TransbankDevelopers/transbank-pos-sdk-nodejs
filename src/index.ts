@@ -2,6 +2,7 @@ import POSIntegradoClass, {
     type SaleDetail as SaleDetailType
 } from "./PosIntegrado";
 import POSAutoservicioClass from "./PosAutoservicio";
+import { PosAutoservicio as PosAutoservicioV5 } from "./autoservicio";
 import { PosIntegrado as PosIntegradoClass } from "./integrado";
 import type {
     DebugLogger as DebugLoggerType,
@@ -15,6 +16,7 @@ declare namespace Transbank {
     type POSIntegrado = POSIntegradoClass;
     type POSAutoservicio = POSAutoservicioClass;
     type PosIntegrado = PosIntegradoClass;
+    type PosAutoservicio = PosAutoservicioV5;
     type PortInfo = PortInfoType;
     type IntermediateResponse = IntermediateResponseType;
     type IntermediateCallback = IntermediateCallbackType;
@@ -26,7 +28,8 @@ declare namespace Transbank {
 const Transbank = {
     POSIntegrado: POSIntegradoClass,
     POSAutoservicio: POSAutoservicioClass,
-    PosIntegrado: PosIntegradoClass
+    PosIntegrado: PosIntegradoClass,
+    PosAutoservicio: PosAutoservicioV5
 };
 
 export = Transbank;
