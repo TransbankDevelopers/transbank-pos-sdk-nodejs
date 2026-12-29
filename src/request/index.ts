@@ -2,7 +2,41 @@ import { InvalidRequestError } from "../errors";
 
 const MIN_AMOUNT = 50;
 const MAX_AMOUNT = 999_999_999;
+const MAX_OPERATION_NUMBER = 999_999;
+const COMMERCE_CODE = /^\d{1,12}$/;
 const ALLOWED_TICKET = /^[ -{}~\u00A0-\u00FF]*$/;
+
+export const assertRequest = (
+    request: unknown,
+    allowedFields: readonly string[]
+): void => {
+    if (typeof request !== "object" || request === null) {
+        throw new InvalidRequestError(
+            "request",
+            "The request must be an object."
+        );
+    }
+
+    const unsupportedField = Object.keys(request).find(
+        (field) => !allowedFields.includes(field)
+    );
+
+    if (unsupportedField !== undefined) {
+        throw new InvalidRequestError(
+            unsupportedField,
+            "The request has a field that is not supported."
+        );
+    }
+};
+
+export const assertOption = (field: string, value: unknown): void => {
+    if (value !== undefined && typeof value !== "boolean") {
+        throw new InvalidRequestError(
+            field,
+            `The option ${field} must be a boolean.`
+        );
+    }
+};
 
 export const assertAmount = (amount: number): void => {
     if (
@@ -51,6 +85,31 @@ export const assertTicketLength = (ticket: string, length: number): void => {
         throw new InvalidRequestError(
             "ticket",
             `The ticket must have ${length} characters.`
+        );
+    }
+};
+
+export const assertCommerceCode = (commerceCode: string | undefined): void => {
+    if (
+        commerceCode !== undefined &&
+        (typeof commerceCode !== "string" || !COMMERCE_CODE.test(commerceCode))
+    ) {
+        throw new InvalidRequestError(
+            "commerceCode",
+            "The commerce code must be a string of up to 12 digits."
+        );
+    }
+};
+
+export const assertOperationNumber = (operationNumber: number): void => {
+    if (
+        !Number.isInteger(operationNumber) ||
+        operationNumber < 1 ||
+        operationNumber > MAX_OPERATION_NUMBER
+    ) {
+        throw new InvalidRequestError(
+            "operationNumber",
+            `The operation number must be an integer between 1 and ${MAX_OPERATION_NUMBER}.`
         );
     }
 };
