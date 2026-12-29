@@ -16,12 +16,19 @@ export type RequestMessage = AckMessage & {
     responseCode: string | null;
 };
 
+export type DetailsMessage = AckMessage & {
+    responseCode: string;
+    hasSale: (raw: string) => boolean;
+};
+
 export type ResponseListeners = {
     onIntermediate?: (message: ResponseMessage) => void;
     onSalesDetail?: ((message: ResponseMessage) => boolean) | null;
 };
 
 const SALES_DETAIL_RESPONSE_CODE = "0261";
+
+const SECOND_END_WINDOW_MS = 1000;
 
 const ignore: { type: "ignore" } = { type: "ignore" };
 
@@ -94,5 +101,56 @@ export const requestResponse = (
         onIntermediate: (frame) => {
             listeners.onIntermediate?.(messageOf(frame));
         }
+    });
+};
+
+export const requestDetails = (
+    session: Session,
+    command: DetailsMessage,
+    policy: ExchangePolicy
+): Promise<string[]> => {
+    const details: string[] = [];
+    let isAcknowledged = false;
+    let hasEnded = false;
+
+    const settle: Step<string[]> = {
+        type: "settle",
+        value: details,
+        afterMs: SECOND_END_WINDOW_MS
+    };
+
+    const receive = (raw: string): Step<string[]> => {
+        if (command.hasSale(raw)) {
+            if (!details.includes(raw)) {
+                details.push(raw);
+            }
+
+            return hasEnded ? settle : { type: "continue" };
+        }
+
+        if (hasEnded) {
+            return done(details);
+        }
+
+        hasEnded = true;
+
+        return settle;
+    };
+
+    return exchange<string[]>(session, optionsOf(command, policy), {
+        onAck: () => {
+            isAcknowledged = true;
+
+            return ignore;
+        },
+        onFrame: ({ payload }) => {
+            const raw = textOf(payload);
+
+            return isAcknowledged &&
+                functionCodeOf(raw) === command.responseCode
+                ? receive(raw)
+                : ignore;
+        },
+        onIntermediate: () => undefined
     });
 };

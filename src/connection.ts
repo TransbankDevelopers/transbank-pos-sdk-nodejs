@@ -1,6 +1,6 @@
-import { requestAck, requestResponse, textOf } from "./client";
+import { requestAck, requestDetails, requestResponse, textOf } from "./client";
 import { pollCommand } from "./command";
-import type { Command, ResponseCommand } from "./command";
+import type { Command, DetailsCommand, ResponseCommand } from "./command";
 import {
     BusyError,
     ConnectionError,
@@ -178,6 +178,16 @@ export class Connection {
         );
 
         return command.parse(raw);
+    }
+
+    async sendForDetails<T>(command: DetailsCommand<T>): Promise<T[]> {
+        const session = this.openedSession();
+
+        const details = await this.exchange(() =>
+            requestDetails(session, command, this.policy(false))
+        );
+
+        return details.map((raw) => command.parse(raw));
     }
 
     private async run(

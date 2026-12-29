@@ -1,6 +1,11 @@
 import { EventEmitter } from "node:events";
 import { loadKeysCommand, pollCommand } from "./command";
-import type { LoadKeysResponse } from "./command";
+import type {
+    Command,
+    DetailsCommand,
+    LoadKeysResponse,
+    ResponseCommand
+} from "./command";
 import { Connection } from "./connection";
 import type { ConnectionLogger, ConnectionModel, PortInfo } from "./connection";
 import { parseIntermediate } from "./response";
@@ -97,11 +102,23 @@ export abstract class Pos extends EventEmitter<PosEvents> {
     }
 
     poll(): Promise<void> {
-        return this.connection.sendForAck(pollCommand);
+        return this.requestAck(pollCommand);
     }
 
     loadKeys(): Promise<LoadKeysResponse> {
-        return this.connection.sendForResponse(loadKeysCommand);
+        return this.requestResponse(loadKeysCommand);
+    }
+
+    protected requestAck(command: Command): Promise<void> {
+        return this.connection.sendForAck(command);
+    }
+
+    protected requestResponse<T>(command: ResponseCommand<T>): Promise<T> {
+        return this.connection.sendForResponse(command);
+    }
+
+    protected requestDetails<T>(command: DetailsCommand<T>): Promise<T[]> {
+        return this.connection.sendForDetails(command);
     }
 
     private announce(port: string): void {

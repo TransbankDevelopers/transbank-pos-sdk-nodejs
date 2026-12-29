@@ -11,7 +11,13 @@ export type ResponseCommand<T> = Command & {
     parse: (raw: string) => T;
 };
 
+export type DetailsCommand<T> = ResponseCommand<T> & {
+    hasSale: (raw: string) => boolean;
+};
+
 export type LoadKeysResponse = TerminalResponse;
+
+export const flagOf = (isEnabled = false): "0" | "1" => (isEnabled ? "1" : "0");
 
 export const pollCommand: Command = { payload: "0100", isRepeatable: true };
 
