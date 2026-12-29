@@ -78,7 +78,6 @@ const typedCorrectnessRules = {
     "@typescript-eslint/prefer-namespace-keyword": "error",
     "@typescript-eslint/restrict-template-expressions": "error",
     "@typescript-eslint/triple-slash-reference": "error",
-    "@typescript-eslint/no-namespace": ["error", { allowDeclarations: true }],
     "@typescript-eslint/ban-ts-comment": [
         "error",
         {
@@ -185,11 +184,7 @@ export default defineConfig(
         plugins: { jest: jestPlugin },
         rules: {
             ...safeTypingRules,
-            ...testHygieneRules,
-            "@typescript-eslint/no-require-imports": [
-                "error",
-                { allowAsImport: true }
-            ]
+            ...testHygieneRules
         }
     },
     {
