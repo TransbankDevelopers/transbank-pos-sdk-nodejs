@@ -1,7 +1,9 @@
 import { describe, expect, it } from "@jest/globals";
 import { requestAck, requestResponse } from "../../src/client";
 import { ACK, buildResponseFrame } from "../support/frames";
+import { settle } from "../support/posSimulator";
 import { createSession, openSession } from "../support/session";
+import { track } from "../support/track";
 
 const POLICY = {
     timeoutMs: 5000,
@@ -17,12 +19,13 @@ describe("client requests", () => {
     it("ignores a frame while it waits for the ACK", async () => {
         const { session, transport } = await openSession();
 
-        const poll = requestAck(session, POLL, POLICY);
+        const poll = track(requestAck(session, POLL, POLICY));
         transport.receive(buildResponseFrame("0810|00"));
-        const answered = transport.takeWrites();
+        await settle();
+        const settledEarly = poll.state.settled;
         transport.receive(Uint8Array.of(ACK));
 
-        expect(answered).toHaveLength(2);
+        expect(settledEarly).toBe(false);
         await expect(poll).resolves.toBe(true);
     });
 

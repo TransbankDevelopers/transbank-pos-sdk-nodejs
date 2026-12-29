@@ -121,6 +121,20 @@ describe("PosAutoservicio multicode sale response", () => {
         }
     );
 
+    it("reads an installments type other than their count", async () => {
+        const response = await run(
+            (pos) => pos.multiCodeSale(SALE),
+            COMMAND,
+            `${HEADER}|1234||01|03|5000|CUOTAS SIN INTERES`
+        );
+
+        expect(response).toMatchObject({
+            installmentsType: 1,
+            installmentsCount: 3,
+            installmentAmount: 5000
+        });
+    });
+
     it("reads a provider surrounded by spaces", async () => {
         const response = await run(
             (pos) => pos.multiCodeSale(SALE),

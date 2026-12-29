@@ -100,9 +100,10 @@ describe("Pos response timeout", () => {
 
         const loadKeys = track(pos.loadKeys());
         await sim.expectCommand("0800");
-        await sim.sendAck();
-        await sim.elapse(TIMEOUT_MS - 1000);
+        await sim.elapse(950);
+        await sim.sendNack();
 
+        await sim.expectCommand("0800");
         expect(loadKeys.state.settled).toBe(false);
     });
 });

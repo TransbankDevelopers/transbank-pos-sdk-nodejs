@@ -125,6 +125,17 @@ describe("PosAutoservicio sale response", () => {
         });
     });
 
+    it("reads an installments type other than their count", async () => {
+        const raw = CREDIT.replace("|03|03|3334|", "|01|03|5000|");
+        const response = await run((pos) => pos.sale(SALE), COMMAND, raw);
+
+        expect(response).toMatchObject({
+            installmentsType: 1,
+            installmentsCount: 3,
+            installmentAmount: 5000
+        });
+    });
+
     it("reads the installments after the voucher", async () => {
         const raw = CREDIT.replace("||03|", `|${saleCreditVoucher}|03|`);
 

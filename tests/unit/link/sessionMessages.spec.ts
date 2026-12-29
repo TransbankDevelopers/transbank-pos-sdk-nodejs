@@ -67,6 +67,21 @@ describe("session messages older than a command", () => {
         expect(transport.writes).toStrictEqual([ACK_HEX, commandHex(SALE)]);
     });
 
+    it("does not repeat a sale sent after the message that follows a NACK", async () => {
+        const { session, transport } = await openSession();
+        send(session, "0800");
+        sendAfterNextFrame(session, SALE);
+
+        transport.receive(
+            Buffer.concat([Uint8Array.of(NACK), buildResponseFrame("0900|78")])
+        );
+
+        expect(transport.writes).toStrictEqual([
+            commandHex("0800"),
+            commandHex(SALE)
+        ]);
+    });
+
     it("does not confirm a command with an ACK received before it", async () => {
         const { session, transport, clock, events } = await openSession();
         sendAfterNextFrame(session, "0100");

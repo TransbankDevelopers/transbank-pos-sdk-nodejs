@@ -65,6 +65,8 @@ describe("PosIntegrado multicode sale command", () => {
         ["amount", { ...SALE, amount: 1000.5 }],
         ["ticket", { ...SALE, ticket: "ABC12" }],
         ["ticket", { ...SALE, ticket: "ABC1234" }],
+        ["ticket", { ...SALE, ticket: "AB|123" }],
+        ["ticket", { ...SALE, ticket: "AB\u0003123" }],
         ["commerceProviderCode", { ...SALE, commerceProviderCode: "" }],
         ["commerceProviderCode", { ...SALE, commerceProviderCode: "59702|" }],
         [
