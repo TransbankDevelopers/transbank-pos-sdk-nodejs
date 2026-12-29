@@ -12,10 +12,17 @@ import { callUntyped } from "../support/untyped";
 
 const APPROVED = { value: 0, message: "Aprobado", isSuccess: true };
 const INSTALLMENTS = {
-    kind: 3,
-    count: 3,
-    amount: 3334,
-    description: "CUOTAS SIN INTERES"
+    installmentsType: 3,
+    installmentsCount: 3,
+    installmentAmount: 3334,
+    installmentsTypeDescription: "CUOTAS SIN INTERES"
+};
+
+const NO_INSTALLMENTS = {
+    installmentsType: null,
+    installmentsCount: null,
+    installmentAmount: null,
+    installmentsTypeDescription: null
 };
 const SALE = { amount: 1000, ticket: "123456" };
 const COMMAND = "0200|1000|123456|0|0";
@@ -104,7 +111,7 @@ describe("PosAutoservicio sale response", () => {
             cardBrand: "P",
             realDate: { raw: "18032026123307", iso: "2026-03-18T12:33:07" },
             voucher: null,
-            installments: null,
+            ...NO_INSTALLMENTS,
             raw: DEBIT
         });
     });
@@ -114,7 +121,7 @@ describe("PosAutoservicio sale response", () => {
 
         expect(response).toMatchObject({
             voucher: null,
-            installments: INSTALLMENTS
+            ...INSTALLMENTS
         });
     });
 
@@ -125,18 +132,21 @@ describe("PosAutoservicio sale response", () => {
 
         expect(response.voucher?.raw).toBe(saleCreditVoucher);
         expect(response.voucher?.lines?.every(hasVoucherWidth)).toBe(true);
-        expect(response.installments).toStrictEqual(INSTALLMENTS);
+        expect(response).toMatchObject(INSTALLMENTS);
     });
 
     it.each([
-        ["debit", saleRealPosDebitResponse, 22, 92, null],
+        ["debit", saleRealPosDebitResponse, 22, 92, NO_INSTALLMENTS],
         ["credit", saleRealPosCreditResponse, 26, 91, INSTALLMENTS]
     ])(
         "reads the real %s response",
         async (_name, raw, lines, operationNumber, installments) => {
             const response = await run((pos) => pos.sale(SALE), COMMAND, raw);
 
-            expect(response).toMatchObject({ operationNumber, installments });
+            expect(response).toMatchObject({
+                operationNumber,
+                ...installments
+            });
             expect(response.voucher?.lines).toHaveLength(lines);
         }
     );
@@ -152,7 +162,7 @@ describe("PosAutoservicio sale response", () => {
             responseCode: { value: 7, isSuccess: false },
             authorizationCode: null,
             voucher: null,
-            installments: null
+            ...NO_INSTALLMENTS
         });
     });
 });
@@ -199,7 +209,7 @@ describe("PosAutoservicio last sale", () => {
         expect(response).toMatchObject({
             functionCode: "0260",
             accountingDate: { iso: "2026-03-10" },
-            installments: INSTALLMENTS,
+            ...INSTALLMENTS,
             voucher: { raw: lastSaleCreditVoucher }
         });
     });

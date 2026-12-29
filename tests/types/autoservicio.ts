@@ -3,9 +3,9 @@ import Transbank from "transbank-pos-sdk";
 const pos: Transbank.PosAutoservicio = new Transbank.PosAutoservicio();
 
 const sell = async (): Promise<number | null> => {
-    const { installments } = await pos.sale({ amount: 1500, ticket: "1" });
+    const { installmentsCount } = await pos.sale({ amount: 1500, ticket: "1" });
 
-    return installments?.count ?? null;
+    return installmentsCount;
 };
 
 const sellMultiCode = async (): Promise<string | null> => {

@@ -8,10 +8,17 @@ import {
 
 const PROVIDER = "597029414303";
 const INSTALLMENTS = {
-    kind: 3,
-    count: 3,
-    amount: 3334,
-    description: "CUOTAS SIN INTERES"
+    installmentsType: 3,
+    installmentsCount: 3,
+    installmentAmount: 3334,
+    installmentsTypeDescription: "CUOTAS SIN INTERES"
+};
+
+const NO_INSTALLMENTS = {
+    installmentsType: null,
+    installmentsCount: null,
+    installmentAmount: null,
+    installmentsTypeDescription: null
 };
 const SALE = {
     amount: 1000,
@@ -81,7 +88,7 @@ describe("PosAutoservicio multicode sale response", () => {
         expect(response).toMatchObject({
             commerceCode: PROVIDER,
             commerceProviderCode: "597012345678",
-            installments: INSTALLMENTS,
+            ...INSTALLMENTS,
             voucher: expected,
             raw
         });
@@ -109,7 +116,7 @@ describe("PosAutoservicio multicode sale response", () => {
             expect(response).toMatchObject({
                 commerceProviderCode: null,
                 voucher: expected,
-                installments: INSTALLMENTS
+                ...INSTALLMENTS
             });
         }
     );
@@ -134,12 +141,12 @@ describe("PosAutoservicio multicode sale response", () => {
         expect(response).toMatchObject({
             commerceProviderCode: null,
             voucher: null,
-            installments: INSTALLMENTS
+            ...INSTALLMENTS
         });
     });
 
     it.each([
-        ["debit", multiCodeSaleRealPosResponse, 22, null],
+        ["debit", multiCodeSaleRealPosResponse, 22, NO_INSTALLMENTS],
         ["credit", multiCodeSaleRealPosCreditResponse, 26, INSTALLMENTS]
     ])("reads the real %s response", async (_name, raw, lines, expected) => {
         const response = await run(
@@ -150,6 +157,6 @@ describe("PosAutoservicio multicode sale response", () => {
 
         expect(response.commerceProviderCode).toBeNull();
         expect(response.voucher?.lines).toHaveLength(lines);
-        expect(response.installments).toStrictEqual(expected);
+        expect(response).toMatchObject(expected);
     });
 });
