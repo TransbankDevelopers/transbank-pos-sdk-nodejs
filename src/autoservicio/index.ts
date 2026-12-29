@@ -21,6 +21,13 @@ import type { MultiCodeSaleResponse } from "./multiCodeSale";
 import { lastSaleCommand, saleCommand } from "./sale";
 import type { SaleResponse } from "./sale";
 
+export type {
+    CloseBatchResponse,
+    InitializationResponse,
+    MultiCodeSaleResponse,
+    SaleResponse
+};
+
 const MODEL: ConnectionModel = {
     baudRate: 19_200,
     responseLrc: "includesStx"

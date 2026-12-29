@@ -15,7 +15,6 @@
         "start": "tsc --watch",
         "typecheck": "tsc --noEmit && tsc -p tests/tsconfig.json",
         "test": "jest",
-        "test:e2e": "jest tests/e2e",
         "test:hardware": "jest --config tests/hardware/jest.config.js --runInBand",
         "test:bundle": "jest --config tests/bundle/jest.config.js",
         "test:types": "tsc -p tests/types/tsconfig.json",

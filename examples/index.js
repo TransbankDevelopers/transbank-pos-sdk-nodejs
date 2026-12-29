@@ -1,505 +1,244 @@
 const { rawlist, input, select } = require("@inquirer/prompts");
-const Transbank = require("../dist/index");
+const { PosAutoservicio, PosIntegrado, listPorts } = require("../dist/index");
 
-const CLOSE_PORT = 1;
-const PORT_OPEN = 2;
-const EXIT_CODE = 3;
+const CLOSE_PORT = "closePort";
+const EXIT = "exit";
 
-let pos;
-let selectedPosType;
-
-const COMMON_POS_OPERATION_CHOICES = [
-    { name: "Poll", value: "poll" },
-    { name: "Carga de llaves", value: "loadKey" },
-    { name: "Obtener última venta", value: "getLastSale" },
-    { name: "Realizar una venta", value: "sale" },
-    { name: "Realizar una venta multicódigo", value: "multicodeSale" },
-    { name: "Realizar una devolución", value: "refund" },
-    { name: "Cerrar sesión POS", value: "close" }
-];
-
-const askYesNo = async function (message) {
-    return select({
+const askYesNo = (message) =>
+    select({
         message,
         choices: [
             { name: "Si", value: true },
             { name: "No", value: false }
         ]
     });
+
+const askVoucher = async () => ({
+    sendVoucher: await askYesNo("¿Desea incluir el voucher en la respuesta?")
+});
+
+const askSale = async () => {
+    const amount = await input({
+        message: "Ingrese el monto de la venta:",
+        default: "1000"
+    });
+
+    const ticket = await input({
+        message: "Ingrese el ticket de la venta:",
+        default: "ABC123"
+    });
+
+    const sendStatus = await askYesNo("¿Desea recibir mensajes intermedios?");
+
+    return {
+        amount: Number(amount),
+        ticket,
+        sendStatus,
+        ...(await askVoucher())
+    };
 };
 
-const main = async function () {
-    selectedPosType = await showPosTypeMenu();
+const askMultiCodeSale = async () => {
+    const commerceProviderCode = await input({
+        message: "Ingrese el código del comercio prestador:",
+        default: "597029414308"
+    });
 
-    if (selectedPosType === "integrado") {
-        pos = new Transbank.POSIntegrado();
-    } else {
-        pos = new Transbank.POSAutoservicio();
+    return { ...(await askSale()), commerceProviderCode };
+};
+
+const askDetails = async () => ({
+    printOnPos: await askYesNo("¿Desea imprimir el detalle en el POS?")
+});
+
+const askOperationNumber = async () =>
+    Number(await input({ message: "Ingrese el número de operación:" }));
+
+const COMMON_OPERATIONS = [
+    { name: "Poll", run: (pos) => pos.poll() },
+    { name: "Carga de llaves", run: (pos) => pos.loadKeys() },
+    {
+        name: "Realizar una venta",
+        run: async (pos) => pos.sale(await askSale())
+    },
+    {
+        name: "Realizar una venta multicódigo",
+        run: async (pos) => pos.multiCodeSale(await askMultiCodeSale())
     }
+];
 
-    pos.setDebug(true);
+const INTEGRADO_OPERATIONS = [
+    { name: "Obtener la última venta", run: (pos) => pos.lastSale() },
+    {
+        name: "Obtener la última venta multicódigo",
+        run: async (pos) => pos.multiCodeLastSale(await askVoucher())
+    },
+    {
+        name: "Anular una venta",
+        run: async (pos) => pos.refund(await askOperationNumber())
+    },
+    { name: "Obtener totales", run: (pos) => pos.totals() },
+    {
+        name: "Ver el detalle de ventas",
+        run: async (pos) => pos.details(await askDetails())
+    },
+    {
+        name: "Ver el detalle de ventas multicódigo",
+        run: async (pos) => pos.multiCodeDetails(await askDetails())
+    },
+    { name: "Cerrar el lote", run: (pos) => pos.closeBatch() },
+    { name: "Cambiar a modo normal", run: (pos) => pos.setNormalMode() }
+];
 
-    let shouldExit = false;
-    let isConnected = false;
+const AUTOSERVICIO_OPERATIONS = [
+    {
+        name: "Obtener la última venta",
+        run: async (pos) => pos.lastSale(await askVoucher())
+    },
+    { name: "Anular la última venta", run: (pos) => pos.refund() },
+    {
+        name: "Cerrar el lote",
+        run: async (pos) => pos.closeBatch(await askVoucher())
+    },
+    { name: "Inicializar el POS", run: (pos) => pos.initialization() },
+    {
+        name: "Respuesta de inicialización",
+        run: (pos) => pos.initializationResponse()
+    }
+];
 
-    while (!shouldExit) {
-        const connectOption = await showConnectionMenu();
-        const connectionOperationResult =
-            await executeConnectionOption(connectOption);
-
-        if (connectionOperationResult === PORT_OPEN) {
-            isConnected = true;
-        }
-
-        if (connectionOperationResult === EXIT_CODE) {
-            shouldExit = true;
-        }
-
-        const operationState = await handleConnectedOperations(
-            shouldExit,
-            isConnected
-        );
-        shouldExit = operationState.shouldExit;
-        isConnected = operationState.isConnected;
+const MODELS = {
+    integrado: {
+        create: (options) => new PosIntegrado(options),
+        operations: [...COMMON_OPERATIONS, ...INTEGRADO_OPERATIONS]
+    },
+    autoservicio: {
+        create: (options) => new PosAutoservicio(options),
+        operations: [...COMMON_OPERATIONS, ...AUTOSERVICIO_OPERATIONS]
     }
 };
 
-const handleConnectedOperations = async function (exitRequested, connected) {
-    let shouldExit = exitRequested;
-    let isConnected = connected;
-
-    while (!shouldExit && isConnected) {
-        const option = await showMenu(selectedPosType);
-        const operationResult = await executeOption(option);
-
-        if (operationResult === CLOSE_PORT) {
-            isConnected = false;
-        }
-
-        if (operationResult === EXIT_CODE) {
-            shouldExit = true;
-            isConnected = false;
-        }
-    }
-
-    return { shouldExit, isConnected };
-};
-
-const showPosTypeMenu = async function () {
-    return select({
+const askModel = async () => {
+    const model = await select({
         message: "Seleccione el tipo de POS a utilizar:",
         choices: [
             { name: "POS Integrado", value: "integrado" },
             { name: "POS Autoservicio", value: "autoservicio" }
         ]
     });
+
+    return MODELS[model];
 };
 
-const getOperationsByPosType = function (posType) {
-    if (posType === "integrado") {
-        return [
-            ...COMMON_POS_OPERATION_CHOICES,
-            { name: "Cambiar a modo normal", value: "changeToNormalMode" },
-            { name: "Obtener totales", value: "getTotals" },
-            { name: "Ver detalle de ventas", value: "salesDetail" }
-        ];
+const autoconnect = async (pos) => {
+    const port = await pos.autoconnect();
+
+    if (port === null) {
+        console.log("No se encontró ningún POS conectado");
+    }
+};
+
+const connectToPort = async (pos) => {
+    const ports = await listPorts();
+
+    if (ports.length === 0) {
+        console.log("No hay puertos disponibles");
+
+        return;
     }
 
-    return [
-        ...COMMON_POS_OPERATION_CHOICES,
-        { name: "Inicializar POS", value: "initialization" },
-        {
-            name: "Respuesta de inicialización",
-            value: "initializationResponse"
+    const port = await rawlist({
+        message: "Seleccione un puerto:",
+        choices: ports.map(({ path }) => ({ name: path, value: path }))
+    });
+
+    await pos.connect(port);
+};
+
+const askConnection = () =>
+    rawlist({
+        message: "Seleccione una opción:",
+        choices: [
+            { name: "Auto conectar POS", value: autoconnect },
+            { name: "Seleccionar puerto manualmente", value: connectToPort },
+            { name: "Salir", value: EXIT }
+        ]
+    });
+
+const askOperation = (operations) =>
+    rawlist({
+        message: "Seleccione una opción:",
+        choices: [
+            ...operations.map(({ name, run }) => ({ name, value: run })),
+            { name: "Cerrar puerto", value: CLOSE_PORT },
+            { name: "Salir", value: EXIT }
+        ]
+    });
+
+const attempt = async (operation) => {
+    try {
+        const result = await operation();
+
+        if (result !== undefined) {
+            console.log(result);
         }
-    ];
+    } catch (error) {
+        console.log(`${error.name}: ${error.message}`);
+    }
 };
 
-const showMenu = async function (posType) {
-    const answer = await rawlist({
-        message: "Seleccione una opción:",
-        choices: [
-            ...getOperationsByPosType(posType),
-            { name: "Cerrar Puerto", value: "closePort" },
-            { name: "Salir", value: "exit" }
-        ]
-    });
+const operate = async (pos, operations) => {
+    while (pos.connectedPort !== null) {
+        const option = await askOperation(operations);
 
-    return answer;
-};
+        if (option === EXIT) {
+            return EXIT;
+        }
 
-const showConnectionMenu = async function () {
-    return rawlist({
-        message: "Seleccione una opción:",
-        choices: [
-            { name: "Auto conectar POS", value: "autoConnect" },
-            { name: "Seleccionar puerto manualmente", value: "listPort" },
-            { name: "Salir", value: "exit" }
-        ]
-    });
-};
-
-const showPortMenu = async function (portList) {
-    const choices = portList.map((port) => {
-        return {
-            name: `Puerto ${port.path}`,
-            value: port.path
-        };
-    });
-
-    return rawlist({
-        message: "Seleccione una opción:",
-        choices
-    });
-};
-
-const handlePoll = async function () {
-    await pos
-        .poll()
-        .then((response) => console.log("Respuesta Poll:", response))
-        .catch((error) => console.log("Error al ejecutar poll:", error));
-};
-
-const handleLoadKey = async function () {
-    await pos
-        .loadKeys()
-        .then((response) => console.log("Respuesta Carga de llaves:", response))
-        .catch((error) =>
-            console.log("Error al ejecutar carga de llaves:", error)
+        await attempt(() =>
+            option === CLOSE_PORT ? pos.disconnect() : option(pos)
         );
-};
-
-const handleInitialization = async function () {
-    await pos
-        .initialization()
-        .then((response) => console.log("Respuesta Initialization:", response))
-        .catch((error) =>
-            console.log("Error al ejecutar initialization:", error)
-        );
-};
-
-const handleInitializationResponse = async function () {
-    await pos
-        .initializationResponse()
-        .then((response) =>
-            console.log("Respuesta InitializationResponse:", response)
-        )
-        .catch((error) =>
-            console.log("Error al ejecutar initializationResponse:", error)
-        );
-};
-
-const handleGetLastSale = async function () {
-    if (selectedPosType === "autoservicio") {
-        const sendVoucher = await askYesNo(
-            "¿Desea incluir voucher en la respuesta?"
-        );
-
-        await pos
-            .getLastSale(sendVoucher)
-            .then((response) =>
-                console.log("Respuesta Última venta:", response)
-            )
-            .catch((error) =>
-                console.log("Error al obtener última venta:", error)
-            );
-
-        return;
     }
 
-    await pos
-        .getLastSale()
-        .then((response) => console.log("Respuesta Última venta:", response))
-        .catch((error) => console.log("Error al obtener última venta:", error));
+    return CLOSE_PORT;
 };
 
-const handleGetTotals = async function () {
-    await pos
-        .getTotals()
-        .then((response) => console.log("Respuesta Totales:", response))
-        .catch((error) => console.log("Error al obtener totales:", error));
-};
+const createPos = (create) => {
+    const pos = create({
+        logger: { debug: console.log, trace: () => undefined }
+    });
 
-const handleSalesDetail = async function () {
-    const printOnPos = await askYesNo("¿Desea imprimir el detalle en el POS?");
+    pos.on("connected", (port) => {
+        console.log(`Conectado a ${port}`);
+    });
 
-    await pos
-        .salesDetail(printOnPos)
-        .then((result) => {
-            console.log("Detalle de ventas:", result);
-        })
-        .catch((error) => {
-            console.log("Error al obtener detalle de ventas:", error);
-        });
-};
-
-const handleCloseDay = async function () {
-    if (selectedPosType === "autoservicio") {
-        const sendVoucher = await askYesNo(
-            "¿Desea incluir voucher de cierre en la respuesta?"
-        );
-
-        await pos
-            .closeDay(sendVoucher)
-            .then((response) => {
-                console.log("Cierre del día realizado:", response);
-            })
-            .catch((error) => {
-                console.log("Error al cerrar el día:", error);
-            });
-
-        return;
-    }
-
-    await pos
-        .closeDay()
-        .then((response) => {
-            console.log("Cierre del día realizado:", response);
-        })
-        .catch((error) => {
-            console.log("Error al cerrar el día:", error);
-        });
-};
-
-const handleChangeToNormalMode = async function () {
-    await pos
-        .changeToNormalMode()
-        .then((response) =>
-            console.log("POS cambiado a modo normal:", response)
-        )
-        .catch((error) =>
-            console.log("Error al cambiar a modo normal:", error)
-        );
-};
-
-const handleClosePort = async function () {
-    const result = await pos.disconnect();
-
-    if (result) {
+    pos.on("disconnected", () => {
         console.log("Puerto desconectado");
+    });
 
-        return CLOSE_PORT;
-    }
+    pos.on("intermediate", ({ responseCode }) => {
+        console.log(`Mensaje del POS: ${responseCode.message}`);
+    });
 
-    console.log("No se logro cerrar el puerto");
-
-    return null;
+    return pos;
 };
 
-const handleExit = async function () {
-    console.log("Saliendo...");
+const main = async () => {
+    const { create, operations } = await askModel();
+    const pos = createPos(create);
+    let option = await askConnection();
+
+    while (option !== EXIT) {
+        const connect = option;
+        await attempt(() => connect(pos));
+        const result = await operate(pos, operations);
+        option = result === EXIT ? EXIT : await askConnection();
+    }
+
     await pos.disconnect();
-
-    return EXIT_CODE;
 };
 
-const executeOption = async function (option) {
-    const handler = optionHandlers[option];
-
-    if (!handler) {
-        console.log("Opción no válida. Inténtalo de nuevo.");
-
-        return;
-    }
-
-    return handler();
-};
-
-const executeConnectionOption = async function (option) {
-    switch (option) {
-        case "autoConnect":
-            return autoConnect();
-
-        case "listPort": {
-            const portList = await pos.listPorts();
-
-            if (portList.length === 0) {
-                console.log("No hay puertos disponibles");
-
-                return;
-            }
-
-            const selectedPort = await showPortMenu(portList);
-
-            try {
-                const result = await pos.connect(selectedPort);
-
-                if (result) {
-                    console.log("Puerto conectado");
-
-                    return PORT_OPEN;
-                }
-            } catch (error) {
-                console.log(error.message);
-            }
-
-            console.log("No se logro abrir el puerto");
-            break;
-        }
-
-        case "exit":
-            console.log("Saliendo...");
-            await pos.disconnect();
-
-            return EXIT_CODE;
-
-        default:
-            console.log("Opción no válida. Inténtalo de nuevo.");
-            break;
-    }
-};
-
-const autoConnect = async function () {
-    return new Promise((resolve) => {
-        pos.autoconnect()
-            .then((port) => {
-                if (port) {
-                    console.log("Conectado a", port.path);
-                    resolve(PORT_OPEN);
-                } else {
-                    console.log(
-                        "No se pudo conectar a un POS. Saliendo del programa..."
-                    );
-                }
-            })
-            .catch((error) => {
-                console.log("Error al conectar:", error);
-                console.log(
-                    "No se pudo conectar a un POS. Saliendo del programa..."
-                );
-            });
-    });
-};
-
-const saleOperation = async function () {
-    const amount = await input({
-        message: "Ingrese el monto de la venta:",
-        default: "1000"
-    });
-
-    const ticket = await input({
-        message: "Ingrese el ticket de la venta:",
-        default: "ABC123"
-    });
-
-    const sendStatus = await askYesNo("¿Desea recibir mensajes intermedios?");
-    const sendVoucher = await askYesNo(
-        "¿Desea el voucher en la respuesta JSON?"
-    );
-
-    await pos
-        .sale(amount, ticket, sendStatus, sendVoucher, (intermediateResponse) =>
-            console.log(intermediateResponse)
-        )
-        .then((response) => {
-            console.log("Respuesta de la venta:", response);
-        })
-        .catch((error) => {
-            console.log("Error en la venta:", error);
-        });
-};
-
-const multicodeSaleOperation = async function () {
-    const amount = await input({
-        message: "Ingrese el monto de la venta:",
-        default: "1000"
-    });
-
-    const ticket = await input({
-        message: "Ingrese el ticket de la venta:",
-        default: "ABC123"
-    });
-
-    const commerceCode = await input({
-        message: "Ingrese el código de comercio del proveedor:",
-        default: "597029414308"
-    });
-
-    const sendStatus = await askYesNo("¿Desea recibir mensajes intermedios?");
-    const sendVoucher = await askYesNo(
-        "¿Desea incluir voucher en la respuesta?"
-    );
-
-    if (selectedPosType === "autoservicio") {
-        await pos
-            .multicodeSale(
-                amount,
-                ticket,
-                commerceCode,
-                sendVoucher,
-                sendStatus,
-                (intermediateResponse) => console.log(intermediateResponse)
-            )
-            .then((response) => {
-                console.log("Respuesta de la venta multicódigo:", response);
-            })
-            .catch((error) => {
-                console.log("Error en la venta multicódigo:", error);
-            });
-
-        return;
-    }
-
-    await pos
-        .multicodeSale(
-            amount,
-            ticket,
-            commerceCode,
-            sendStatus,
-            sendVoucher,
-            (intermediateResponse) => console.log(intermediateResponse)
-        )
-        .then((response) => {
-            console.log("Respuesta de la venta multicódigo:", response);
-        })
-        .catch((error) => {
-            console.log("Error en la venta multicódigo:", error);
-        });
-};
-
-const refundOperation = async function () {
-    if (selectedPosType === "integrado") {
-        const operationId = await input({
-            message: "Ingresa el número de operación"
-        });
-
-        await pos
-            .refund(operationId)
-            .then((data) => {
-                console.log("Devolución realizada:", data);
-            })
-            .catch((error) => {
-                console.log("Error en la devolución:", error);
-            });
-
-        return;
-    }
-
-    await pos
-        .refund()
-        .then((data) => {
-            console.log("Devolución realizada:", data);
-        })
-        .catch((error) => {
-            console.log("Error en la devolución:", error);
-        });
-};
-
-const optionHandlers = {
-    poll: handlePoll,
-    loadKey: handleLoadKey,
-    initialization: handleInitialization,
-    initializationResponse: handleInitializationResponse,
-    changeToNormalMode: handleChangeToNormalMode,
-    getLastSale: handleGetLastSale,
-    getTotals: handleGetTotals,
-    sale: saleOperation,
-    multicodeSale: multicodeSaleOperation,
-    refund: refundOperation,
-    salesDetail: handleSalesDetail,
-    close: handleCloseDay,
-    closePort: handleClosePort,
-    exit: handleExit
-};
-
-main();
+main().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+});

@@ -1,5 +1,4 @@
 import { expect, jest } from "@jest/globals";
-import type Transbank from "../../src/index";
 import {
     ACK,
     NACK,
@@ -11,8 +10,6 @@ import {
 import { lastOpenedPort } from "./openedPorts";
 import type { MockBinding } from "./openedPorts";
 
-export type AnyPos = Transbank.POSIntegrado | Transbank.POSAutoservicio;
-
 export const MODEL = {
     AUTOSERVICIO: "autoservicio",
     INTEGRADO: "integrado"
@@ -20,7 +17,7 @@ export const MODEL = {
 
 export type Model = (typeof MODEL)[keyof typeof MODEL];
 
-export const INTER_BYTE_GAP_MS = 100;
+const INTER_BYTE_GAP_MS = 100;
 const MAX_TURNS = 500;
 
 const nextTurn = (): Promise<void> =>

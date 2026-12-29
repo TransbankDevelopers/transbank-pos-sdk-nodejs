@@ -33,6 +33,16 @@ import type { SaleResponse } from "./sale";
 import { totalsCommand } from "./totals";
 import type { TotalsResponse } from "./totals";
 
+export type {
+    CloseBatchResponse,
+    DetailsOptions,
+    MultiCodeSaleDetail,
+    MultiCodeSaleResponse,
+    SaleDetail,
+    SaleResponse,
+    TotalsResponse
+};
+
 const MODEL: ConnectionModel = {
     baudRate: 115_200,
     responseLrc: "excludesStx"

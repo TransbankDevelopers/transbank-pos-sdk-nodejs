@@ -1,43 +1,53 @@
-import Transbank from "transbank-pos-sdk";
+import { PosError, TimeoutError, listPorts } from "transbank-pos-sdk";
+import type {
+    AutoservicioSaleResponse,
+    IntegradoSaleResponse,
+    IntermediateMessage,
+    Pos,
+    PosEvents,
+    PosIntegrado,
+    ResponseCode
+} from "transbank-pos-sdk";
 
 type Expect<T extends true> = T;
 
 type RequiresArgument<F extends (...args: never[]) => unknown> =
     [] extends Parameters<F> ? false : true;
 
-const integrado: Transbank.POSIntegrado = new Transbank.POSIntegrado();
-const autoservicio: Transbank.POSAutoservicio = new Transbank.POSAutoservicio();
+type IsSame<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 
-const printPort = (port: Transbank.PortInfo): string => port.path;
+type SharedInstallments = "installmentsCount" | "installmentAmount";
 
-const readKeys = async (): Promise<Transbank.LoadKeysResponse> =>
-    integrado.loadKeys();
-
-const messages: (string | null)[] = [];
-
-const onIntermediate: Transbank.IntermediateCallback = (
-    response: Transbank.IntermediateResponse
-) => {
-    messages.push(response.responseMessage);
-};
-
-const detailTotal = (details: Transbank.SaleDetail[]): number =>
-    details.reduce((total, detail) => total + (detail.amount ?? 0), 0);
-
-const lastSaleText = (): Promise<string> => integrado.send("0250|");
-
-const silentLogger: Transbank.DebugLogger = { log: () => undefined };
-integrado.logger = silentLogger;
-
-export type RefundNeedsOperationId = Expect<
-    RequiresArgument<Transbank.POSIntegrado["refund"]>
+export type RefundNeedsOperationNumber = Expect<
+    RequiresArgument<PosIntegrado["refund"]>
 >;
 
-export {
-    autoservicio,
-    printPort,
-    readKeys,
-    onIntermediate,
-    detailTotal,
-    lastSaleText
+export type InstallmentsAreShared = Expect<
+    IsSame<
+        Pick<IntegradoSaleResponse, SharedInstallments>,
+        Pick<AutoservicioSaleResponse, SharedInstallments>
+    >
+>;
+
+export type IntermediateEvent = Expect<
+    IsSame<PosEvents["intermediate"], [message: IntermediateMessage]>
+>;
+
+const portNames = async (): Promise<string[]> =>
+    (await listPorts()).map(({ path }) => path);
+
+const loadKeys = async (pos: Pos): Promise<ResponseCode> => {
+    const { responseCode } = await pos.loadKeys();
+
+    return responseCode;
 };
+
+const describeError = (error: unknown): string => {
+    if (error instanceof TimeoutError) {
+        return error.isAcknowledged ? "without response" : "without ACK";
+    }
+
+    return error instanceof PosError ? error.message : "unknown";
+};
+
+export { portNames, loadKeys, describeError };

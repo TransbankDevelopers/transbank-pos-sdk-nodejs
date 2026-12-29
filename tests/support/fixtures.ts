@@ -1,28 +1,3 @@
-export const saleDebitVoucher = [
-    "          COMPROBANTE DE VENTA          ",
-    "           TARJETA DE DEBITO            ",
-    "                  Tbk                   ",
-    "                  MATI                  ",
-    "                Santiago                ",
-    "               11111111-1               ",
-    "                SANTIAGO                ",
-    "          597029414300-M261L1           ",
-    "FECHA             HORA          TERMINAL",
-    "18/03/26        12:32:30        IM750164",
-    "FECHA CONTABLE                  00-00-00",
-    "NUMERO DE TARJETA   NUM DE CUENTA  MARCA",
-    "************3331      ********331   B-DB",
-    "OTRA                                    ",
-    "TOTAL:                           $ 1.000",
-    "NUMERO DE BOLETA:                 123456",
-    "NUMERO DE OPERACION:              000055",
-    "CODIGO DE AUTORIZACION:           547545",
-    "                                        ",
-    "                                        ",
-    "         GRACIAS POR SU COMPRA          ",
-    " ACEPTO PAGAR SEGUN CONTRATO CON EMISOR "
-].join("");
-
 export const saleCreditVoucher = [
     "          COMPROBANTE DE VENTA          ",
     "             PAGO EN CUOTAS             ",
@@ -47,32 +22,6 @@ export const saleCreditVoucher = [
     "NUMERO DE BOLETA:                 123456",
     "NUMERO DE OPERACION:              000057",
     "CODIGO DE AUTORIZACION:           316557",
-    "                                        ",
-    "         GRACIAS POR SU COMPRA          ",
-    " ACEPTO PAGAR SEGUN CONTRATO CON EMISOR "
-].join("");
-
-export const lastSaleDebitVoucher = [
-    "          COMPROBANTE DE VENTA          ",
-    "           TARJETA DE DEBITO            ",
-    "                  Tbk                   ",
-    "                  MATI                  ",
-    "                Santiago                ",
-    "               11111111-1               ",
-    "                SANTIAGO                ",
-    "           *** DUPLICADO ***            ",
-    "          597029414303-M261M1           ",
-    "FECHA             HORA          TERMINAL",
-    "19/03/26        10:24:38        IM750164",
-    "FECHA CONTABLE                  00-00-00",
-    "NUMERO DE TARJETA   NUM DE CUENTA  MARCA",
-    "************3331      ********331   B-DB",
-    "OTRA                                    ",
-    "TOTAL:                           $ 1.000",
-    "NUMERO DE BOLETA:                 123456",
-    "NUMERO DE OPERACION:              000068",
-    "CODIGO DE AUTORIZACION:           912108",
-    "                                        ",
     "                                        ",
     "         GRACIAS POR SU COMPRA          ",
     " ACEPTO PAGAR SEGUN CONTRATO CON EMISOR "
@@ -103,31 +52,6 @@ export const lastSaleCreditVoucher = [
     "NUMERO DE BOLETA:                 123456",
     "NUMERO DE OPERACION:              000034",
     "CODIGO DE AUTORIZACION:           575354",
-    "                                        ",
-    "         GRACIAS POR SU COMPRA          ",
-    " ACEPTO PAGAR SEGUN CONTRATO CON EMISOR "
-].join("");
-
-export const multiCodeSaleDebitVoucher = [
-    "          COMPROBANTE DE VENTA          ",
-    "           TARJETA DE DEBITO            ",
-    "                  Tbk                   ",
-    "                  MATI                  ",
-    "                Santiago                ",
-    "               11111111-1               ",
-    "                SANTIAGO                ",
-    "          597029414303-M261M1           ",
-    "FECHA             HORA          TERMINAL",
-    "18/03/26        17:10:40        IM750164",
-    "FECHA CONTABLE                  00-00-00",
-    "NUMERO DE TARJETA   NUM DE CUENTA  MARCA",
-    "************3331      ********331   B-DB",
-    "OTRA                                    ",
-    "TOTAL:                           $ 1.000",
-    "NUMERO DE BOLETA:                 123456",
-    "NUMERO DE OPERACION:              000062",
-    "CODIGO DE AUTORIZACION:           475618",
-    "                                        ",
     "                                        ",
     "         GRACIAS POR SU COMPRA          ",
     " ACEPTO PAGAR SEGUN CONTRATO CON EMISOR "
@@ -234,22 +158,6 @@ export const closeWithDataVoucher = [
     "VISA             002             $20.000",
     "----------------------------------------",
     "TOTAL CAPTURAS   002             $20.000"
-].join("");
-
-export const closeWithoutDataVoucher = [
-    "    REPORTE DEL CIERRE DEL TERMINAL     ",
-    "                  Tbk                   ",
-    "                  MATI                  ",
-    "                Santiago                ",
-    "               11111111-1               ",
-    "                SANTIAGO                ",
-    "          597029414300-M261L1           ",
-    "FECHA             HORA          TERMINAL",
-    "17/03/26        12:08:10        IM750164",
-    "                                        ",
-    "               NUMERO              TOTAL",
-    "----------------------------------------",
-    "TOTAL CAPTURAS   000                  $0"
 ].join("");
 
 export const saleRealPosCreditResponse = [
