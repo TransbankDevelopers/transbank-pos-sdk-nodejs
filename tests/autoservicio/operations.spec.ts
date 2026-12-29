@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 import { setupAutoservicio } from "../support/autoservicio";
 import type { PosAutoservicio } from "../support/autoservicio";
-import { track } from "../support/characterization";
+import { track } from "../support/track";
 import { closeWithDataVoucher } from "../support/fixtures";
 import { lastOpenedPort } from "../support/openedPorts";
 import { callUntyped } from "../support/untyped";

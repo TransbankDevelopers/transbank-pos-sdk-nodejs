@@ -1,7 +1,7 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { SerialPortMock } from "serialport";
 import { ConnectionError } from "../../../src/errors";
-import { track } from "../../support/characterization";
+import { track } from "../../support/track";
 import { ACK } from "../../support/frames";
 import { lastOpenedPort } from "../../support/openedPorts";
 import { setupPos } from "../../support/pos";

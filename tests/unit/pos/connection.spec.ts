@@ -6,7 +6,7 @@ import {
     NotConnectedError,
     TimeoutError
 } from "../../../src/errors";
-import { track } from "../../support/characterization";
+import { track } from "../../support/track";
 import { PORT_PATH } from "../../support/fakePort";
 import { ACK } from "../../support/frames";
 import { lastOpenedPort } from "../../support/openedPorts";

@@ -3,42 +3,12 @@ import { PORT_PATH, setupFakePort } from "./fakePort";
 import { forgetOpenedPort } from "./openedPorts";
 import { MODEL, PosSimulator, settle } from "./posSimulator";
 import type { AnyPos, Model } from "./posSimulator";
+import { track } from "./track";
+
+export { track } from "./track";
+export type { Tracked } from "./track";
 
 export const DEFAULT_COMMAND_TIMEOUT_MS = 150000;
-
-export type TrackedState<T> = {
-    settled: boolean;
-    value: T | undefined;
-    error: unknown;
-};
-
-export type Tracked<T> = Promise<T> & { state: TrackedState<T> };
-
-export const track = <T>(promise: Promise<T>): Tracked<T> => {
-    const state: TrackedState<T> = {
-        settled: false,
-        value: undefined,
-        error: undefined
-    };
-
-    const tracked = promise.then(
-        (value) => {
-            state.settled = true;
-            state.value = value;
-
-            return value;
-        },
-        (error: unknown) => {
-            state.settled = true;
-            state.error = error;
-            throw error;
-        }
-    );
-
-    tracked.catch(() => undefined);
-
-    return Object.assign(tracked, { state });
-};
 
 const closePos = async (pos: AnyPos): Promise<void> => {
     if (pos.isConnected()) {

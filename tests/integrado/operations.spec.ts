@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
-import { track } from "../support/characterization";
+import { track } from "../support/track";
 import { setupIntegrado } from "../support/integrado";
 
 const APPROVED = { value: 0, message: "Aprobado", isSuccess: true };

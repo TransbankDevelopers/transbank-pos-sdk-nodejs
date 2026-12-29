@@ -1,7 +1,7 @@
 module.exports = {
     rootDir: "../..",
     testEnvironment: "node",
-    setupFilesAfterEnv: ["<rootDir>/tests/e2e/jest.setup.ts"],
+    setupFilesAfterEnv: ["<rootDir>/tests/support/jest.setup.ts"],
     transform: {
         "^.+\\.ts$": ["ts-jest", { tsconfig: "tests/tsconfig.json" }]
     },

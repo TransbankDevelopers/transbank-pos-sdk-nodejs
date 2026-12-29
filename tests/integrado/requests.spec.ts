@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
-import { track } from "../support/characterization";
+import { track } from "../support/track";
 import { setupIntegrado } from "../support/integrado";
 import { lastOpenedPort } from "../support/openedPorts";
 import { callUntyped } from "../support/untyped";

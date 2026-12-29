@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
-import { track } from "../support/characterization";
+import { track } from "../support/track";
 import { buildIntegradoResponseFrame } from "../support/frames";
 import { setupIntegrado } from "../support/integrado";
 import type { PosIntegrado } from "../support/integrado";

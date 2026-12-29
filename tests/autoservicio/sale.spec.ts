@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 import { hasVoucherWidth } from "../support/assertions";
 import { setupAutoservicio } from "../support/autoservicio";
-import { track } from "../support/characterization";
+import { track } from "../support/track";
 import {
     lastSaleCreditVoucher,
     saleCreditVoucher,
