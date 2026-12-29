@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it } from "@jest/globals";
+import { setTimeout as pause } from "node:timers/promises";
 import { PosAutoservicio, PosIntegrado, listPorts } from "../../src/index";
 import type { PosOptions } from "../../src/index";
 
 const SHORT_TIMEOUT_MS = 10_000;
 const HOST_TIMEOUT_MS = 60_000;
 const SALE_TIMEOUT_MS = 150_000;
+const RESTART_TIMEOUT_MS = 120_000;
+const RECONNECTION_PAUSE_MS = 2000;
 const MODELS = ["autoservicio", "integrado"];
 
 type AnyPos = PosAutoservicio | PosIntegrado;
@@ -27,6 +30,8 @@ const isMultiCodeSaleSet =
 
 const runs = {
     autoservicio: isAutoservicio,
+    autoservicioInitialization:
+        isAutoservicio && isSet("TBK_POS_INITIALIZATION"),
     autoservicioSale: isAutoservicio && isSet("TBK_POS_SALE"),
     autoservicioMultiCodeSale: isAutoservicio && isMultiCodeSaleSet,
     autoservicioRefund: isAutoservicio && isSet("TBK_POS_REFUND"),
@@ -64,16 +69,18 @@ const optionsOf = (timeoutMs: number): PosOptions => ({
         : undefined
 });
 
-const saleRequest = (ticket: string) => ({
-    amount: parseInteger("TBK_POS_SALE"),
-    ticket: env.TBK_POS_TICKET ?? ticket,
+const ticketOr = (ticket: string): string =>
+    isSet("TBK_POS_TICKET") ? (env.TBK_POS_TICKET ?? ticket) : ticket;
+
+const saleRequest = (amountVariable: string, ticket: string) => ({
+    amount: parseInteger(amountVariable),
+    ticket: ticketOr(ticket),
     sendVoucher: env.TBK_POS_VOUCHER !== "0",
     sendStatus: true
 });
 
 const multiCodeSaleRequest = (ticket: string) => ({
-    ...saleRequest(ticket),
-    amount: parseInteger("TBK_POS_MULTI_CODE_SALE"),
+    ...saleRequest("TBK_POS_MULTI_CODE_SALE", ticket),
     commerceProviderCode: env.TBK_POS_MULTI_CODE_COMMERCE
 });
 
@@ -99,6 +106,24 @@ const openIntegrado = (timeoutMs: number) =>
 
 const open = (timeoutMs: number): Promise<AnyPos> =>
     isIntegrado ? openIntegrado(timeoutMs) : openAutoservicio(timeoutMs);
+
+const connectAfterRestart = async (pos: AnyPos): Promise<void> => {
+    const limit = Date.now() + RESTART_TIMEOUT_MS;
+    let isConnected = false;
+
+    while (!isConnected) {
+        await pause(RECONNECTION_PAUSE_MS);
+
+        try {
+            await pos.connect(port);
+            isConnected = true;
+        } catch (error) {
+            if (Date.now() > limit) {
+                throw error;
+            }
+        }
+    }
+};
 
 afterEach(async () => {
     for (const pos of opened.splice(0).reverse()) {
@@ -143,14 +168,10 @@ describeHardware(`POS real (${model}) en ${port} - common commands`, () => {
 });
 
 describeHardware(`POS real (${model}) en ${port} - autoservicio`, () => {
-    itWhen(runs.autoservicio)("receives ACK for initialization", async () => {
+    itWhen(runs.autoservicioInitialization)("initializes the POS", async () => {
         const pos = await openAutoservicio(SHORT_TIMEOUT_MS);
-
-        await expect(pos.initialization()).resolves.toBeUndefined();
-    });
-
-    itWhen(runs.autoservicio)("reports the initialization", async () => {
-        const pos = await openAutoservicio(SHORT_TIMEOUT_MS);
+        await pos.initialization();
+        await connectAfterRestart(pos);
 
         const response = await pos.initializationResponse();
 
@@ -162,7 +183,7 @@ describeHardware(`POS real (${model}) en ${port} - autoservicio`, () => {
     itWhen(runs.autoservicioSale)("answers a sale", async () => {
         const pos = await openAutoservicio(SALE_TIMEOUT_MS);
 
-        const response = await pos.sale(saleRequest("NODE01"));
+        const response = await pos.sale(saleRequest("TBK_POS_SALE", "NODE01"));
 
         log("venta", response);
         expect(response.functionCode).toBe("0210");
@@ -211,19 +232,10 @@ describeHardware(`POS real (${model}) en ${port} - autoservicio`, () => {
 });
 
 describeHardware(`POS real (${model}) en ${port} - integrado sales`, () => {
-    itWhen(runs.integradoNormalMode)(
-        "receives ACK for set normal mode",
-        async () => {
-            const pos = await openIntegrado(SHORT_TIMEOUT_MS);
-
-            await expect(pos.setNormalMode()).resolves.toBeUndefined();
-        }
-    );
-
     itWhen(runs.integradoSale)("answers a sale", async () => {
         const pos = await openIntegrado(SALE_TIMEOUT_MS);
 
-        const response = await pos.sale(saleRequest("NODE01"));
+        const response = await pos.sale(saleRequest("TBK_POS_SALE", "NODE01"));
 
         log("venta", response);
         expect(response.functionCode).toBe("0210");
@@ -321,4 +333,15 @@ describeHardware(`POS real (${model}) en ${port} - integrado reports`, () => {
         );
         await expect(pos.details()).resolves.toHaveLength(0);
     });
+});
+
+describeHardware(`POS real (${model}) en ${port} - normal mode`, () => {
+    itWhen(runs.integradoNormalMode)(
+        "receives ACK for set normal mode",
+        async () => {
+            const pos = await openIntegrado(SHORT_TIMEOUT_MS);
+
+            await expect(pos.setNormalMode()).resolves.toBeUndefined();
+        }
+    );
 });
