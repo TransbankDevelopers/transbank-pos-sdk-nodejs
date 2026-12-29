@@ -1,9 +1,10 @@
 import { EventEmitter } from "node:events";
 import { loadKeysCommand, pollCommand } from "./command";
+import type { LoadKeysResponse } from "./command";
 import { Connection } from "./connection";
 import type { ConnectionLogger, ConnectionModel, PortInfo } from "./connection";
 import { parseIntermediate } from "./response";
-import type { IntermediateMessage, LoadKeysResponse } from "./response";
+import type { IntermediateMessage } from "./response";
 
 const DEFAULT_TIMEOUT_MS = 150_000;
 const DEFAULT_ACK_TIMEOUT_MS = 1000;

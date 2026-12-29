@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 import { inspect } from "node:util";
 import { MalformedResponseError, PosError } from "../../../src/errors";
-import { parseIntermediate, parseLoadKeys } from "../../../src/response";
+import { parseIntermediate, parseTerminal } from "../../../src/response";
 
 const APPROVED = { value: 0, message: "Aprobado", isSuccess: true };
 
@@ -9,7 +9,7 @@ describe("load keys response", () => {
     it("reads every field", () => {
         const raw = "0810|00|597029414300|IM750164";
 
-        expect(parseLoadKeys(raw)).toStrictEqual({
+        expect(parseTerminal(raw)).toStrictEqual({
             functionCode: "0810",
             responseCode: APPROVED,
             commerceCode: "597029414300",
@@ -19,7 +19,7 @@ describe("load keys response", () => {
     });
 
     it("accepts a rejection without details", () => {
-        expect(parseLoadKeys("0810|26")).toMatchObject({
+        expect(parseTerminal("0810|26")).toMatchObject({
             responseCode: { value: 26, isSuccess: false },
             commerceCode: null,
             terminalId: null
@@ -29,7 +29,7 @@ describe("load keys response", () => {
     it.each(["0810", "0810|", "0810|XX|597029414300", ""])(
         "rejects %p as malformed",
         (raw) => {
-            expect(() => parseLoadKeys(raw)).toThrow(MalformedResponseError);
+            expect(() => parseTerminal(raw)).toThrow(MalformedResponseError);
         }
     );
 

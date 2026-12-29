@@ -2,13 +2,13 @@ import { Fields } from "./fields";
 import { requireHeader } from "./header";
 import type { ResponseHeader } from "./header";
 
-export type LoadKeysResponse = ResponseHeader & {
+export type TerminalResponse = ResponseHeader & {
     commerceCode: string | null;
     terminalId: string | null;
     raw: string;
 };
 
-export const parseLoadKeys = (raw: string): LoadKeysResponse => {
+export const parseTerminal = (raw: string): TerminalResponse => {
     const fields = new Fields(raw);
 
     return {
