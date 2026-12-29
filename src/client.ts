@@ -121,9 +121,11 @@ export const requestDetails = (
 
     const receive = (raw: string): Step<string[]> => {
         if (command.hasSale(raw)) {
-            if (!details.includes(raw)) {
-                details.push(raw);
+            if (details.includes(raw)) {
+                return ignore;
             }
+
+            details.push(raw);
 
             return hasEnded ? settle : { type: "continue" };
         }

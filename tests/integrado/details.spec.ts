@@ -252,6 +252,34 @@ describe("PosIntegrado repeated or late details", () => {
         expect(settledEarly).toBe(false);
         await expect(details).resolves.toHaveLength(2);
     });
+});
+
+describe("PosIntegrado details of a faulty POS", () => {
+    it("ends the last wait although the POS repeats a sale", async () => {
+        const { sim, details } = await startDetails();
+        await sim.sendAck();
+        await sendFrames(sim, [DEBIT, END]);
+
+        for (let copy = 0; copy < 3; copy += 1) {
+            await sim.elapse(400);
+            await sendFrames(sim, [DEBIT]);
+        }
+
+        expect(details.state.settled).toBe(true);
+        await expect(details).resolves.toHaveLength(1);
+    });
+
+    it("fails although the POS repeats a sale without an end", async () => {
+        const { sim, details } = await startDetails({ timeoutMs: TIMEOUT_MS });
+        await sim.sendAck();
+
+        for (let copy = 0; copy < 3; copy += 1) {
+            await sendFrames(sim, [DEBIT]);
+            await sim.elapse(2000);
+        }
+
+        await expect(details).rejects.toHaveProperty("name", "TimeoutError");
+    });
 
     it("rejects the details when the port is lost in the last wait", async () => {
         const { sim, details } = await startDetails();
@@ -300,10 +328,13 @@ describe("PosIntegrado printed details", () => {
         await sim.assertNoMoreWrites();
     });
 
-    it("is never repeated without ACK", async () => {
+    it.each([
+        ["details", "0260|0|"],
+        ["multiCodeDetails", "0290|0|"]
+    ] as const)("%s is never repeated without ACK", async (name, command) => {
         const result = expectNotRepeated(
-            (pos) => pos.details({ printOnPos: true }),
-            "0260|0|"
+            (pos) => pos[name]({ printOnPos: true }),
+            command
         );
 
         await expect(result).resolves.toBeUndefined();
