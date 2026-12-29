@@ -210,6 +210,14 @@ npm test
 
 Corre los tests unitarios y los de cada modelo (`tests/integrado` y `tests/autoservicio`) contra un POS simulado. `npm run test:bundle` corre los de cada modelo contra `dist`, así que requiere `npm run build`.
 
+## **Ejemplo**
+
+```bash
+npm run dev
+```
+
+Compila el SDK y abre un menú para conectarse a un POS y enviar cada comando. El código está en [examples/index.ts](examples/index.ts).
+
 ## **Lint**
 
 ```bash
