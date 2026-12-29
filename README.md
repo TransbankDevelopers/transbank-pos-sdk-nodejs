@@ -34,20 +34,26 @@ const main = async () => {
         return;
     }
 
-    const { responseCode, voucher } = await pos.sale({
-        amount: 1500,
-        ticket: "ABC123",
-        sendVoucher: true
-    });
+    try {
+        const { responseCode, voucher } = await pos.sale({
+            amount: 1500,
+            ticket: "ABC123",
+            sendVoucher: true
+        });
 
-    console.log(responseCode.isSuccess, responseCode.message, voucher?.lines);
-    await pos.disconnect();
+        console.log(responseCode.isSuccess, responseCode.message);
+        console.log(voucher?.lines);
+    } finally {
+        await pos.disconnect();
+    }
 };
 
 main().catch(console.error);
 ```
 
-Para un POS Autoservicio usa `PosAutoservicio`. El paquete incluye los tipos de TypeScript.
+Para un POS Autoservicio usa `PosAutoservicio`. Mientras el puerto está abierto el proceso de Node.js no termina, así que llama a `disconnect()` al final.
+
+El paquete incluye los tipos de TypeScript. Para usarlos, instala también `@types/node` en tu proyecto.
 
 ### Opciones
 
@@ -115,8 +121,8 @@ await pos.sale({ amount: 1500, ticket: "ABC123", sendStatus: true });
 | `multiCodeSale({ amount, ticket, commerceProviderCode, sendVoucher, sendStatus })` | venta multicódigo; `commerceProviderCode` es el código del comercio prestador |
 
 - `amount` es un entero entre 50 y 999999999.
-- `ticket` es un texto. En Integrado admite hasta 6 caracteres, y exactamente 6 en la venta multicódigo. En Autoservicio admite hasta 20.
-- `commerceProviderCode` es un texto de hasta 12 dígitos.
+- `ticket` es un texto. En Integrado admite hasta 6 caracteres, y exactamente 6 en la venta multicódigo. En Autoservicio admite hasta 20. No admite `|` ni caracteres de control o fuera de Latin-1.
+- `commerceProviderCode` es un texto de hasta 12 dígitos y es opcional.
 - `sendVoucher` y `sendStatus` son `false` por defecto.
 
 ### Comandos de `PosIntegrado`
@@ -125,10 +131,10 @@ await pos.sale({ amount: 1500, ticket: "ABC123", sendStatus: true });
 |---|---|
 | `lastSale()` | última venta |
 | `multiCodeLastSale({ sendVoucher })` | última venta multicódigo |
-| `refund(numeroDeOperacion)` | anula una venta; recibe el `operationNumber` de la venta, como número |
+| `refund(numeroDeOperacion)` | anula una venta; recibe el `operationNumber` de la venta, un entero entre 1 y 999999 |
 | `totals()` | cantidad de transacciones y monto total |
 | `details({ printOnPos })` | lista de ventas; con `printOnPos: true` el POS las imprime y la lista llega vacía |
-| `multiCodeDetails({ printOnPos })` | lista de ventas multicódigo |
+| `multiCodeDetails({ printOnPos })` | la misma lista, con el vuelto y el comercio prestador de cada venta |
 | `closeBatch()` | cierre de lote |
 | `setNormalMode()` | cambia el POS a modo normal |
 
@@ -158,7 +164,7 @@ El POS se reinicia después de `initialization()`. Espera a que termine antes de
 
 ### Errores
 
-Todos los errores del SDK extienden `PosError`:
+Los errores de una operación extienden `PosError`:
 
 | Error | Causa |
 |---|---|
@@ -170,7 +176,9 @@ Todos los errores del SDK extienden `PosError`:
 | `ConnectionError` | el puerto no se pudo abrir o usar, o se perdió la conexión |
 | `MalformedResponseError` | la respuesta no tiene un código válido; `raw` la conserva |
 
-`TimeoutError` y `ConnectionError` tienen `isAcknowledged`, que indica si el POS confirmó que recibió el comando. **`false` no significa que no se cobró:** la confirmación pudo perderse. Después de una venta que termina con uno de estos errores, o con `MalformedResponseError`, consulta `lastSale()` antes de repetirla.
+Una opción inválida al crear el POS lanza `RangeError`, y `connect()` sin un nombre de puerto rechaza con `TypeError`.
+
+`TimeoutError` y `ConnectionError` tienen `isAcknowledged`, que indica si el POS confirmó que recibió el comando. **`false` no significa que no se cobró:** la confirmación pudo perderse. Después de una venta que termina con uno de estos errores, o con `MalformedResponseError`, consulta la última venta antes de repetirla: `lastSale()`, o `multiCodeLastSale()` para una venta multicódigo en Integrado. El POS entrega la última venta que tenga, que puede ser una anterior: comprueba que el ticket y el monto sean los de la venta que buscas. Para distinguirlas, usa un ticket distinto en cada venta.
 
 ### Proyecto de ejemplo
 
@@ -224,10 +232,11 @@ Sin `TBK_POS_PORT` se omiten todas. Ninguna otra aplicación puede tener abierto
 | `TBK_POS_MULTI_CODE_SALE`, `TBK_POS_MULTI_CODE_COMMERCE` | monto y comercio: habilitan la venta multicódigo |
 | `TBK_POS_REFUND` | en Integrado, el número de operación de la venta que se anula; en Autoservicio, cualquier valor anula la última venta |
 | `TBK_POS_CLOSE_BATCH` | cualquier valor: ejecuta un cierre de lote real |
-| `TBK_POS_SET_NORMAL_MODE` | cualquier valor: deja el POS Integrado en modo normal |
+| `TBK_POS_SET_NORMAL_MODE` | cualquier valor: deja el POS Integrado en modo normal; corre al final, y después hay que volver a dejarlo en modo integrado a mano |
+| `TBK_POS_INITIALIZATION` | cualquier valor: inicializa el POS Autoservicio, que se reinicia |
 | `TBK_POS_DETAILS_PRINT` | cualquier valor: imprime el detalle de ventas en el POS Integrado |
 
-En Autoservicio, el test de inicialización inicializa el POS. Para evitarlo, filtra por nombre con `-t`, por ejemplo `npm run test:hardware -- -t "poll"`.
+Sin las variables opcionales también se cargan llaves en ambos modelos, y los totales de Integrado se imprimen en el POS. Para evitarlo, filtra por nombre con `-t`, por ejemplo `npm run test:hardware -- -t "poll"`.
 
 ## **Estándares generales**
 
