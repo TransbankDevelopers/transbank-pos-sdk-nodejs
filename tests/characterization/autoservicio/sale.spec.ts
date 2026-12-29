@@ -232,7 +232,7 @@ describe("Autoservicio characterization - sale - status and intermediate message
         expect(response.success).toBe(false);
         expect(response.responseCode).toBe(7);
         expect(response.responseMessage).toBe(
-            "Transacción Cancelada desde el POS"
+            "Transacción cancelada desde el POS"
         );
         expect(response.authorizationCode).toBeNull();
     });
@@ -266,12 +266,12 @@ describe("Autoservicio characterization - sale - status and intermediate message
         expect(intermediates).toStrictEqual([
             {
                 responseCode: 78,
-                responseMessage: "Esperando Leer Tarjeta",
+                responseMessage: "Esperando leer tarjeta",
                 rawResponse: "0900|78"
             },
             {
                 responseCode: 80,
-                responseMessage: "Selección de Cuotas",
+                responseMessage: "Esperando selección de cuotas",
                 rawResponse: "0900|80"
             }
         ]);

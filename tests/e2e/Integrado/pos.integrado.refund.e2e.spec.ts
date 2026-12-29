@@ -37,7 +37,7 @@ describe("POS Integrado - Refund", () => {
             terminalId: "IT750050",
             authorizationCode: null,
             operationId: 143,
-            responseMessage: "Anulación no Permitida",
+            responseMessage: "Anulación no permitida",
             success: false
         });
     });

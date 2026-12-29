@@ -45,7 +45,7 @@ describe("POS Autoservicio - Initialization", () => {
         expectResponseFields(response, {
             functionCode: "1080",
             responseCode: 90,
-            responseMessage: "Inicialización exitosa",
+            responseMessage: "Inicialización Exitosa",
             transactionDate: "16022026",
             transactionTime: "103654",
             success: true

@@ -49,7 +49,7 @@ describe("Integrado characterization - refund - responses", () => {
             terminalId: "IT750050",
             authorizationCode: null,
             operationId: 143,
-            responseMessage: "Anulación no Permitida",
+            responseMessage: "Anulación no permitida",
             success: false,
             rawResponse: DEBIT_DENIED
         });
@@ -131,13 +131,13 @@ describe("Integrado characterization - refund - real POS responses", () => {
 
     it("returns real POS rejections as unsuccessful responses", async () => {
         const cases: [number, string, number, string][] = [
-            [147, REAL_POS_DEBIT_NOT_ALLOWED, 21, "Anulación no Permitida"],
-            [149, REAL_POS_ALREADY_REFUNDED, 4, "Transacción ya Fue Anulada"],
+            [147, REAL_POS_DEBIT_NOT_ALLOWED, 21, "Anulación no permitida"],
+            [149, REAL_POS_ALREADY_REFUNDED, 4, "Transacción ya fue anulada"],
             [
                 149,
                 REAL_POS_CARD_NOT_OPERATED,
                 7,
-                "Transacción Cancelada desde el POS"
+                "Transacción cancelada desde el POS"
             ]
         ];
 

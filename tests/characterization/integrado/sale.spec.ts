@@ -488,7 +488,7 @@ describe("Integrado characterization - sale - real POS rejections and last sale"
             [
                 70,
                 REAL_POS_TICKET_TOO_LONG,
-                "Error de formato Campo de Boleta MAX 6"
+                "Error de formato campo de boleta MAX 6"
             ],
             [11, REAL_POS_CARD_NOT_OPERATED, "No existe venta"]
         ];

@@ -200,7 +200,7 @@ describe("POS Integrado - Cancelled transaction", () => {
         );
         expect(response.responseCode).toBe(7);
         expect(response.responseMessage).toBe(
-            "Transacción Cancelada desde el POS"
+            "Transacción cancelada desde el POS"
         );
         expect(response.success).toBe(false);
         expect(response.rawVoucher).toBeNull();

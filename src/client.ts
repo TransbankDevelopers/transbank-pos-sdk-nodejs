@@ -1,4 +1,3 @@
-import { answers, isRepeatable, isSalesDetail } from "./commands";
 import { exchange } from "./exchange";
 import type { ExchangePolicy, ReceivedFrame, Step } from "./exchange";
 import type { Session } from "./link";
@@ -8,29 +7,49 @@ export type ResponseMessage = {
     raw: Buffer;
 };
 
-export type ResponseListeners = {
-    onIntermediate: (message: ResponseMessage) => void;
-    onSalesDetail: ((message: ResponseMessage) => boolean) | null;
+export type AckMessage = {
+    payload: string;
+    isRepeatable: boolean;
 };
+
+export type RequestMessage = AckMessage & {
+    responseCode: string | null;
+};
+
+export type ResponseListeners = {
+    onIntermediate?: (message: ResponseMessage) => void;
+    onSalesDetail?: ((message: ResponseMessage) => boolean) | null;
+};
+
+const SALES_DETAIL_RESPONSE_CODE = "0261";
 
 const ignore: { type: "ignore" } = { type: "ignore" };
 
 const done = <T>(value: T): Step<T> => ({ type: "done", value });
 
+export const textOf = (payload: Uint8Array): string =>
+    Buffer.from(payload).toString("latin1");
+
 const messageOf = ({ payload, raw }: ReceivedFrame): ResponseMessage => ({
-    text: Buffer.from(payload).toString(),
+    text: textOf(payload),
     raw: Buffer.from(raw)
 });
 
-const optionsOf = (command: string, policy: ExchangePolicy) => ({
+const functionCodeOf = (text: string): string =>
+    (text.split("|")[0] ?? "").trim();
+
+const optionsOf = (
+    { payload, isRepeatable }: AckMessage,
+    policy: ExchangePolicy
+) => ({
     ...policy,
-    payload: Buffer.from(command, "latin1"),
-    isRepeatable: isRepeatable(command)
+    payload: Buffer.from(payload, "latin1"),
+    isRepeatable
 });
 
 export const requestAck = (
     session: Session,
-    command: string,
+    command: AckMessage,
     policy: ExchangePolicy
 ): Promise<true> =>
     exchange<true>(session, optionsOf(command, policy), {
@@ -41,11 +60,12 @@ export const requestAck = (
 
 export const requestResponse = (
     session: Session,
-    command: string,
+    command: RequestMessage,
     policy: ExchangePolicy,
-    listeners: ResponseListeners
+    listeners: ResponseListeners = {}
 ): Promise<string> => {
-    const { onSalesDetail } = listeners;
+    const { responseCode } = command;
+    const { onSalesDetail = null } = listeners;
     let isAcknowledged = false;
 
     return exchange<string>(session, optionsOf(command, policy), {
@@ -56,10 +76,11 @@ export const requestResponse = (
         },
         onFrame: (frame) => {
             const message = messageOf(frame);
-            const isDetail = isSalesDetail(message.text);
+            const functionCode = functionCodeOf(message.text);
+            const isDetail = functionCode === SALES_DETAIL_RESPONSE_CODE;
 
             if (
-                !answers(command, message.text) ||
+                (responseCode !== null && responseCode !== functionCode) ||
                 (isDetail && !isAcknowledged)
             ) {
                 return ignore;
@@ -71,7 +92,7 @@ export const requestResponse = (
             return isFinished ? done(message.text) : { type: "continue" };
         },
         onIntermediate: (frame) => {
-            listeners.onIntermediate(messageOf(frame));
+            listeners.onIntermediate?.(messageOf(frame));
         }
     });
 };

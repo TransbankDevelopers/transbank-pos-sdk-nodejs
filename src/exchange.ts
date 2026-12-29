@@ -23,7 +23,11 @@ export type ExchangeOptions = ExchangePolicy & {
 export type ExchangeFailure =
     | { reason: UnacknowledgedReason }
     | { reason: "timeout"; isAcknowledged: boolean }
-    | { reason: "writeFailed" | "disconnected"; error: Error | null };
+    | {
+          reason: "writeFailed" | "disconnected";
+          isAcknowledged: boolean;
+          error: Error | null;
+      };
 
 export class ExchangeError extends Error {
     readonly failure: ExchangeFailure;
@@ -46,13 +50,18 @@ const failureOf = (
                 ? { reason: event.reason }
                 : null;
         case "writeFailed":
-            return { reason: "writeFailed", error: event.error };
+            return {
+                reason: "writeFailed",
+                isAcknowledged,
+                error: event.error
+            };
         case "disconnected":
             return {
                 reason:
                     event.isWriteError && !isAcknowledged
                         ? "writeFailed"
                         : "disconnected",
+                isAcknowledged,
                 error: event.error
             };
         case "ack":
