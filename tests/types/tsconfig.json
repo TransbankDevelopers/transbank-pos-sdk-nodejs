@@ -12,5 +12,10 @@
             "transbank-pos-sdk": ["../../dist/index.d.ts"]
         }
     },
-    "files": ["consumer.ts", "namedImports.ts", "integrado.ts"]
+    "files": [
+        "consumer.ts",
+        "namedImports.ts",
+        "integrado.ts",
+        "autoservicio.ts"
+    ]
 }

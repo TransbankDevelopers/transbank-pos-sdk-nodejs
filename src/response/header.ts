@@ -11,17 +11,27 @@ export type ResponseHeader = {
     responseCode: ResponseCode;
 };
 
-export const readHeader = (fields: Fields): ResponseHeader | null => {
+export const readHeader = (
+    fields: Fields,
+    successValue?: number
+): ResponseHeader | null => {
     const functionCode = fields.text(FUNCTION_CODE_FIELD);
     const responseCode = fields.number(RESPONSE_CODE_FIELD);
 
     return functionCode === null || responseCode === null
         ? null
-        : { functionCode, responseCode: responseCodeOf(responseCode) };
+        : {
+              functionCode,
+              responseCode: responseCodeOf(responseCode, successValue)
+          };
 };
 
-export const requireHeader = (fields: Fields, raw: string): ResponseHeader => {
-    const header = readHeader(fields);
+export const requireHeader = (
+    fields: Fields,
+    raw: string,
+    successValue?: number
+): ResponseHeader => {
+    const header = readHeader(fields, successValue);
 
     if (header === null) {
         throw new MalformedResponseError(raw);

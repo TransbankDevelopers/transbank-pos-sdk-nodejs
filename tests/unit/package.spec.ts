@@ -9,6 +9,7 @@ describe("package entry point", () => {
         expect(exportedNames).toStrictEqual([
             "POSAutoservicio",
             "POSIntegrado",
+            "PosAutoservicio",
             "PosIntegrado"
         ]);
     });

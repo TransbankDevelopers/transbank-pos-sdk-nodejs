@@ -1,11 +1,8 @@
 import type { ResponseCommand } from "../command";
 import { flagOf } from "../command";
-import {
-    assertAmount,
-    assertOption,
-    assertRequest,
-    assertTicketMaxLength
-} from "../request";
+import { assertTicketMaxLength } from "../request";
+import { readSaleRequest } from "../request/sale";
+import type { SaleRequest } from "../request/sale";
 import { Fields } from "../response/fields";
 import { requireHeader } from "../response/header";
 import type { ResponseHeader } from "../response/header";
@@ -14,18 +11,6 @@ import { voucherOf } from "../response/voucher";
 import type { Voucher } from "../response/voucher";
 
 const MAX_TICKET_LENGTH = 6;
-
-export const SALE_FIELDS = ["amount", "ticket", "sendVoucher", "sendStatus"];
-
-export type SaleOptions = {
-    sendVoucher?: boolean | undefined;
-    sendStatus?: boolean | undefined;
-};
-
-export type SaleRequest = SaleOptions & {
-    amount: number;
-    ticket: string;
-};
 
 export type SaleResponse = ResponseHeader & {
     commerceCode: string | null;
@@ -77,11 +62,8 @@ export const parseSale = (raw: string): SaleResponse => {
 export const saleCommand = (
     request: SaleRequest
 ): ResponseCommand<SaleResponse> => {
-    assertRequest(request, SALE_FIELDS);
-    const { amount, ticket, sendVoucher, sendStatus } = request;
-    assertOption("sendVoucher", sendVoucher);
-    assertOption("sendStatus", sendStatus);
-    assertAmount(amount);
+    const { amount, ticket, sendVoucher, sendStatus } =
+        readSaleRequest(request);
     assertTicketMaxLength(ticket, MAX_TICKET_LENGTH);
 
     return {

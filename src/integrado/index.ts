@@ -2,6 +2,11 @@ import type { Command } from "../command";
 import type { ConnectionModel } from "../connection";
 import { Pos } from "../pos";
 import type { PosOptions } from "../pos";
+import type {
+    MultiCodeSaleRequest,
+    SaleRequest,
+    VoucherOptions
+} from "../request/sale";
 import { closeBatchCommand } from "./closeBatch";
 import type { CloseBatchResponse } from "./closeBatch";
 import {
@@ -20,15 +25,11 @@ import {
     multiCodeLastSaleCommand,
     multiCodeSaleCommand
 } from "./multiCodeSale";
-import type {
-    MultiCodeLastSaleOptions,
-    MultiCodeSaleRequest,
-    MultiCodeSaleResponse
-} from "./multiCodeSale";
+import type { MultiCodeSaleResponse } from "./multiCodeSale";
+import type { RefundResponse } from "../response/refund";
 import { refundCommand } from "./refund";
-import type { RefundResponse } from "./refund";
 import { lastSaleCommand, saleCommand } from "./sale";
-import type { SaleRequest, SaleResponse } from "./sale";
+import type { SaleResponse } from "./sale";
 import { totalsCommand } from "./totals";
 import type { TotalsResponse } from "./totals";
 
@@ -59,7 +60,7 @@ export class PosIntegrado extends Pos {
     }
 
     async multiCodeLastSale(
-        options: MultiCodeLastSaleOptions = {}
+        options: VoucherOptions = {}
     ): Promise<MultiCodeSaleResponse> {
         return this.requestResponse(multiCodeLastSaleCommand(options));
     }
