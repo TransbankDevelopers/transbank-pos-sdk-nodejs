@@ -8,6 +8,7 @@ module.exports = {
     testMatch: [
         "<rootDir>/tests/characterization/**/*.spec.ts",
         "<rootDir>/tests/e2e/**/*.spec.ts",
+        "<rootDir>/tests/integrado/**/*.spec.ts",
         "<rootDir>/tests/unit/package.spec.ts"
     ],
     moduleNameMapper: {
