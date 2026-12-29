@@ -183,6 +183,10 @@ const attempt = async (operation) => {
             console.log(result);
         }
     } catch (error) {
+        if (error.name === "ExitPromptError") {
+            throw error;
+        }
+
         console.log(`${error.name}: ${error.message}`);
     }
 };
@@ -223,9 +227,7 @@ const createPos = (create) => {
     return pos;
 };
 
-const main = async () => {
-    const { create, operations } = await askModel();
-    const pos = createPos(create);
+const run = async (pos, operations) => {
     let option = await askConnection();
 
     while (option !== EXIT) {
@@ -234,8 +236,17 @@ const main = async () => {
         const result = await operate(pos, operations);
         option = result === EXIT ? EXIT : await askConnection();
     }
+};
 
-    await pos.disconnect();
+const main = async () => {
+    const { create, operations } = await askModel();
+    const pos = createPos(create);
+
+    try {
+        await run(pos, operations);
+    } finally {
+        await pos.disconnect();
+    }
 };
 
 main().catch((error) => {
