@@ -175,7 +175,7 @@ export default defineConfig(
     },
     {
         name: "tbk/source",
-        files: ["src/**/*.ts"],
+        files: ["src/**/*.ts", "examples/**/*.ts"],
         rules: { ...safeTypingRules, ...strictConditionRules }
     },
     {
