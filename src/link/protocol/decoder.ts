@@ -9,7 +9,6 @@ export type Decoded =
     | {
           type: "frame";
           payload: Uint8Array;
-          raw: Uint8Array;
           lrcIsValid: boolean;
       };
 
@@ -105,7 +104,6 @@ export class Decoder {
         return {
             type: "frame",
             payload,
-            raw: Uint8Array.from([STX, ...payload, ETX, lrc]),
             lrcIsValid
         };
     }
