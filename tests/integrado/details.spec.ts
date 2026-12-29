@@ -17,6 +17,7 @@ const MULTI_CODE_REAL =
     "0291|00|597029414300|IT750147|NODE10|783034|10000|6590|000156|CR|006000|3000000000000000000|VI|04122026|135018||0|1670|06|0||";
 const MULTI_CODE_END = "0291|00|597029414300|IT750147||||||||||||||||||";
 const MULTI_CODE_NO_SALES = "0291|11||||||||||||||||||||";
+const LATE_SALE = "0210|00|597029414300|IT750050|ABC123|925171|1000";
 const DETAILS_COMMAND = "0260|1|";
 
 const saleWith = (operationNumber: number): string =>
@@ -281,6 +282,18 @@ describe("PosIntegrado details of a faulty POS", () => {
         await expect(details).rejects.toHaveProperty("name", "TimeoutError");
     });
 
+    it("returns the sales when the last frame never ends", async () => {
+        const { sim, details } = await startDetails();
+        const frame = buildIntegradoResponseFrame(CREDIT);
+        await sim.sendAck();
+        await sendFrames(sim, [DEBIT, END]);
+        await sim.sendBytes(frame.subarray(0, 20));
+
+        await sim.elapse(3000);
+
+        await expect(details).resolves.toHaveLength(1);
+    });
+
     it("rejects the details when the port is lost in the last wait", async () => {
         const { sim, details } = await startDetails();
         await sim.sendAck();
@@ -295,7 +308,7 @@ describe("PosIntegrado details of a faulty POS", () => {
         const { sim, details } = await startDetails();
         await sendFrames(sim, [CREDIT, END]);
         await sim.sendAck();
-        await sendFrames(sim, ["0710|00|1|1000", DEBIT, END, END]);
+        await sendFrames(sim, [LATE_SALE, DEBIT, END, END]);
 
         const sales = await details;
 
@@ -342,6 +355,15 @@ describe("PosIntegrado printed details", () => {
 });
 
 describe("PosIntegrado multicode details", () => {
+    it("is repeated without ACK", async () => {
+        const result = expectRepeated(
+            (pos) => pos.multiCodeDetails(),
+            "0290|1|"
+        );
+
+        await expect(result).resolves.toBeUndefined();
+    });
+
     it("reads the change and the provider", async () => {
         const details = await receive(
             (pos) => pos.multiCodeDetails(),
