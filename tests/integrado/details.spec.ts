@@ -104,7 +104,8 @@ describe("PosIntegrado details", () => {
     it.each([
         ["one empty frame", [DEBIT, END], 1],
         ["two empty frames", [DEBIT, CREDIT, END, END], 2],
-        ["no sales", [NO_SALES, NO_SALES], 0]
+        ["no sales", [NO_SALES, NO_SALES], 0],
+        ["a rejection", ["0261|26||||||", "0261|26||||||"], 0]
     ])("finishes with %s", async (_name, frames, count) => {
         const details = await receive(
             (pos) => pos.details(),
