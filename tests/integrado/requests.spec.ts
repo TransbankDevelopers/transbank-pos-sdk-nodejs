@@ -36,7 +36,7 @@ describe("PosIntegrado requests from JavaScript", () => {
 
     it.each([
         ["sale", { ...SALE, commerceCode: "597029414303" }, "commerceCode"],
-        ["multiCodeSale", { ...SALE, comerceCode: "1" }, "comerceCode"],
+        ["multiCodeSale", { ...SALE, commerceCode: "1" }, "commerceCode"],
         ["details", { print: true }, "print"]
     ])("%s rejects an unknown field", async (method, request, field) => {
         await expect(callInvalid(method, request)).rejects.toMatchObject({
@@ -48,6 +48,8 @@ describe("PosIntegrado requests from JavaScript", () => {
     it.each([
         ["sale", { ...SALE, sendVoucher: "false" }, "sendVoucher"],
         ["sale", { ...SALE, sendStatus: 1 }, "sendStatus"],
+        ["multiCodeSale", { ...SALE, sendVoucher: 1 }, "sendVoucher"],
+        ["multiCodeSale", { ...SALE, sendStatus: "1" }, "sendStatus"],
         ["multiCodeLastSale", { sendVoucher: null }, "sendVoucher"],
         ["details", { printOnPos: "false" }, "printOnPos"]
     ])("%s rejects an option that is not boolean", async (...invalid) => {
@@ -57,6 +59,14 @@ describe("PosIntegrado requests from JavaScript", () => {
             name: "InvalidRequestError",
             field
         });
+    });
+
+    it("rejects a provider code that is not text", async () => {
+        const request = { ...SALE, commerceProviderCode: 597029414303 };
+
+        await expect(
+            callInvalid("multiCodeSale", request)
+        ).rejects.toMatchObject({ field: "commerceProviderCode" });
     });
 
     it("accepts the options as undefined", async () => {
@@ -91,7 +101,7 @@ describe("PosIntegrado limits", () => {
 
     it("accepts a commerce code of one digit", async () => {
         const response = await run(
-            (pos) => pos.multiCodeSale({ ...SALE, commerceCode: "1" }),
+            (pos) => pos.multiCodeSale({ ...SALE, commerceProviderCode: "1" }),
             "0270|1000|ABC123||0|0|1|",
             "0271|00"
         );

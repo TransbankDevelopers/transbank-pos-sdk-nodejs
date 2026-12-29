@@ -37,7 +37,7 @@ const sellMultiCode = async (): Promise<number | null> => {
     const { change } = await pos.multiCodeSale({
         amount: 1500,
         ticket: "ABC123",
-        commerceCode: "597029414303"
+        commerceProviderCode: "597029414303"
     });
 
     return change;

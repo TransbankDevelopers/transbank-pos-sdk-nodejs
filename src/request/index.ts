@@ -89,14 +89,17 @@ export const assertTicketLength = (ticket: string, length: number): void => {
     }
 };
 
-export const assertCommerceCode = (commerceCode: string | undefined): void => {
+export const assertCommerceProviderCode = (
+    commerceProviderCode: string | undefined
+): void => {
     if (
-        commerceCode !== undefined &&
-        (typeof commerceCode !== "string" || !COMMERCE_CODE.test(commerceCode))
+        commerceProviderCode !== undefined &&
+        (typeof commerceProviderCode !== "string" ||
+            !COMMERCE_CODE.test(commerceProviderCode))
     ) {
         throw new InvalidRequestError(
-            "commerceCode",
-            "The commerce code must be a string of up to 12 digits."
+            "commerceProviderCode",
+            "The commerce provider code must be a string of up to 12 digits."
         );
     }
 };

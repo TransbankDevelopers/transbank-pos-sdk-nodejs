@@ -11,7 +11,7 @@ const COMMERCE_CODE = "597029414303";
 const SALE = {
     amount: 8000,
     ticket: "ABC123",
-    commerceCode: COMMERCE_CODE
+    commerceProviderCode: COMMERCE_CODE
 };
 const COMMAND = "0270|8000|ABC123||0|0|597029414303|";
 const DEBIT = `0271|00|597029414300|IT750050|ABC123|708410|8000|00||3331|000143|DB|000000|  ********331      |DB|07042026|085034|||${integradoMultiCodeSaleDebitVoucher}|0|597029414303`;
@@ -65,9 +65,12 @@ describe("PosIntegrado multicode sale command", () => {
         ["amount", { ...SALE, amount: 1000.5 }],
         ["ticket", { ...SALE, ticket: "ABC12" }],
         ["ticket", { ...SALE, ticket: "ABC1234" }],
-        ["commerceCode", { ...SALE, commerceCode: "" }],
-        ["commerceCode", { ...SALE, commerceCode: "59702|" }],
-        ["commerceCode", { ...SALE, commerceCode: "5970294143031" }]
+        ["commerceProviderCode", { ...SALE, commerceProviderCode: "" }],
+        ["commerceProviderCode", { ...SALE, commerceProviderCode: "59702|" }],
+        [
+            "commerceProviderCode",
+            { ...SALE, commerceProviderCode: "5970294143031" }
+        ]
     ])("rejects an invalid %s before writing", async (field, request) => {
         const result = expectInvalid(
             (pos) => pos.multiCodeSale(request),

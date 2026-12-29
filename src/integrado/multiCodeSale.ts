@@ -2,7 +2,7 @@ import type { ResponseCommand } from "../command";
 import { flagOf } from "../command";
 import {
     assertAmount,
-    assertCommerceCode,
+    assertCommerceProviderCode,
     assertOption,
     assertRequest,
     assertTicketLength
@@ -14,7 +14,7 @@ import type { SaleRequest, SaleResponse } from "./sale";
 const TICKET_LENGTH = 6;
 
 export type MultiCodeSaleRequest = SaleRequest & {
-    commerceCode?: string | undefined;
+    commerceProviderCode?: string | undefined;
 };
 
 export type MultiCodeLastSaleOptions = {
@@ -39,16 +39,17 @@ const parseMultiCodeSale = (raw: string): MultiCodeSaleResponse => {
 export const multiCodeSaleCommand = (
     request: MultiCodeSaleRequest
 ): ResponseCommand<MultiCodeSaleResponse> => {
-    assertRequest(request, [...SALE_FIELDS, "commerceCode"]);
-    const { amount, ticket, commerceCode, sendVoucher, sendStatus } = request;
+    assertRequest(request, [...SALE_FIELDS, "commerceProviderCode"]);
+    const { amount, ticket, commerceProviderCode, sendVoucher, sendStatus } =
+        request;
     assertOption("sendVoucher", sendVoucher);
     assertOption("sendStatus", sendStatus);
     assertAmount(amount);
     assertTicketLength(ticket, TICKET_LENGTH);
-    assertCommerceCode(commerceCode);
+    assertCommerceProviderCode(commerceProviderCode);
 
     return {
-        payload: `0270|${amount}|${ticket}||${flagOf(sendVoucher)}|${flagOf(sendStatus)}|${commerceCode ?? ""}|`,
+        payload: `0270|${amount}|${ticket}||${flagOf(sendVoucher)}|${flagOf(sendStatus)}|${commerceProviderCode ?? ""}|`,
         responseCode: "0271",
         isRepeatable: false,
         parse: parseMultiCodeSale
