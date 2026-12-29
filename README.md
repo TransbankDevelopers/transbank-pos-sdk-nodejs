@@ -180,6 +180,8 @@ Una opción inválida al crear el POS lanza `RangeError`, y `connect()` sin un n
 
 `TimeoutError` y `ConnectionError` tienen `isAcknowledged`, que indica si el POS confirmó que recibió el comando. **`false` no significa que no se cobró:** la confirmación pudo perderse. Después de una venta que termina con uno de estos errores, o con `MalformedResponseError`, consulta la última venta antes de repetirla: `lastSale()`, o `multiCodeLastSale()` para una venta multicódigo en Integrado. El POS entrega la última venta que tenga, que puede ser una anterior: comprueba que el ticket y el monto sean los de la venta que buscas. Para distinguirlas, usa un ticket distinto en cada venta.
 
+Una respuesta que llega después de su `TimeoutError` se pierde, pero si ya hay otra venta en curso se toma como la respuesta de esa venta. Compara siempre el `ticket` y el `amount` de la respuesta con los que enviaste.
+
 ### Proyecto de ejemplo
 
 El SDK Web de POS integrado está construido en Node.js, usando este SDK por debajo. [Puedes revisar el código acá](https://github.com/TransbankDevelopers/transbank-pos-sdk-web-agent).
