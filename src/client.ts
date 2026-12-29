@@ -1,11 +1,6 @@
 import { exchange } from "./exchange";
-import type { ExchangePolicy, ReceivedFrame, Step } from "./exchange";
+import type { ExchangePolicy, Step } from "./exchange";
 import type { Session } from "./link";
-
-export type ResponseMessage = {
-    text: string;
-    raw: Buffer;
-};
 
 export type AckMessage = {
     payload: string;
@@ -13,20 +8,12 @@ export type AckMessage = {
 };
 
 export type RequestMessage = AckMessage & {
-    responseCode: string | null;
+    responseCode: string;
 };
 
-export type DetailsMessage = AckMessage & {
-    responseCode: string;
+export type DetailsMessage = RequestMessage & {
     hasSale: (raw: string) => boolean;
 };
-
-export type ResponseListeners = {
-    onIntermediate?: (message: ResponseMessage) => void;
-    onSalesDetail?: ((message: ResponseMessage) => boolean) | null;
-};
-
-const SALES_DETAIL_RESPONSE_CODE = "0261";
 
 const SECOND_END_WINDOW_MS = 1000;
 
@@ -36,11 +23,6 @@ const done = <T>(value: T): Step<T> => ({ type: "done", value });
 
 export const textOf = (payload: Uint8Array): string =>
     Buffer.from(payload).toString("latin1");
-
-const messageOf = ({ payload, raw }: ReceivedFrame): ResponseMessage => ({
-    text: textOf(payload),
-    raw: Buffer.from(raw)
-});
 
 const functionCodeOf = (text: string): string =>
     (text.split("|")[0] ?? "").trim();
@@ -61,48 +43,24 @@ export const requestAck = (
 ): Promise<true> =>
     exchange<true>(session, optionsOf(command, policy), {
         onAck: () => done(true),
-        onFrame: () => ignore,
-        onIntermediate: () => undefined
+        onFrame: () => ignore
     });
 
 export const requestResponse = (
     session: Session,
     command: RequestMessage,
-    policy: ExchangePolicy,
-    listeners: ResponseListeners = {}
-): Promise<string> => {
-    const { responseCode } = command;
-    const { onSalesDetail = null } = listeners;
-    let isAcknowledged = false;
+    policy: ExchangePolicy
+): Promise<string> =>
+    exchange<string>(session, optionsOf(command, policy), {
+        onAck: () => ignore,
+        onFrame: (payload) => {
+            const raw = textOf(payload);
 
-    return exchange<string>(session, optionsOf(command, policy), {
-        onAck: () => {
-            isAcknowledged = true;
-
-            return ignore;
-        },
-        onFrame: (frame) => {
-            const message = messageOf(frame);
-            const functionCode = functionCodeOf(message.text);
-            const isDetail = functionCode === SALES_DETAIL_RESPONSE_CODE;
-
-            if (
-                (responseCode !== null && responseCode !== functionCode) ||
-                (isDetail && !isAcknowledged)
-            ) {
-                return ignore;
-            }
-
-            const isFinished =
-                !isDetail || onSalesDetail === null || onSalesDetail(message);
-
-            return isFinished ? done(message.text) : { type: "continue" };
-        },
-        onIntermediate: (frame) => {
-            listeners.onIntermediate?.(messageOf(frame));
+            return functionCodeOf(raw) === command.responseCode
+                ? done(raw)
+                : ignore;
         }
     });
-};
 
 export const requestDetails = (
     session: Session,
@@ -145,14 +103,13 @@ export const requestDetails = (
 
             return ignore;
         },
-        onFrame: ({ payload }) => {
+        onFrame: (payload) => {
             const raw = textOf(payload);
 
             return isAcknowledged &&
                 functionCodeOf(raw) === command.responseCode
                 ? receive(raw)
                 : ignore;
-        },
-        onIntermediate: () => undefined
+        }
     });
 };

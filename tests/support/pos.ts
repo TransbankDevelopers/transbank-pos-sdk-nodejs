@@ -1,7 +1,7 @@
 import { Pos } from "../../src/pos";
 import type { ConnectionModel } from "../../src/connection";
 import type { PosOptions } from "../../src/pos";
-import { track } from "./characterization";
+import { track } from "./track";
 import { PORT_PATH, setupFakePort } from "./fakePort";
 import { MODEL, PosSimulator, settle } from "./posSimulator";
 

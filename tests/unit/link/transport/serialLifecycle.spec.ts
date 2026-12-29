@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "@jest/globals";
 import { SerialPortMock } from "serialport";
 import { TransportWriteError } from "../../../../src/link/transport";
 import { SerialTransport } from "../../../../src/link/transport/serial";
-import { track } from "../../../support/characterization";
+import { track } from "../../../support/track";
 import { settle } from "../../../support/posSimulator";
 import {
     PORT_PATH,

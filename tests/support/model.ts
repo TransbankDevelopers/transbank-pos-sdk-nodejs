@@ -1,5 +1,5 @@
 import { expect } from "@jest/globals";
-import { track } from "./characterization";
+import { track } from "./track";
 import { PORT_PATH, setupFakePort } from "./fakePort";
 import { PosSimulator } from "./posSimulator";
 import type { Model } from "./posSimulator";

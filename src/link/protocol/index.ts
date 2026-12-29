@@ -25,9 +25,9 @@ export type UnacknowledgedReason = "nack" | "ackTimeout";
 export type ProtocolEvent =
     | { type: "ack" }
     | { type: "unacknowledged"; reason: UnacknowledgedReason }
-    | { type: "frame"; payload: Uint8Array; raw: Uint8Array }
-    | { type: "olderFrame"; payload: Uint8Array; raw: Uint8Array }
-    | { type: "intermediate"; payload: Uint8Array; raw: Uint8Array };
+    | { type: "frame"; payload: Uint8Array }
+    | { type: "olderFrame"; payload: Uint8Array }
+    | { type: "intermediate"; payload: Uint8Array };
 
 export type TransmitPurpose = "command" | "answer";
 
@@ -224,25 +224,24 @@ export class Protocol {
             decoded.lrcIsValid
                 ? publish({
                       type: "olderFrame",
-                      payload: decoded.payload,
-                      raw: decoded.raw
+                      payload: decoded.payload
                   })
                 : ignored
         ];
     }
 
-    private handleFrame({ payload, raw, lrcIsValid }: DecodedFrame): Output[] {
+    private handleFrame({ payload, lrcIsValid }: DecodedFrame): Output[] {
         if (functionCodeOf(payload) === INTERMEDIATE_CODE) {
             this.pending = null;
 
-            return [publish({ type: "intermediate", payload, raw })];
+            return [publish({ type: "intermediate", payload })];
         }
 
         if (!lrcIsValid) {
             return [answer(NACK)];
         }
 
-        return [answer(ACK), publish({ type: "frame", payload, raw })];
+        return [answer(ACK), publish({ type: "frame", payload })];
     }
 
     private answerRejection(): Output[] {

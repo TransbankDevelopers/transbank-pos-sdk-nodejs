@@ -101,4 +101,10 @@ describe("response date and time fields", () => {
     it.each(["1080|90", "1080|90| | "])("has no value in %p", (payload) => {
         expect(new Fields(payload).dateTime(2, 3)).toBeNull();
     });
+
+    it("reads the last second of a day", () => {
+        const dateTime = new Fields("03022026|235959").dateTime(0, 1);
+
+        expect(dateTime?.iso).toBe("2026-02-03T23:59:59");
+    });
 });

@@ -26,14 +26,9 @@ const decode = (
         .filter((decoded) => decoded !== null);
 };
 
-const frameOf = (
-    payload: string,
-    lrcIsValid = true,
-    build = lrcIsValid ? buildResponseFrame : buildFrameWithInvalidLrc
-): Decoded => ({
+const frameOf = (payload: string, lrcIsValid = true): Decoded => ({
     type: "frame",
     payload: Uint8Array.from(Buffer.from(payload, "latin1")),
-    raw: Uint8Array.from(build(payload)),
     lrcIsValid
 });
 
@@ -77,17 +72,13 @@ describe("decoder LRC", () => {
     it("rejects an LRC without STX when the model includes it", () => {
         const decoded = decode([buildIntegradoResponseFrame("0810|00")]);
 
-        expect(decoded).toStrictEqual([
-            frameOf("0810|00", false, buildIntegradoResponseFrame)
-        ]);
+        expect(decoded).toStrictEqual([frameOf("0810|00", false)]);
     });
 
     it("rejects an LRC with STX when the model excludes it", () => {
         const decoded = decode([buildResponseFrame("0810|00")], "excludesStx");
 
-        expect(decoded).toStrictEqual([
-            frameOf("0810|00", false, buildResponseFrame)
-        ]);
+        expect(decoded).toStrictEqual([frameOf("0810|00", false)]);
     });
 });
 

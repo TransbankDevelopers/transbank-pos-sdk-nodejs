@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "@jest/globals";
 import { SerialPortMock } from "serialport";
-import { track } from "../../../support/characterization";
+import { track } from "../../../support/track";
 import { settle } from "../../../support/posSimulator";
 import {
     PORT_PATH,

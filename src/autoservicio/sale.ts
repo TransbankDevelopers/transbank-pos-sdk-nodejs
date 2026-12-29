@@ -6,8 +6,6 @@ import type { SaleRequest, VoucherOptions } from "../request/sale";
 import { Fields } from "../response/fields";
 import { requireHeader } from "../response/header";
 import type { ResponseHeader } from "../response/header";
-import { installmentsOf } from "../response/installments";
-import type { Installments } from "../response/installments";
 import type { PosDate } from "../response/posDate";
 import { voucherOf } from "../response/voucher";
 import type { Voucher } from "../response/voucher";
@@ -30,7 +28,10 @@ export type SaleResponse = ResponseHeader & {
     cardBrand: string | null;
     realDate: PosDate | null;
     voucher: Voucher | null;
-    installments: Installments | null;
+    installmentsType: number | null;
+    installmentsCount: number | null;
+    installmentAmount: number | null;
+    installmentsTypeDescription: string | null;
     raw: string;
 };
 
@@ -55,7 +56,10 @@ export const parseSale = (
         cardBrand: fields.text(12),
         realDate: fields.dateTime(13, 14),
         voucher: voucherOf(fields.original(voucherField)),
-        installments: installmentsOf(fields, voucherField + 1),
+        installmentsType: fields.number(voucherField + 1),
+        installmentsCount: fields.number(voucherField + 2),
+        installmentAmount: fields.number(voucherField + 3),
+        installmentsTypeDescription: fields.text(voucherField + 4),
         raw
     };
 };

@@ -1,8 +1,8 @@
-import Transbank from "transbank-pos-sdk";
+import { PosIntegrado } from "transbank-pos-sdk";
 
 const readTimeout = (): number | undefined => undefined;
 
-const pos: Transbank.PosIntegrado = new Transbank.PosIntegrado({
+const pos: PosIntegrado = new PosIntegrado({
     timeoutMs: readTimeout(),
     logger: { debug: () => undefined, trace: () => undefined }
 });

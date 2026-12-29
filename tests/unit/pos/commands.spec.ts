@@ -7,7 +7,7 @@ import {
     TimeoutError
 } from "../../../src/errors";
 import type { IntermediateMessage } from "../../../src/response";
-import { track } from "../../support/characterization";
+import { track } from "../../support/track";
 import { ACK, buildResponseFrame } from "../../support/frames";
 import { createRecordingLogger } from "../../support/link";
 import { setupPos } from "../../support/pos";

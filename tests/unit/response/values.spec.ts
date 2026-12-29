@@ -1,6 +1,4 @@
 import { describe, expect, it } from "@jest/globals";
-import { Fields } from "../../../src/response/fields";
-import { installmentsOf } from "../../../src/response/installments";
 import { responseCodeOf } from "../../../src/response/responseCode";
 import { voucherOf } from "../../../src/response/voucher";
 
@@ -47,34 +45,6 @@ describe("response voucher", () => {
         "keeps the text without lines for a length of %#",
         (raw) => {
             expect(voucherOf(raw)).toStrictEqual({ raw, lines: null });
-        }
-    );
-});
-
-describe("response installments", () => {
-    it("reads four consecutive fields", () => {
-        const fields = new Fields("0210|03|03|3334|CUOTAS SIN INTERES");
-
-        expect(installmentsOf(fields, 1)).toStrictEqual({
-            kind: 3,
-            count: 3,
-            amount: 3334,
-            description: "CUOTAS SIN INTERES"
-        });
-    });
-
-    it("accepts a missing description", () => {
-        const fields = new Fields("0210|03|03|3334");
-
-        expect(installmentsOf(fields, 1)?.description).toBeNull();
-    });
-
-    it.each(["0210|03||3334", "0210||3|3334", "0210|3|3|", "0210"])(
-        "is missing in %p",
-        (payload) => {
-            const fields = new Fields(payload);
-
-            expect(installmentsOf(fields, 1)).toBeNull();
         }
     );
 });

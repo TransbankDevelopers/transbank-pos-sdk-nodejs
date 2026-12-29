@@ -1,37 +1,41 @@
 import { describe, expect, it } from "@jest/globals";
 import EventEmitter from "node:events";
-import Transbank = require("../../src/index");
+import * as sdk from "../../src/index";
 
 describe("package entry point", () => {
-    it("exports only the POS classes", () => {
-        const exportedNames = Object.keys(Transbank).sort();
+    it("exports the POS models, the errors and the port list", () => {
+        const names = Object.keys(sdk).sort();
 
-        expect(exportedNames).toStrictEqual([
-            "POSAutoservicio",
-            "POSIntegrado",
+        expect(names).toStrictEqual([
+            "BusyError",
+            "ConnectionError",
+            "InvalidRequestError",
+            "MalformedResponseError",
+            "NotConnectedError",
             "PosAutoservicio",
-            "PosIntegrado"
+            "PosError",
+            "PosIntegrado",
+            "RejectedError",
+            "TimeoutError",
+            "listPorts"
         ]);
     });
 
-    it("keeps the CommonJS shape used by default imports", () => {
-        expect(Reflect.get(Transbank, "__esModule")).toBeUndefined();
-        expect(Reflect.get(Transbank, "default")).toBeUndefined();
+    it.each([
+        ["PosIntegrado", new sdk.PosIntegrado()],
+        ["PosAutoservicio", new sdk.PosAutoservicio()]
+    ])("creates %s as a disconnected event emitter", (_name, pos) => {
+        expect(pos).toBeInstanceOf(EventEmitter);
+        expect(pos.connectedPort).toBeNull();
     });
 
-    it("creates event emitters for both models", () => {
-        const integrado = new Transbank.POSIntegrado();
-        const autoservicio = new Transbank.POSAutoservicio();
+    it("rejects with the exported errors", async () => {
+        const pos = new sdk.PosIntegrado();
+        const poll = pos.poll();
+        const sale = pos.sale({ amount: 1, ticket: "" });
 
-        expect(integrado).toBeInstanceOf(EventEmitter);
-        expect(autoservicio).toBeInstanceOf(EventEmitter);
-    });
-
-    it("keeps the default baud rate of each model", () => {
-        const integrado = new Transbank.POSIntegrado();
-        const autoservicio = new Transbank.POSAutoservicio();
-
-        expect(integrado.defaultBaudRate).toBe(115200);
-        expect(autoservicio.defaultBaudRate).toBe(19200);
+        await expect(poll).rejects.toBeInstanceOf(sdk.NotConnectedError);
+        await expect(sale).rejects.toBeInstanceOf(sdk.InvalidRequestError);
+        await expect(sale).rejects.toBeInstanceOf(sdk.PosError);
     });
 });

@@ -8,12 +8,9 @@ export type Step<T> =
     | { type: "settle"; value: T; afterMs: number }
     | { type: "done"; value: T };
 
-export type ReceivedFrame = { payload: Uint8Array; raw: Uint8Array };
-
 export type ExchangeHandlers<T> = {
     onAck: () => Step<T>;
-    onFrame: (frame: ReceivedFrame) => Step<T>;
-    onIntermediate: (frame: ReceivedFrame) => void;
+    onFrame: (payload: Uint8Array) => Step<T>;
 };
 
 export type ExchangePolicy = DeadlinePolicy;
@@ -144,11 +141,10 @@ export const exchange = <T>(
                 isAcknowledged = true;
                 run(handlers.onAck);
             } else if (event.type === "frame") {
-                run(() => handlers.onFrame(event));
+                run(() => handlers.onFrame(event.payload));
             } else if (event.type === "intermediate") {
                 isAcknowledged = true;
                 deadline.extend();
-                handlers.onIntermediate(event);
             }
         });
 

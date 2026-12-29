@@ -1,19 +1,22 @@
 import { afterEach, describe, expect, it } from "@jest/globals";
-import Transbank from "../../src/index";
-import { salesOf } from "../support/assertions";
-import type { AnyPos } from "../support/posSimulator";
-import { callUntyped, toRecord } from "../support/untyped";
+import { setTimeout as pause } from "node:timers/promises";
+import { PosAutoservicio, PosIntegrado, listPorts } from "../../src/index";
+import type { PosOptions } from "../../src/index";
 
-const SHORT_TIMEOUT_MS = 10000;
-const HOST_TIMEOUT_MS = 60000;
-const SALE_TIMEOUT_MS = 150000;
+const SHORT_TIMEOUT_MS = 10_000;
+const HOST_TIMEOUT_MS = 60_000;
+const SALE_TIMEOUT_MS = 150_000;
+const RESTART_TIMEOUT_MS = 120_000;
+const RECONNECTION_PAUSE_MS = 2000;
 const MODELS = ["autoservicio", "integrado"];
 
+type AnyPos = PosAutoservicio | PosIntegrado;
+
 const env = process.env;
-const port = env.TBK_POS_PORT;
+const port = env.TBK_POS_PORT ?? "";
 const model = (env.TBK_POS_MODEL ?? "").toLowerCase();
 
-if (port && !MODELS.includes(model)) {
+if (port !== "" && !MODELS.includes(model)) {
     throw new Error(
         `TBK_POS_MODEL debe ser autoservicio o integrado, no "${env.TBK_POS_MODEL ?? ""}"`
     );
@@ -22,39 +25,32 @@ if (port && !MODELS.includes(model)) {
 const isAutoservicio = model === "autoservicio";
 const isIntegrado = model === "integrado";
 const isSet = (name: string) => env[name] !== undefined && env[name] !== "";
-const multicodeSaleIsSet =
+const isMultiCodeSaleSet =
     isSet("TBK_POS_MULTI_CODE_SALE") && isSet("TBK_POS_MULTI_CODE_COMMERCE");
 
 const runs = {
     autoservicio: isAutoservicio,
+    autoservicioInitialization:
+        isAutoservicio && isSet("TBK_POS_INITIALIZATION"),
     autoservicioSale: isAutoservicio && isSet("TBK_POS_SALE"),
-    autoservicioMulticodeSale: isAutoservicio && multicodeSaleIsSet,
+    autoservicioMultiCodeSale: isAutoservicio && isMultiCodeSaleSet,
+    autoservicioRefund: isAutoservicio && isSet("TBK_POS_REFUND"),
     autoservicioCloseBatch: isAutoservicio && isSet("TBK_POS_CLOSE_BATCH"),
     integrado: isIntegrado,
     integradoNormalMode: isIntegrado && isSet("TBK_POS_SET_NORMAL_MODE"),
     integradoSale: isIntegrado && isSet("TBK_POS_SALE"),
-    integradoMulticodeSale: isIntegrado && multicodeSaleIsSet,
+    integradoMultiCodeSale: isIntegrado && isMultiCodeSaleSet,
     integradoRefund: isIntegrado && isSet("TBK_POS_REFUND"),
     integradoDetailsPrint: isIntegrado && isSet("TBK_POS_DETAILS_PRINT"),
     integradoCloseBatch: isIntegrado && isSet("TBK_POS_CLOSE_BATCH")
 };
-const sendVoucher = () => env.TBK_POS_VOUCHER !== "0";
 
-const describeHardware = port ? describe : describe.skip;
+const describeHardware = port === "" ? describe.skip : describe;
 const itWhen = (condition: boolean) => (condition ? it : it.skip);
-
-const itFailingWhen = (condition: boolean) =>
-    condition ? it.failing : it.skip;
 
 const log = (label: string, value: unknown): void => {
     console.info(`${label}:\n${JSON.stringify(value, null, 2)}`);
 };
-
-const logIntermediate = (intermediate: Transbank.IntermediateResponse): void =>
-    log("mensaje intermedio", intermediate);
-
-const logDetail = (detail: Transbank.SaleDetail): void =>
-    log("venta del detalle", detail);
 
 const parseInteger = (name: string) => {
     const value = env[name] ?? "";
@@ -66,63 +62,101 @@ const parseInteger = (name: string) => {
     return Number.parseInt(value, 10);
 };
 
+const optionsOf = (timeoutMs: number): PosOptions => ({
+    timeoutMs,
+    baudRate: isSet("TBK_POS_BAUD_RATE")
+        ? parseInteger("TBK_POS_BAUD_RATE")
+        : undefined
+});
+
+const ticketOr = (ticket: string): string =>
+    isSet("TBK_POS_TICKET") ? (env.TBK_POS_TICKET ?? ticket) : ticket;
+
+const saleRequest = (amountVariable: string, ticket: string) => ({
+    amount: parseInteger(amountVariable),
+    ticket: ticketOr(ticket),
+    sendVoucher: env.TBK_POS_VOUCHER !== "0",
+    sendStatus: true
+});
+
+const multiCodeSaleRequest = (ticket: string) => ({
+    ...saleRequest("TBK_POS_MULTI_CODE_SALE", ticket),
+    commerceProviderCode: env.TBK_POS_MULTI_CODE_COMMERCE
+});
+
 const opened: AnyPos[] = [];
 
-const baudRate = () =>
-    isSet("TBK_POS_BAUD_RATE") ? parseInteger("TBK_POS_BAUD_RATE") : undefined;
-
-const connectPos = async <T extends AnyPos>(
-    pos: T,
-    timeoutMs: number
-): Promise<T> => {
+const connect = async <T extends AnyPos>(pos: T): Promise<T> => {
     opened.push(pos);
-    pos.posTimeout = timeoutMs;
-    await pos.connect(port ?? null, baudRate());
+
+    pos.on("intermediate", (message) => {
+        log("mensaje intermedio", message);
+    });
+
+    await pos.connect(port);
 
     return pos;
 };
 
 const openAutoservicio = (timeoutMs: number) =>
-    connectPos(new Transbank.POSAutoservicio(), timeoutMs);
+    connect(new PosAutoservicio(optionsOf(timeoutMs)));
 
 const openIntegrado = (timeoutMs: number) =>
-    connectPos(new Transbank.POSIntegrado(), timeoutMs);
+    connect(new PosIntegrado(optionsOf(timeoutMs)));
 
 const open = (timeoutMs: number): Promise<AnyPos> =>
     isIntegrado ? openIntegrado(timeoutMs) : openAutoservicio(timeoutMs);
 
-const closeOpened = async () => {
-    for (const pos of opened.splice(0).reverse()) {
-        if (pos.isConnected()) {
-            await pos.disconnect();
-        }
+const readInitialization = async (pos: PosAutoservicio) => {
+    try {
+        await pos.connect(port);
+
+        return await pos.initializationResponse();
+    } catch (error) {
+        log("sin resultado de inicialización", String(error));
+
+        return null;
     }
 };
 
-afterEach(closeOpened);
+const waitForInitialization = async (
+    pos: PosAutoservicio,
+    previousDate: string | undefined
+) => {
+    const limit = Date.now() + RESTART_TIMEOUT_MS;
+
+    while (Date.now() < limit) {
+        await pause(RECONNECTION_PAUSE_MS);
+        const response = await readInitialization(pos);
+        const date = response?.realDate?.raw;
+
+        if (date !== undefined && date !== previousDate) {
+            return response;
+        }
+    }
+
+    throw new Error("El POS no informó una inicialización nueva");
+};
+
+afterEach(async () => {
+    for (const pos of opened.splice(0).reverse()) {
+        await pos.disconnect();
+    }
+});
 
 describeHardware(`POS real (${model}) en ${port} - common commands`, () => {
     it("lists the serial ports", async () => {
-        const ports = await new Transbank.POSIntegrado().listPorts();
+        const ports = await listPorts();
 
         log("puertos", ports);
-        expect(Array.isArray(ports)).toBe(true);
+        expect(ports.length).toBeGreaterThan(0);
     });
 
     it("receives ACK for poll", async () => {
         const pos = await open(SHORT_TIMEOUT_MS);
 
-        await expect(pos.poll()).resolves.toBe(true);
+        await expect(pos.poll()).resolves.toBeUndefined();
     });
-
-    itWhen(runs.autoservicio)(
-        "autoservicio receives ACK for initialization",
-        async () => {
-            const pos = await openAutoservicio(SHORT_TIMEOUT_MS);
-
-            await expect(pos.initialization()).resolves.toBe(true);
-        }
-    );
 
     it("load keys are approved by the POS", async () => {
         const pos = await open(HOST_TIMEOUT_MS);
@@ -130,86 +164,62 @@ describeHardware(`POS real (${model}) en ${port} - common commands`, () => {
         const response = await pos.loadKeys();
 
         log("carga de llaves", response);
-        expect(response.success).toBe(true);
+        expect(response.responseCode.isSuccess).toBe(true);
         expect(response.commerceCode).not.toBeNull();
         expect(response.terminalId).not.toBeNull();
-    });
-
-    it("poll right after load keys receives ACK", async () => {
-        const pos = await open(HOST_TIMEOUT_MS);
-
-        await pos.loadKeys();
-
-        await expect(pos.poll()).resolves.toBe(true);
+        await expect(pos.poll()).resolves.toBeUndefined();
     });
 
     it("port reopens right after disconnect", async () => {
         const first = await open(SHORT_TIMEOUT_MS);
-        await expect(first.poll()).resolves.toBe(true);
-
         await first.disconnect();
 
         const second = await open(SHORT_TIMEOUT_MS);
-        await expect(second.poll()).resolves.toBe(true);
+
+        await expect(second.poll()).resolves.toBeUndefined();
     });
 });
 
 describeHardware(`POS real (${model}) en ${port} - autoservicio`, () => {
-    itWhen(runs.autoservicio)(
-        "initialization response is reported by the POS",
-        async () => {
-            const pos = await openAutoservicio(SHORT_TIMEOUT_MS);
+    itWhen(runs.autoservicioInitialization)("initializes the POS", async () => {
+        const pos = await openAutoservicio(SHORT_TIMEOUT_MS);
+        const previous = await readInitialization(pos);
+        await pos.initialization();
 
-            const response = await pos.initializationResponse();
+        const response = await waitForInitialization(
+            pos,
+            previous?.realDate?.raw
+        );
 
-            log("resultado de la inicialización", response);
-            expect(response.functionCode).toBe("1080");
-            expect(response.transactionDate).not.toBeNull();
-        }
-    );
+        log("resultado de la inicialización", response);
+        expect(response?.responseCode.isSuccess).toBe(true);
+    });
 
-    itWhen(runs.autoservicioSale)(
-        "autoservicio sale is answered by the POS",
-        async () => {
-            const pos = await openAutoservicio(SALE_TIMEOUT_MS);
+    itWhen(runs.autoservicioSale)("answers a sale", async () => {
+        const pos = await openAutoservicio(SALE_TIMEOUT_MS);
 
-            const response = await pos.sale(
-                parseInteger("TBK_POS_SALE"),
-                "NODE01",
-                true,
-                true,
-                logIntermediate
-            );
+        const response = await pos.sale(saleRequest("TBK_POS_SALE", "NODE01"));
 
-            log("venta", response);
-            expect(response.functionCode).toBe("0210");
-        }
-    );
+        log("venta", response);
+        expect(response.functionCode).toBe("0210");
+    });
 
-    itWhen(runs.autoservicio)(
-        "autoservicio last sale is answered by the POS",
-        async () => {
-            const pos = await openAutoservicio(SHORT_TIMEOUT_MS);
+    itWhen(runs.autoservicio)("answers the last sale", async () => {
+        const pos = await openAutoservicio(SHORT_TIMEOUT_MS);
 
-            const response = await pos.getLastSale(true);
+        const response = await pos.lastSale({ sendVoucher: true });
 
-            log("última venta", response);
-            expect(response.functionCode).toBe("0260");
-        }
-    );
+        log("última venta", response);
+        expect(response.functionCode).toBe("0260");
+    });
 
-    itWhen(runs.autoservicioMulticodeSale)(
-        "autoservicio multicode sale is answered by the POS",
+    itWhen(runs.autoservicioMultiCodeSale)(
+        "answers a multicode sale",
         async () => {
             const pos = await openAutoservicio(SALE_TIMEOUT_MS);
 
-            const response = await pos.multicodeSale(
-                parseInteger("TBK_POS_MULTI_CODE_SALE"),
-                "NODE02",
-                parseInteger("TBK_POS_MULTI_CODE_COMMERCE"),
-                true,
-                true,
-                logIntermediate
+            const response = await pos.multiCodeSale(
+                multiCodeSaleRequest("NODE02")
             );
 
             log("venta multicódigo", response);
@@ -217,71 +227,51 @@ describeHardware(`POS real (${model}) en ${port} - autoservicio`, () => {
         }
     );
 
-    itWhen(runs.autoservicioCloseBatch)(
-        "autoservicio close batch is answered by the POS",
-        async () => {
-            const pos = await openAutoservicio(HOST_TIMEOUT_MS);
+    itWhen(runs.autoservicioRefund)("answers a refund", async () => {
+        const pos = await openAutoservicio(SALE_TIMEOUT_MS);
 
-            const response = await pos.closeDay(true);
+        const response = await pos.refund();
 
-            log("cierre de lote", response);
-            expect(response.functionCode).toBe("0510");
-        }
-    );
+        log("anulación", response);
+        expect(response.functionCode).toBe("1210");
+    });
+
+    itWhen(runs.autoservicioCloseBatch)("answers a close batch", async () => {
+        const pos = await openAutoservicio(HOST_TIMEOUT_MS);
+
+        const response = await pos.closeBatch({ sendVoucher: true });
+
+        log("cierre de lote", response);
+        expect(response.functionCode).toBe("0510");
+    });
 });
 
 describeHardware(`POS real (${model}) en ${port} - integrado sales`, () => {
-    itWhen(runs.integradoNormalMode)(
-        "integrado receives ACK for set normal mode",
-        async () => {
-            const pos = await openIntegrado(SHORT_TIMEOUT_MS);
+    itWhen(runs.integradoSale)("answers a sale", async () => {
+        const pos = await openIntegrado(SALE_TIMEOUT_MS);
 
-            await expect(pos.changeToNormalMode()).resolves.toBe(true);
-        }
-    );
+        const response = await pos.sale(saleRequest("TBK_POS_SALE", "NODE01"));
 
-    itWhen(runs.integradoSale)(
-        "integrado sale is answered by the POS",
-        async () => {
-            const pos = await openIntegrado(SALE_TIMEOUT_MS);
+        log("venta", response);
+        expect(response.functionCode).toBe("0210");
+    });
 
-            const response = await pos.sale(
-                parseInteger("TBK_POS_SALE"),
-                env.TBK_POS_TICKET ?? "NODE01",
-                true,
-                sendVoucher(),
-                logIntermediate
-            );
+    itWhen(runs.integrado)("answers the last sale", async () => {
+        const pos = await openIntegrado(SHORT_TIMEOUT_MS);
 
-            log("venta", response);
-            expect(response.functionCode).toBe("0210");
-        }
-    );
+        const response = await pos.lastSale();
 
-    itWhen(runs.integrado)(
-        "integrado last sale is answered by the POS",
-        async () => {
-            const pos = await openIntegrado(SHORT_TIMEOUT_MS);
+        log("última venta", response);
+        expect(response.functionCode).toBe("0260");
+    });
 
-            const response = await pos.getLastSale();
-
-            log("última venta", response);
-            expect(response.functionCode).toBe("0260");
-        }
-    );
-
-    itWhen(runs.integradoMulticodeSale)(
-        "integrado multicode sale is answered by the POS",
+    itWhen(runs.integradoMultiCodeSale)(
+        "answers a multicode sale",
         async () => {
             const pos = await openIntegrado(SALE_TIMEOUT_MS);
 
-            const response = await pos.multicodeSale(
-                parseInteger("TBK_POS_MULTI_CODE_SALE"),
-                env.TBK_POS_TICKET ?? "NODE02",
-                parseInteger("TBK_POS_MULTI_CODE_COMMERCE"),
-                true,
-                sendVoucher(),
-                logIntermediate
+            const response = await pos.multiCodeSale(
+                multiCodeSaleRequest("NODE02")
             );
 
             log("venta multicódigo", response);
@@ -289,112 +279,84 @@ describeHardware(`POS real (${model}) en ${port} - integrado sales`, () => {
         }
     );
 
-    itFailingWhen(runs.integrado)(
-        "integrado multicode last sale is answered by the POS",
-        async () => {
-            const pos = await openIntegrado(SHORT_TIMEOUT_MS);
+    itWhen(runs.integrado)("answers the last multicode sale", async () => {
+        const pos = await openIntegrado(SHORT_TIMEOUT_MS);
 
-            const response = toRecord(
-                await callUntyped(pos, "multicodeLastSale", sendVoucher())
-            );
+        const response = await pos.multiCodeLastSale({ sendVoucher: true });
 
-            log("última venta multicódigo", response);
-            expect(response.functionCode).toBe("0281");
-        }
-    );
+        log("última venta multicódigo", response);
+        expect(response.functionCode).toBe("0281");
+    });
 });
 
 describeHardware(`POS real (${model}) en ${port} - integrado reports`, () => {
-    itWhen(runs.integradoRefund)(
-        "integrado refund is answered by the POS",
-        async () => {
-            const pos = await openIntegrado(SALE_TIMEOUT_MS);
+    itWhen(runs.integradoRefund)("answers a refund", async () => {
+        const pos = await openIntegrado(SALE_TIMEOUT_MS);
 
-            const response = await pos.refund(env.TBK_POS_REFUND ?? "");
+        const response = await pos.refund(parseInteger("TBK_POS_REFUND"));
 
-            log("anulación", response);
-            expect(response.functionCode).toBe("1210");
-        }
-    );
-
-    itWhen(runs.integrado)(
-        "integrado totals are answered by the POS",
-        async () => {
-            const pos = await openIntegrado(SHORT_TIMEOUT_MS);
-
-            const response = await pos.getTotals();
-
-            log("totales", response);
-            expect(response.functionCode).toBe("0710");
-            expect(response.success).toBe(true);
-        }
-    );
-
-    itWhen(runs.integrado)("integrado details match the totals", async () => {
-        const pos = await openIntegrado(HOST_TIMEOUT_MS);
-
-        const details = salesOf(await pos.salesDetail(false));
-        details.forEach(logDetail);
-        const totals = await pos.getTotals();
-
-        log("detalle recibido", {
-            ventas: details.length,
-            totales: totals.txCount
-        });
-        expect(totals.txCount).toBe(details.length);
+        log("anulación", response);
+        expect(response.functionCode).toBe("1210");
     });
 
-    itFailingWhen(runs.integrado)(
-        "integrado multicode details match the details",
-        async () => {
-            const pos = await openIntegrado(HOST_TIMEOUT_MS);
+    itWhen(runs.integrado)("details match the totals", async () => {
+        const pos = await openIntegrado(HOST_TIMEOUT_MS);
 
-            const details = salesOf(await pos.salesDetail(false));
-            const multicodeDetails = await callUntyped(
-                pos,
-                "multicodeSalesDetail",
-                false
-            );
+        const totals = await pos.totals();
+        const details = await pos.details();
+        const multiCodeDetails = await pos.multiCodeDetails();
 
-            expect(multicodeDetails).toHaveLength(details.length);
-        }
-    );
+        log("totales", totals);
+        log("detalle", details);
+        log("detalle multicódigo", multiCodeDetails);
+        expect(totals.responseCode.isSuccess).toBe(true);
+        expect(details).toHaveLength(totals.transactionCount ?? 0);
+        expect(multiCodeDetails).toHaveLength(details.length);
+    });
+
+    itWhen(runs.integradoDetailsPrint)("prints the details", async () => {
+        const pos = await openIntegrado(HOST_TIMEOUT_MS);
+
+        await expect(pos.details({ printOnPos: true })).resolves.toHaveLength(
+            0
+        );
+        await expect(pos.poll()).resolves.toBeUndefined();
+    });
 
     itWhen(runs.integradoDetailsPrint)(
-        "integrado details are printed by the POS",
-        async () => {
-            const pos = await openIntegrado(HOST_TIMEOUT_MS);
-
-            await expect(pos.salesDetail(true)).resolves.toBe(true);
-            await expect(pos.poll()).resolves.toBe(true);
-        }
-    );
-
-    itFailingWhen(runs.integradoDetailsPrint)(
-        "integrado multicode details are printed by the POS",
+        "prints the multicode details",
         async () => {
             const pos = await openIntegrado(HOST_TIMEOUT_MS);
 
             await expect(
-                callUntyped(pos, "multicodeSalesDetail", true)
-            ).resolves.toBe(true);
-            await expect(pos.poll()).resolves.toBe(true);
+                pos.multiCodeDetails({ printOnPos: true })
+            ).resolves.toHaveLength(0);
+            await expect(pos.poll()).resolves.toBeUndefined();
         }
     );
 
-    itWhen(runs.integradoCloseBatch)(
-        "integrado close batch is answered by the POS",
+    itWhen(runs.integradoCloseBatch)("closes the batch", async () => {
+        const pos = await openIntegrado(SALE_TIMEOUT_MS);
+
+        const response = await pos.closeBatch();
+
+        log("cierre de lote", response);
+        expect(response.responseCode.isSuccess).toBe(true);
+        await expect(pos.totals()).resolves.toHaveProperty(
+            "transactionCount",
+            0
+        );
+        await expect(pos.details()).resolves.toHaveLength(0);
+    });
+});
+
+describeHardware(`POS real (${model}) en ${port} - normal mode`, () => {
+    itWhen(runs.integradoNormalMode)(
+        "receives ACK for set normal mode",
         async () => {
-            const pos = await openIntegrado(SALE_TIMEOUT_MS);
+            const pos = await openIntegrado(SHORT_TIMEOUT_MS);
 
-            const response = await pos.closeDay();
-
-            log("cierre de lote", response);
-            expect(response.functionCode).toBe("0510");
-            expect(response.success).toBe(true);
-            const totals = await pos.getTotals();
-            expect(totals.txCount).toBe(0);
-            await expect(pos.salesDetail(false)).resolves.toStrictEqual([]);
+            await expect(pos.setNormalMode()).resolves.toBeUndefined();
         }
     );
 });
