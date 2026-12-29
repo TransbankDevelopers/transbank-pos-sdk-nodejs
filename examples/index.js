@@ -155,12 +155,17 @@ const connectToPort = async (pos) => {
     await pos.connect(port);
 };
 
+const CONNECTIONS = {
+    autoconnect,
+    manual: connectToPort
+};
+
 const askConnection = () =>
     rawlist({
         message: "Seleccione una opción:",
         choices: [
-            { name: "Auto conectar POS", value: autoconnect },
-            { name: "Seleccionar puerto manualmente", value: connectToPort },
+            { name: "Auto conectar POS", value: "autoconnect" },
+            { name: "Seleccionar puerto manualmente", value: "manual" },
             { name: "Salir", value: EXIT }
         ]
     });
@@ -231,7 +236,7 @@ const run = async (pos, operations) => {
     let option = await askConnection();
 
     while (option !== EXIT) {
-        const connect = option;
+        const connect = CONNECTIONS[option];
         await attempt(() => connect(pos));
         const result = await operate(pos, operations);
         option = result === EXIT ? EXIT : await askConnection();
