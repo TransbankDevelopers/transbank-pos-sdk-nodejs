@@ -1,25 +1,13 @@
 import type { ResponseCommand } from "../command";
 import { flagOf } from "../command";
-import {
-    assertAmount,
-    assertCommerceProviderCode,
-    assertOption,
-    assertRequest,
-    assertTicketLength
-} from "../request";
+import { assertCommerceProviderCode, assertTicketLength } from "../request";
+import { readSaleRequest, readSendVoucher } from "../request/sale";
+import type { MultiCodeSaleRequest, VoucherOptions } from "../request/sale";
 import { Fields } from "../response/fields";
-import { SALE_FIELDS, parseSale } from "./sale";
-import type { SaleRequest, SaleResponse } from "./sale";
+import { parseSale } from "./sale";
+import type { SaleResponse } from "./sale";
 
 const TICKET_LENGTH = 6;
-
-export type MultiCodeSaleRequest = SaleRequest & {
-    commerceProviderCode?: string | undefined;
-};
-
-export type MultiCodeLastSaleOptions = {
-    sendVoucher?: boolean | undefined;
-};
 
 export type MultiCodeSaleResponse = SaleResponse & {
     change: number | null;
@@ -39,12 +27,11 @@ const parseMultiCodeSale = (raw: string): MultiCodeSaleResponse => {
 export const multiCodeSaleCommand = (
     request: MultiCodeSaleRequest
 ): ResponseCommand<MultiCodeSaleResponse> => {
-    assertRequest(request, [...SALE_FIELDS, "commerceProviderCode"]);
-    const { amount, ticket, commerceProviderCode, sendVoucher, sendStatus } =
-        request;
-    assertOption("sendVoucher", sendVoucher);
-    assertOption("sendStatus", sendStatus);
-    assertAmount(amount);
+    const { amount, ticket, sendVoucher, sendStatus } = readSaleRequest(
+        request,
+        ["commerceProviderCode"]
+    );
+    const { commerceProviderCode } = request;
     assertTicketLength(ticket, TICKET_LENGTH);
     assertCommerceProviderCode(commerceProviderCode);
 
@@ -57,14 +44,10 @@ export const multiCodeSaleCommand = (
 };
 
 export const multiCodeLastSaleCommand = (
-    options: MultiCodeLastSaleOptions
+    options: VoucherOptions
 ): ResponseCommand<MultiCodeSaleResponse> => {
-    assertRequest(options, ["sendVoucher"]);
-    const { sendVoucher } = options;
-    assertOption("sendVoucher", sendVoucher);
-
     return {
-        payload: `0280|${flagOf(sendVoucher)}`,
+        payload: `0280|${flagOf(readSendVoucher(options))}`,
         responseCode: "0281",
         isRepeatable: true,
         parse: parseMultiCodeSale
