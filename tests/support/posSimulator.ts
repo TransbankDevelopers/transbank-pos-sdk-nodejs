@@ -6,9 +6,9 @@ import {
     buildResponseFrame,
     buildIntegradoResponseFrame,
     buildFrameWithInvalidLrc
-} from "./frames";
-import { lastOpenedPort } from "./openedPorts";
-import type { MockBinding } from "./openedPorts";
+} from "./frames.js";
+import { lastOpenedPort } from "./openedPorts.js";
+import type { MockBinding } from "./openedPorts.js";
 
 export const MODEL = {
     AUTOSERVICIO: "autoservicio",

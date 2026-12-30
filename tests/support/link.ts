@@ -1,6 +1,9 @@
-import type { Clock } from "../../src/link/clock";
-import type { LinkLogger } from "../../src/link";
-import type { Transport, TransportHandlers } from "../../src/link/transport";
+import type { Clock } from "../../src/link/clock.js";
+import type { LinkLogger } from "../../src/link/index.js";
+import type {
+    Transport,
+    TransportHandlers
+} from "../../src/link/transport/index.js";
 
 type Timer = { callback: () => void; dueAt: number };
 

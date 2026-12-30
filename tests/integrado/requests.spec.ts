@@ -1,8 +1,8 @@
 import { describe, expect, it } from "@jest/globals";
-import { track } from "../support/track";
-import { setupIntegrado } from "../support/integrado";
-import { lastOpenedPort } from "../support/openedPorts";
-import { callUntyped } from "../support/untyped";
+import { track } from "../support/track.js";
+import { setupIntegrado } from "../support/integrado.js";
+import { lastOpenedPort } from "../support/openedPorts.js";
+import { callUntyped } from "../support/untyped.js";
 
 const SALE = { amount: 1000, ticket: "ABC123" };
 

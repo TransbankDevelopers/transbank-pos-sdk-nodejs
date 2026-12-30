@@ -1,11 +1,14 @@
-import type { ResponseCommand } from "../command";
-import { flagOf } from "../command";
-import { assertCommerceProviderCode, assertTicketLength } from "../request";
-import { readSaleRequest, readSendVoucher } from "../request/sale";
-import type { MultiCodeSaleRequest, VoucherOptions } from "../request/sale";
-import { Fields } from "../response/fields";
-import { parseSale } from "./sale";
-import type { SaleResponse } from "./sale";
+import type { ResponseCommand } from "../command/index.js";
+import { flagOf } from "../command/index.js";
+import {
+    assertCommerceProviderCode,
+    assertTicketLength
+} from "../request/index.js";
+import { readSaleRequest, readSendVoucher } from "../request/sale.js";
+import type { MultiCodeSaleRequest, VoucherOptions } from "../request/sale.js";
+import { Fields } from "../response/fields.js";
+import { parseSale } from "./sale.js";
+import type { SaleResponse } from "./sale.js";
 
 const TICKET_LENGTH = 6;
 

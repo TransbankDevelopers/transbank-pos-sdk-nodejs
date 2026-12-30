@@ -1,7 +1,7 @@
-import { MalformedResponseError } from "../errors";
-import type { Fields } from "./fields";
-import { responseCodeOf } from "./responseCode";
-import type { ResponseCode } from "./responseCode";
+import { MalformedResponseError } from "../errors.js";
+import type { Fields } from "./fields.js";
+import { responseCodeOf } from "./responseCode.js";
+import type { ResponseCode } from "./responseCode.js";
 
 const FUNCTION_CODE_FIELD = 0;
 const RESPONSE_CODE_FIELD = 1;

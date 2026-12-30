@@ -1,12 +1,12 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { SerialPortMock } from "serialport";
-import { ConnectionError } from "../../../src/errors";
-import { track } from "../../support/track";
-import { ACK } from "../../support/frames";
-import { lastOpenedPort } from "../../support/openedPorts";
-import { setupPos } from "../../support/pos";
-import { settle } from "../../support/posSimulator";
-import { failClose } from "../../support/serialTransport";
+import { ConnectionError } from "../../../src/errors.js";
+import { track } from "../../support/track.js";
+import { ACK } from "../../support/frames.js";
+import { lastOpenedPort } from "../../support/openedPorts.js";
+import { setupPos } from "../../support/pos.js";
+import { settle } from "../../support/posSimulator.js";
+import { failClose } from "../../support/serialTransport.js";
 
 const FAILING_PORT = "/dev/a-pos";
 const ANSWERING_PORT = "/dev/b-pos";

@@ -4,8 +4,8 @@ import {
     encodeCommand,
     responseLrcOf,
     xorOf
-} from "../../../../src/link/protocol/frame";
-import { buildCommandFrame } from "../../../support/frames";
+} from "../../../../src/link/protocol/frame.js";
+import { buildCommandFrame } from "../../../support/frames.js";
 
 const LOAD_KEYS = Buffer.from("0810|00");
 

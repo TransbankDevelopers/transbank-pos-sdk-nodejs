@@ -1,19 +1,33 @@
-import { requestAck, requestDetails, requestResponse, textOf } from "./client";
-import { pollCommand } from "./command";
-import type { Command, DetailsCommand, ResponseCommand } from "./command";
+import {
+    requestAck,
+    requestDetails,
+    requestResponse,
+    textOf
+} from "./client.js";
+import { pollCommand } from "./command/index.js";
+import type {
+    Command,
+    DetailsCommand,
+    ResponseCommand
+} from "./command/index.js";
 import {
     BusyError,
     ConnectionError,
     NotConnectedError,
     PosError
-} from "./errors";
-import type { ExchangePolicy } from "./exchange";
-import { assertAckRetries, assertTimeout } from "./link";
-import type { LinkLogger, ResponseLrc, Session, SessionEvent } from "./link";
-import { createSerialSession, listSerialPorts } from "./link/serial";
-import type { SerialPortInfo } from "./link/serial";
-import { toPublicError } from "./publicError";
-import { isolateLogger } from "./safeLogger";
+} from "./errors.js";
+import type { ExchangePolicy } from "./exchange.js";
+import { assertAckRetries, assertTimeout } from "./link/index.js";
+import type {
+    LinkLogger,
+    ResponseLrc,
+    Session,
+    SessionEvent
+} from "./link/index.js";
+import { createSerialSession, listSerialPorts } from "./link/serial.js";
+import type { SerialPortInfo } from "./link/serial.js";
+import { toPublicError } from "./publicError.js";
+import { isolateLogger } from "./safeLogger.js";
 
 const FRAME_TIMEOUT_MS = 2000;
 

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "@jest/globals";
 import { setTimeout as pause } from "node:timers/promises";
-import { PosAutoservicio, PosIntegrado, listPorts } from "../../src/index";
-import type { PosOptions } from "../../src/index";
+import { PosAutoservicio, PosIntegrado, listPorts } from "../../src/index.js";
+import type { PosOptions } from "../../src/index.js";
 
 const SHORT_TIMEOUT_MS = 10_000;
 const HOST_TIMEOUT_MS = 60_000;

@@ -1,6 +1,10 @@
-import { Deadline } from "./deadline";
-import type { DeadlinePolicy } from "./deadline";
-import type { Session, SessionEvent, UnacknowledgedReason } from "./link";
+import { Deadline } from "./deadline.js";
+import type { DeadlinePolicy } from "./deadline.js";
+import type {
+    Session,
+    SessionEvent,
+    UnacknowledgedReason
+} from "./link/index.js";
 
 export type Step<T> =
     | { type: "ignore" }

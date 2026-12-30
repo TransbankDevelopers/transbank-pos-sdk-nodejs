@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
-import { Fields } from "../../../src/response/fields";
+import { Fields } from "../../../src/response/fields.js";
 
 describe("response text fields", () => {
     it("trims the text of a field", () => {

@@ -1,15 +1,21 @@
 import { SerialPort } from "serialport";
-import { TransportWriteError } from ".";
-import type { Transport, TransportHandlers } from ".";
+import { TransportWriteError } from "./index.js";
+import type { Transport, TransportHandlers } from "./index.js";
 
 export type SerialOptions = {
     path: string;
     baudRate: number;
 };
 
-export type SerialPortInfo = Awaited<
-    ReturnType<typeof SerialPort.list>
->[number];
+export type SerialPortInfo = {
+    path: string;
+    manufacturer: string | undefined;
+    serialNumber: string | undefined;
+    pnpId: string | undefined;
+    locationId: string | undefined;
+    productId: string | undefined;
+    vendorId: string | undefined;
+};
 
 export const listSerialPorts = (): Promise<SerialPortInfo[]> =>
     SerialPort.list();
@@ -172,7 +178,7 @@ export class SerialTransport implements Transport {
         this.options = options;
     }
 
-    get serialPort(): SerialPort | null {
+    get serialPort(): { readonly isOpen: boolean } | null {
         return this.connection?.port ?? null;
     }
 

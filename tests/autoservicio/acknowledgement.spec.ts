@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
-import { setupAutoservicio } from "../support/autoservicio";
-import { buildFrameWithInvalidLrc } from "../support/frames";
-import { track } from "../support/track";
+import { setupAutoservicio } from "../support/autoservicio.js";
+import { buildFrameWithInvalidLrc } from "../support/frames.js";
+import { track } from "../support/track.js";
 
 const COMMAND = "0200|1000|123456|0|0";
 const APPROVED = "0210|00";

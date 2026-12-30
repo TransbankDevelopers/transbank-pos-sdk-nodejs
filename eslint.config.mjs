@@ -186,7 +186,7 @@ export default defineConfig(
     js.configs.recommended,
     {
         name: "tbk/javascript",
-        files: ["**/*.js", "**/*.cjs"],
+        files: ["**/*.cjs"],
         languageOptions: {
             sourceType: "commonjs",
             globals: globals.node
@@ -194,7 +194,7 @@ export default defineConfig(
     },
     {
         name: "tbk/modules",
-        files: ["**/*.mjs"],
+        files: ["**/*.js", "**/*.mjs"],
         languageOptions: {
             sourceType: "module",
             globals: globals.node

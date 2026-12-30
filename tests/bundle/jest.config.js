@@ -1,17 +1,18 @@
-module.exports = {
+import base from "../../jest.base.config.js";
+
+export default {
+    ...base,
     rootDir: "../..",
-    testEnvironment: "node",
     setupFilesAfterEnv: ["<rootDir>/tests/support/jest.setup.ts"],
-    transform: {
-        "^.+\\.ts$": ["ts-jest", { tsconfig: "tests/tsconfig.json" }]
-    },
     testMatch: [
         "<rootDir>/tests/autoservicio/**/*.spec.ts",
+        "<rootDir>/tests/bundle/**/*.bundle.ts",
         "<rootDir>/tests/integrado/**/*.spec.ts",
         "<rootDir>/tests/unit/package.spec.ts"
     ],
     moduleNameMapper: {
-        "^(\\.\\./)+src/index$": "<rootDir>/dist/index.js"
+        "^(\\.\\./)+src/index\\.js$": "<rootDir>/dist/index.js",
+        ...base.moduleNameMapper
     },
     testTimeout: 15000
 };

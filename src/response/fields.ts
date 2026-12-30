@@ -1,5 +1,5 @@
-import { dateOf, dateTimeOf } from "./posDate";
-import type { PosDate } from "./posDate";
+import { dateOf, dateTimeOf } from "./posDate.js";
+import type { PosDate } from "./posDate.js";
 
 const FIELD_SEPARATOR = "|";
 const DIGITS = /^\d+$/;

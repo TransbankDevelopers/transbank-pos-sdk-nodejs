@@ -1,9 +1,9 @@
-import { Pos } from "../../src/pos";
-import type { ConnectionModel } from "../../src/connection";
-import type { PosOptions } from "../../src/pos";
-import { track } from "./track";
-import { PORT_PATH, setupFakePort } from "./fakePort";
-import { MODEL, PosSimulator, settle } from "./posSimulator";
+import { Pos } from "../../src/pos.js";
+import type { ConnectionModel } from "../../src/connection.js";
+import type { PosOptions } from "../../src/pos.js";
+import { track } from "./track.js";
+import { PORT_PATH, setupFakePort } from "./fakePort.js";
+import { MODEL, PosSimulator, settle } from "./posSimulator.js";
 
 const AUTOSERVICIO_MODEL: ConnectionModel = {
     baudRate: 19200,

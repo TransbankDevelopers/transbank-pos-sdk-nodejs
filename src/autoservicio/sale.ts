@@ -1,14 +1,14 @@
-import type { ResponseCommand } from "../command";
-import { flagOf } from "../command";
-import { assertTicketMaxLength } from "../request";
-import { readSaleRequest, readSendVoucher } from "../request/sale";
-import type { SaleRequest, VoucherOptions } from "../request/sale";
-import { Fields } from "../response/fields";
-import { requireHeader } from "../response/header";
-import type { ResponseHeader } from "../response/header";
-import type { PosDate } from "../response/posDate";
-import { voucherOf } from "../response/voucher";
-import type { Voucher } from "../response/voucher";
+import type { ResponseCommand } from "../command/index.js";
+import { flagOf } from "../command/index.js";
+import { assertTicketMaxLength } from "../request/index.js";
+import { readSaleRequest, readSendVoucher } from "../request/sale.js";
+import type { SaleRequest, VoucherOptions } from "../request/sale.js";
+import { Fields } from "../response/fields.js";
+import { requireHeader } from "../response/header.js";
+import type { ResponseHeader } from "../response/header.js";
+import type { PosDate } from "../response/posDate.js";
+import { voucherOf } from "../response/voucher.js";
+import type { Voucher } from "../response/voucher.js";
 
 const VOUCHER_FIELD = 15;
 

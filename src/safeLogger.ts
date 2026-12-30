@@ -1,4 +1,4 @@
-import type { LinkLogger } from "./link";
+import type { LinkLogger } from "./link/index.js";
 
 const safely =
     (log: (message: string) => void) =>

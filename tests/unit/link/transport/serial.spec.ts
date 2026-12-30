@@ -3,8 +3,8 @@ import { SerialPortMock } from "serialport";
 import {
     SerialTransport,
     listSerialPorts
-} from "../../../../src/link/transport/serial";
-import { settle } from "../../../support/posSimulator";
+} from "../../../../src/link/transport/serial.js";
+import { settle } from "../../../support/posSimulator.js";
 
 const PORT_PATH = "/dev/mock-pos";
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
-import { track } from "../support/track";
-import { setupIntegrado } from "../support/integrado";
+import { track } from "../support/track.js";
+import { setupIntegrado } from "../support/integrado.js";
 
 const APPROVED = { value: 0, message: "Aprobado", isSuccess: true };
 const SLOW_CLOSE_MS = 29_000;

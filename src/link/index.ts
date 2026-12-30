@@ -1,6 +1,6 @@
-import { systemClock } from "./clock";
-import type { Clock } from "./clock";
-import { Protocol, loggableCodeOf } from "./protocol";
+import { systemClock } from "./clock.js";
+import type { Clock } from "./clock.js";
+import { Protocol, loggableCodeOf } from "./protocol/index.js";
 import type {
     IgnoredMessage,
     Output,
@@ -8,16 +8,16 @@ import type {
     ProtocolEvent,
     SendOptions as ProtocolSendOptions,
     TransmitPurpose
-} from "./protocol";
-import { NACK } from "./protocol/frame";
-import { assertTimeout } from "./timeout";
-import { TransportWriteError } from "./transport";
-import type { Transport } from "./transport";
+} from "./protocol/index.js";
+import { NACK } from "./protocol/frame.js";
+import { assertTimeout } from "./timeout.js";
+import { TransportWriteError } from "./transport/index.js";
+import type { Transport } from "./transport/index.js";
 
-export { systemClock } from "./clock";
-export type { ResponseLrc, UnacknowledgedReason } from "./protocol";
-export { assertAckRetries } from "./protocol/retries";
-export { MAX_TIMEOUT_MS, assertTimeout } from "./timeout";
+export { systemClock } from "./clock.js";
+export type { ResponseLrc, UnacknowledgedReason } from "./protocol/index.js";
+export { assertAckRetries } from "./protocol/retries.js";
+export { MAX_TIMEOUT_MS, assertTimeout } from "./timeout.js";
 
 export type LinkConfig = ProtocolConfig & {
     ackTimeoutMs: number;

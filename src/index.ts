@@ -1,11 +1,11 @@
-export { PosAutoservicio } from "./autoservicio";
+export { PosAutoservicio } from "./autoservicio/index.js";
 export type {
     CloseBatchResponse as AutoservicioCloseBatchResponse,
     InitializationResponse,
     MultiCodeSaleResponse as AutoservicioMultiCodeSaleResponse,
     SaleResponse as AutoservicioSaleResponse
-} from "./autoservicio";
-export type { LoadKeysResponse } from "./command";
+} from "./autoservicio/index.js";
+export type { LoadKeysResponse } from "./command/index.js";
 export {
     BusyError,
     ConnectionError,
@@ -15,8 +15,8 @@ export {
     PosError,
     RejectedError,
     TimeoutError
-} from "./errors";
-export { PosIntegrado } from "./integrado";
+} from "./errors.js";
+export { PosIntegrado } from "./integrado/index.js";
 export type {
     CloseBatchResponse as IntegradoCloseBatchResponse,
     DetailsOptions,
@@ -25,18 +25,18 @@ export type {
     SaleDetail,
     SaleResponse as IntegradoSaleResponse,
     TotalsResponse
-} from "./integrado";
-export { listPorts } from "./pos";
-export type { PortInfo, Pos, PosEvents, PosLogger, PosOptions } from "./pos";
+} from "./integrado/index.js";
+export { listPorts } from "./pos.js";
+export type { PortInfo, Pos, PosEvents, PosLogger, PosOptions } from "./pos.js";
 export type {
     MultiCodeSaleRequest,
     SaleRequest,
     VoucherOptions
-} from "./request/sale";
+} from "./request/sale.js";
 export type {
     IntermediateMessage,
     PosDate,
     RefundResponse,
     ResponseCode,
     Voucher
-} from "./response";
+} from "./response/index.js";

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "@jest/globals";
 import fc from "fast-check";
-import { Protocol } from "../../../../src/link/protocol";
-import type { Output, ResponseLrc } from "../../../../src/link/protocol";
+import { Protocol } from "../../../../src/link/protocol/index.js";
+import type {
+    Output,
+    ResponseLrc
+} from "../../../../src/link/protocol/index.js";
 import {
     ACK,
     ETX,
@@ -11,7 +14,7 @@ import {
     buildFrameWithInvalidLrc,
     buildIntegradoResponseFrame,
     buildResponseFrame
-} from "../../../support/frames";
+} from "../../../support/frames.js";
 
 const LATE_PAYLOAD = "0810|00|A\\";
 const REPEATABLE = { retransmitOnAckTimeout: true };

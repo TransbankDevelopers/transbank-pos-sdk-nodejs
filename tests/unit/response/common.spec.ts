@@ -1,7 +1,10 @@
 import { describe, expect, it } from "@jest/globals";
 import { inspect } from "node:util";
-import { MalformedResponseError, PosError } from "../../../src/errors";
-import { parseIntermediate, parseTerminal } from "../../../src/response";
+import { MalformedResponseError, PosError } from "../../../src/errors.js";
+import {
+    parseIntermediate,
+    parseTerminal
+} from "../../../src/response/index.js";
 
 const APPROVED = { value: 0, message: "Aprobado", isSuccess: true };
 

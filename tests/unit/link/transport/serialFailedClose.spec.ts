@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "@jest/globals";
 import { SerialPortMock } from "serialport";
-import { track } from "../../../support/track";
-import { settle } from "../../../support/posSimulator";
+import { track } from "../../../support/track.js";
+import { settle } from "../../../support/posSimulator.js";
 import {
     PORT_PATH,
     createHandlers,
@@ -10,7 +10,7 @@ import {
     delayClose,
     failClose,
     failReads
-} from "../../../support/serialTransport";
+} from "../../../support/serialTransport.js";
 
 beforeEach(() => {
     SerialPortMock.binding.reset();

@@ -1,22 +1,26 @@
 import { EventEmitter } from "node:events";
-import { loadKeysCommand, pollCommand } from "./command";
+import { loadKeysCommand, pollCommand } from "./command/index.js";
 import type {
     Command,
     DetailsCommand,
     LoadKeysResponse,
     ResponseCommand
-} from "./command";
-import { Connection } from "./connection";
-import type { ConnectionLogger, ConnectionModel, PortInfo } from "./connection";
-import { parseIntermediate } from "./response";
-import type { IntermediateMessage } from "./response";
+} from "./command/index.js";
+import { Connection } from "./connection.js";
+import type {
+    ConnectionLogger,
+    ConnectionModel,
+    PortInfo
+} from "./connection.js";
+import { parseIntermediate } from "./response/index.js";
+import type { IntermediateMessage } from "./response/index.js";
 
 const DEFAULT_TIMEOUT_MS = 150_000;
 const DEFAULT_ACK_TIMEOUT_MS = 1000;
 const DEFAULT_ACK_RETRIES = 3;
 
-export { listPorts } from "./connection";
-export type { PortInfo } from "./connection";
+export { listPorts } from "./connection.js";
+export type { PortInfo } from "./connection.js";
 
 export type PosLogger = ConnectionLogger;
 

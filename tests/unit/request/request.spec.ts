@@ -1,10 +1,10 @@
 import { describe, expect, it } from "@jest/globals";
-import { InvalidRequestError, PosError } from "../../../src/errors";
+import { InvalidRequestError, PosError } from "../../../src/errors.js";
 import {
     assertAmount,
     assertTicketLength,
     assertTicketMaxLength
-} from "../../../src/request";
+} from "../../../src/request/index.js";
 
 const MAX_LENGTH = 20;
 const LONGEST_TICKET = "Ñ".repeat(MAX_LENGTH);

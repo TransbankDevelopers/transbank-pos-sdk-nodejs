@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
-import { Decoder } from "../../../../src/link/protocol/decoder";
-import type { Decoded } from "../../../../src/link/protocol/decoder";
-import type { ResponseLrc } from "../../../../src/link/protocol/frame";
+import { Decoder } from "../../../../src/link/protocol/decoder.js";
+import type { Decoded } from "../../../../src/link/protocol/decoder.js";
+import type { ResponseLrc } from "../../../../src/link/protocol/frame.js";
 import {
     ACK,
     ETX,
@@ -10,7 +10,7 @@ import {
     buildFrameWithInvalidLrc,
     buildIntegradoResponseFrame,
     buildResponseFrame
-} from "../../../support/frames";
+} from "../../../support/frames.js";
 
 const MAX_PAYLOAD_LENGTH = 64 * 1024;
 

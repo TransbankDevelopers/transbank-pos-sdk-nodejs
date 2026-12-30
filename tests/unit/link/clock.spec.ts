@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
-import { systemClock } from "../../../src/link/clock";
+import { systemClock } from "../../../src/link/clock.js";
 
 const wait = (ms: number): Promise<void> =>
     new Promise((resolve) => {

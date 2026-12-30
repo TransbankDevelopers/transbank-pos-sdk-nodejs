@@ -1,15 +1,15 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
 import { SerialPortMock } from "serialport";
-import { ConnectionError } from "../../../src/errors";
-import { listPorts } from "../../../src/pos";
-import { track } from "../../support/track";
-import { PORT_PATH } from "../../support/fakePort";
-import { ACK } from "../../support/frames";
-import { createRecordingLogger } from "../../support/link";
-import { lastOpenedPort } from "../../support/openedPorts";
-import { INTEGRADO_MODEL, setupPos } from "../../support/pos";
-import { MODEL, PosSimulator } from "../../support/posSimulator";
-import { failClose } from "../../support/serialTransport";
+import { ConnectionError } from "../../../src/errors.js";
+import { listPorts } from "../../../src/pos.js";
+import { track } from "../../support/track.js";
+import { PORT_PATH } from "../../support/fakePort.js";
+import { ACK } from "../../support/frames.js";
+import { createRecordingLogger } from "../../support/link.js";
+import { lastOpenedPort } from "../../support/openedPorts.js";
+import { INTEGRADO_MODEL, setupPos } from "../../support/pos.js";
+import { MODEL, PosSimulator } from "../../support/posSimulator.js";
+import { failClose } from "../../support/serialTransport.js";
 
 const APPROVED = "0810|00|597029414300|IM750164";
 const DEFAULT_TIMEOUT_MS = 150_000;

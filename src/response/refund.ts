@@ -1,6 +1,6 @@
-import { Fields } from "./fields";
-import { requireHeader } from "./header";
-import type { ResponseHeader } from "./header";
+import { Fields } from "./fields.js";
+import { requireHeader } from "./header.js";
+import type { ResponseHeader } from "./header.js";
 
 export type RefundResponse = ResponseHeader & {
     commerceCode: string | null;

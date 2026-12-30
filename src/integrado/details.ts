@@ -1,8 +1,8 @@
-import type { Command, DetailsCommand } from "../command";
-import { assertOption, assertRequest } from "../request";
-import { Fields } from "../response/fields";
-import { requireHeader } from "../response/header";
-import type { SaleResponse } from "./sale";
+import type { Command, DetailsCommand } from "../command/index.js";
+import { assertOption, assertRequest } from "../request/index.js";
+import { Fields } from "../response/fields.js";
+import { requireHeader } from "../response/header.js";
+import type { SaleResponse } from "./sale.js";
 
 const AUTHORIZATION_CODE_FIELD = 5;
 

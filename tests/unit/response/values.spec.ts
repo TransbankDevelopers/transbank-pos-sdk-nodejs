@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
-import { responseCodeOf } from "../../../src/response/responseCode";
-import { voucherOf } from "../../../src/response/voucher";
+import { responseCodeOf } from "../../../src/response/responseCode.js";
+import { voucherOf } from "../../../src/response/voucher.js";
 
 describe("response code", () => {
     it("0 is a success", () => {

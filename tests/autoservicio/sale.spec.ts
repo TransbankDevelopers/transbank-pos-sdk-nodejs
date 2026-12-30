@@ -1,14 +1,14 @@
 import { describe, expect, it } from "@jest/globals";
-import { hasVoucherWidth } from "../support/assertions";
-import { setupAutoservicio } from "../support/autoservicio";
-import { track } from "../support/track";
+import { hasVoucherWidth } from "../support/assertions.js";
+import { setupAutoservicio } from "../support/autoservicio.js";
+import { track } from "../support/track.js";
 import {
     lastSaleCreditVoucher,
     saleCreditVoucher,
     saleRealPosCreditResponse,
     saleRealPosDebitResponse
-} from "../support/fixtures";
-import { callUntyped } from "../support/untyped";
+} from "../support/fixtures.js";
+import { callUntyped } from "../support/untyped.js";
 
 const APPROVED = { value: 0, message: "Aprobado", isSuccess: true };
 const INSTALLMENTS = {

@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
 import { SerialPortMock } from "serialport";
-import { BusyError, ConnectionError } from "../../../src/errors";
-import { track } from "../../support/track";
-import { PORT_PATH } from "../../support/fakePort";
-import { ACK } from "../../support/frames";
-import { lastOpenedPort } from "../../support/openedPorts";
-import { setupPos } from "../../support/pos";
-import { settle } from "../../support/posSimulator";
+import { BusyError, ConnectionError } from "../../../src/errors.js";
+import { track } from "../../support/track.js";
+import { PORT_PATH } from "../../support/fakePort.js";
+import { ACK } from "../../support/frames.js";
+import { lastOpenedPort } from "../../support/openedPorts.js";
+import { setupPos } from "../../support/pos.js";
+import { settle } from "../../support/posSimulator.js";
 
 const APPROVED = "0810|00|597029414300|IM750164";
 const POLL_LENGTH = 7;
