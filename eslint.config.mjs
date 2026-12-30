@@ -1,3 +1,4 @@
+import path from "node:path";
 import js from "@eslint/js";
 import { defineConfig } from "eslint/config";
 import globals from "globals";
@@ -8,6 +9,8 @@ import layerImports from "./eslint-rules/layer-imports.cjs";
 import layers from "./eslint-rules/layers.cjs";
 import noComments from "./eslint-rules/no-comments.cjs";
 import separatedBlockStatements from "./eslint-rules/separated-block-statements.cjs";
+
+const sourceRoot = path.join(import.meta.dirname, "src");
 
 const correctnessRules = {
     eqeqeq: "error",
@@ -84,7 +87,7 @@ const typedCorrectnessRules = {
     "@typescript-eslint/ban-ts-comment": [
         "error",
         {
-            "ts-expect-error": "allow-with-description",
+            "ts-expect-error": true,
             "ts-ignore": true,
             "ts-nocheck": true
         }
@@ -131,28 +134,44 @@ const testHygieneRules = {
     "jest/valid-title": "error"
 };
 
-const timers = ["setTimeout", "setInterval", "setImmediate"];
-const runtimeGlobals = ["Buffer", "performance", "process"];
+const timers = [
+    "setTimeout",
+    "setInterval",
+    "setImmediate",
+    "queueMicrotask",
+    "performance",
+    "process"
+];
 
 const restrictGlobals = (names) => ({
     "no-restricted-globals": [
         "error",
-        { globals: names, checkGlobalObject: true }
+        {
+            globals: names,
+            checkGlobalObject: true,
+            globalObjects: ["global"]
+        }
     ]
 });
 
-const currentTimeRules = {
+const currentTimeMessage = "El SDK no lee la hora actual.";
+
+const timeRules = {
     "no-restricted-syntax": [
         "error",
         {
-            selector:
-                "MemberExpression[object.name='Date'][property.name='now']",
-            message: "Usa el reloj de la sesión en vez de leer la hora."
+            selector: "MemberExpression[property.name='now']",
+            message: currentTimeMessage
         },
         {
             selector:
                 ":matches(CallExpression[callee.name='Date'], NewExpression[callee.name='Date'][arguments.length=0])",
-            message: "Usa el reloj de la sesión en vez de leer la hora."
+            message: currentTimeMessage
+        },
+        {
+            selector:
+                "MemberExpression[object.name='AbortSignal'][property.name='timeout']",
+            message: "Usa el reloj de la sesión para programar esperas."
         }
     ]
 };
@@ -210,9 +229,10 @@ export default defineConfig(
     {
         name: "tbk/architecture",
         files: ["src/**/*.ts"],
+        languageOptions: { globals: { global: "readonly" } },
         rules: {
-            ...currentTimeRules,
-            "local/layer-imports": ["error", { root: "src", layers }]
+            ...timeRules,
+            "local/layer-imports": ["error", { root: sourceRoot, layers }]
         }
     },
     {
@@ -230,7 +250,13 @@ export default defineConfig(
             "src/request/**/*.ts",
             "src/response/**/*.ts"
         ],
-        rules: restrictGlobals([...timers, ...runtimeGlobals])
+        rules: {
+            ...restrictGlobals([...timers, "Buffer"]),
+            "@typescript-eslint/no-restricted-types": [
+                "error",
+                { types: { Buffer: "Usa Uint8Array: esta capa no usa Node." } }
+            ]
+        }
     },
     {
         name: "tbk/tests",

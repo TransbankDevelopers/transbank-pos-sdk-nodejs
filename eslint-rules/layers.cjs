@@ -25,11 +25,23 @@ module.exports = {
         packages: ["node:events"]
     },
     connection: {
-        modules: ["connection", "publicError", "safeLogger"],
-        uses: ["client", "command", "errors", "exchange", "link", "serialLink"]
+        modules: ["connection"],
+        uses: [
+            "client",
+            "command",
+            "errors",
+            "exchange",
+            "link",
+            "publicError",
+            "safeLogger",
+            "serialLink"
+        ]
     },
+    publicError: { modules: ["publicError"], uses: ["errors", "exchange"] },
+    safeLogger: { modules: ["safeLogger"], uses: ["link"] },
     client: { modules: ["client"], uses: ["exchange", "link"] },
-    exchange: { modules: ["exchange", "deadline"], uses: ["link"] },
+    exchange: { modules: ["exchange"], uses: ["deadline", "link"] },
+    deadline: { modules: ["deadline"], uses: ["link"] },
     command: { modules: ["command"], uses: ["response"] },
     request: { modules: ["request"], uses: ["errors"] },
     response: { modules: ["response"], uses: ["errors"] },

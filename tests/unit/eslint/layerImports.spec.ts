@@ -12,7 +12,7 @@ const inFile = (file: string, code: string) => ({
     name: `${file}: ${code}`,
     code,
     filename: path.resolve("src", file),
-    options: [{ root: "src", layers }]
+    options: [{ root: path.resolve("src"), layers }]
 });
 
 const rejected = (file: string, code: string, messageId: string) => ({
@@ -33,8 +33,7 @@ ruleTester.run("layer-imports", rule, {
         inFile("link/serial.ts", 'import { Session } from ".";'),
         inFile("link/transport/serial.ts", 'import { a } from "serialport";'),
         inFile("client.ts", 'import { exchange } from "./exchange.js";'),
-        inFile("errors.ts", "export class PosError extends Error {}"),
-        inFile("../tests/a.ts", 'import { Pos } from "../src/pos";')
+        inFile("errors.ts", "export class PosError extends Error {}")
     ],
     invalid: [
         rejected(
@@ -136,6 +135,7 @@ ruleTester.run("layer-imports unknown modules", rule, {
     valid: [],
     invalid: [
         rejected("voucher.ts", "export const a = 1;", "unknownFile"),
+        rejected("../tests/a.ts", "export const a = 1;", "unknownFile"),
         rejected("linker/index.ts", "export const a = 1;", "unknownFile"),
         rejected("pos.ts", 'import a from "./voucher";', "unknownModule"),
         rejected("pos.ts", 'import a from "../tests/a";', "unknownModule"),

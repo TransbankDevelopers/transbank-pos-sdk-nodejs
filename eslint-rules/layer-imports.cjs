@@ -90,14 +90,9 @@ module.exports = {
         messages
     },
     create(context) {
-        const [{ root: rootName, layers }] = context.options;
-        const root = path.resolve(context.cwd, rootName);
+        const [{ root, layers }] = context.options;
         const file = context.filename;
-        const moduleName = moduleNameOf(root, file);
-
-        if (moduleName.startsWith("../")) return {};
-
-        const from = findLayer(layers, moduleName);
+        const from = findLayer(layers, moduleNameOf(root, file));
 
         if (from === undefined) {
             return {
