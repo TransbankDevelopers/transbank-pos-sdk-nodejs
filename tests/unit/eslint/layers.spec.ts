@@ -62,6 +62,33 @@ describe("architecture layers", () => {
         expect(reachableFrom(name)).toStrictEqual(expected);
     });
 
+    it.each([
+        [
+            "autoservicio",
+            ["command", "connection", "pos", "request", "response"]
+        ],
+        ["integrado", ["command", "connection", "pos", "request", "response"]],
+        ["pos", ["command", "connection", "response"]],
+        [
+            "connection",
+            [
+                "client",
+                "command",
+                "errors",
+                "exchange",
+                "link",
+                "publicError",
+                "safeLogger",
+                "serialLink"
+            ]
+        ],
+        ["publicError", ["errors", "exchange"]],
+        ["safeLogger", ["link"]],
+        ["serialLink", ["link", "serialTransport"]]
+    ])("only lets %s use its declared layers", (name, expected) => {
+        expect(layers[name]?.uses).toStrictEqual(expected);
+    });
+
     it("only lets two layers use packages", () => {
         const withPackages = Object.keys(layers)
             .map((name) => [name, packagesOf(name)] as const)
