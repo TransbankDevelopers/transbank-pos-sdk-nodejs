@@ -23,11 +23,21 @@ const outputOf = (consumer: string): string =>
         { encoding: "utf8" }
     ).trim();
 
+const npmPath = (): string => {
+    const { npm_execpath: file } = process.env;
+
+    if (file === undefined) {
+        throw new Error("Run these tests with npm run test:bundle.");
+    }
+
+    return file;
+};
+
 describe("published files", () => {
     it("include the entry point with its types", () => {
         const output = execFileSync(
-            "npm",
-            ["pack", "--dry-run", "--json", "--ignore-scripts"],
+            process.execPath,
+            [npmPath(), "pack", "--dry-run", "--json", "--ignore-scripts"],
             { encoding: "utf8" }
         );
 
