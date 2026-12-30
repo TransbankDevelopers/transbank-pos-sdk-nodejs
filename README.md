@@ -226,6 +226,12 @@ npm run lint
 
 ESLint con tipos y Prettier. No admite comentarios `eslint-disable` ni configuración en línea, y falla con cualquier warning. Las líneas en blanco las controla la regla local `eslint-rules/separated-block-statements.cjs`.
 
+El lint también protege la arquitectura con reglas locales:
+
+- **Capas:** cada carpeta de `src` solo puede importar las capas y los paquetes que declara `eslint-rules/layers.cjs`. Un archivo nuevo fuera de esas carpetas se agrega ahí.
+- **Tiempo:** los temporizadores y la hora actual pasan por el reloj de la sesión.
+- **Comentarios:** no se admiten; la intención se explica con nombres.
+
 ### Pruebas con un POS real
 
 ```bash
