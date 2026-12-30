@@ -51,11 +51,16 @@ const main = async () => {
 main().catch(console.error);
 ```
 
-El paquete es un módulo ES. Desde CommonJS también funciona `require("transbank-pos-sdk")`, porque Node.js 24 lo permite. Solo se puede importar la entrada principal, no los archivos de `dist`.
+El paquete es un módulo ES: para usar `import`, tu archivo debe ser `.mjs` o tu `package.json` debe tener `"type": "module"`. En un proyecto CommonJS, Node.js 24 también permite `require("transbank-pos-sdk")`. Solo se puede importar la entrada principal, no los archivos de `dist`.
 
 Para un POS Autoservicio usa `PosAutoservicio`. Mientras el puerto está abierto el proceso de Node.js no termina, así que llama a `disconnect()` al final.
 
-El paquete incluye los tipos de TypeScript. Para usarlos, instala también `@types/node` en tu proyecto.
+El paquete incluye los tipos de TypeScript. Para usarlos:
+
+- Instala también `@types/node` y agrega `"types": ["node"]` a tu `tsconfig.json`.
+- Si tu proyecto es CommonJS, usa TypeScript 5.8 o superior con `"module": "nodenext"`.
+
+Jest carga módulos ES solo con `NODE_OPTIONS=--experimental-vm-modules`.
 
 ### Opciones
 
