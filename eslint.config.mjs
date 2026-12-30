@@ -138,43 +138,38 @@ const timers = [
     "setTimeout",
     "setInterval",
     "setImmediate",
-    "queueMicrotask",
+    "queueMicrotask"
+].map((name) => ({
+    name,
+    message: "Usa el reloj de la sesión para programar esperas."
+}));
+
+const timeSources = [
+    "Date",
+    "Intl",
+    "AbortSignal",
     "performance",
-    "process"
+    "process",
+    "global",
+    "globalThis"
+].map((name) => ({
+    name,
+    message: "El SDK no lee la hora actual ni usa el entorno."
+}));
+
+const nodeGlobals = [
+    { name: "Buffer", message: "Usa Uint8Array: esta capa no usa Node." }
 ];
 
-const restrictGlobals = (names) => ({
+const sourceGlobals = [...timers, ...timeSources];
+const pureGlobals = [...sourceGlobals, ...nodeGlobals];
+
+const restrictGlobals = (globals, exceptions = []) => ({
     "no-restricted-globals": [
         "error",
-        {
-            globals: names,
-            checkGlobalObject: true,
-            globalObjects: ["global"]
-        }
+        ...globals.filter(({ name }) => !exceptions.includes(name))
     ]
 });
-
-const currentTimeMessage = "El SDK no lee la hora actual.";
-
-const timeRules = {
-    "no-restricted-syntax": [
-        "error",
-        {
-            selector: "MemberExpression[property.name='now']",
-            message: currentTimeMessage
-        },
-        {
-            selector:
-                ":matches(CallExpression[callee.name='Date'], NewExpression[callee.name='Date'][arguments.length=0])",
-            message: currentTimeMessage
-        },
-        {
-            selector:
-                "MemberExpression[object.name='AbortSignal'][property.name='timeout']",
-            message: "Usa el reloj de la sesión para programar esperas."
-        }
-    ]
-};
 
 export default defineConfig(
     {
@@ -229,17 +224,15 @@ export default defineConfig(
     {
         name: "tbk/architecture",
         files: ["src/**/*.ts"],
-        languageOptions: { globals: { global: "readonly" } },
         rules: {
-            ...timeRules,
+            ...restrictGlobals(sourceGlobals),
             "local/layer-imports": ["error", { root: sourceRoot, layers }]
         }
     },
     {
         name: "tbk/timers",
-        files: ["src/**/*.ts"],
-        ignores: ["src/link/clock.ts", "src/pos.ts"],
-        rules: restrictGlobals(timers)
+        files: ["src/link/clock.ts", "src/pos.ts"],
+        rules: restrictGlobals(sourceGlobals, ["setTimeout"])
     },
     {
         name: "tbk/pure-layers",
@@ -251,10 +244,25 @@ export default defineConfig(
             "src/response/**/*.ts"
         ],
         rules: {
-            ...restrictGlobals([...timers, "Buffer"]),
+            ...restrictGlobals(pureGlobals),
             "@typescript-eslint/no-restricted-types": [
                 "error",
                 { types: { Buffer: "Usa Uint8Array: esta capa no usa Node." } }
+            ]
+        }
+    },
+    {
+        name: "tbk/dates",
+        files: ["src/response/posDate.ts"],
+        rules: {
+            ...restrictGlobals(pureGlobals, ["Date"]),
+            "no-restricted-syntax": [
+                "error",
+                {
+                    selector:
+                        ":not(NewExpression[arguments.length>0]) > Identifier[name='Date']",
+                    message: "Usa Date solo para validar una fecha recibida."
+                }
             ]
         }
     },

@@ -7,22 +7,50 @@ const LAYERS = "local/layer-imports";
 const GLOBALS = "no-restricted-globals";
 const TIME = "no-restricted-syntax";
 
+const CLOCK = "src/link/clock.ts";
+const POS = "src/pos.ts";
+const POS_DATE = "src/response/posDate.ts";
+
 const rejected = [
     ["src/link/protocol/frame.ts", 'export * from "../../pos";', LAYERS],
     ["src/client.ts", "export const a = 1; // note", "local/no-comments"],
-    ["src/client.ts", "export const a = Date.now();", TIME],
-    ["src/link/clock.ts", "export const a = new Date();", TIME],
-    ["src/client.ts", "export const a = Date();", TIME],
-    ["src/client.ts", "export const a = AbortSignal.timeout(5);", TIME],
+    ["src/client.ts", "export const a = Date.now();", GLOBALS],
+    ["src/client.ts", "export const a = Date();", GLOBALS],
+    ["src/client.ts", "const D = Date;\nnew D();", GLOBALS],
+    ["src/client.ts", "new globalThis.Date();", GLOBALS],
+    ["src/client.ts", "new Intl.DateTimeFormat().format();", GLOBALS],
+    ["src/client.ts", "AbortSignal.timeout(5);", GLOBALS],
+    ["src/client.ts", "globalThis.AbortSignal.timeout(5);", GLOBALS],
+    ["src/client.ts", "performance.timeOrigin;", GLOBALS],
+    ["src/client.ts", "process.hrtime();", GLOBALS],
     ["src/client.ts", "setTimeout(() => undefined, 5);", GLOBALS],
+    ["src/client.ts", "setInterval(() => undefined, 5);", GLOBALS],
+    ["src/client.ts", "setImmediate(() => undefined);", GLOBALS],
+    ["src/client.ts", "queueMicrotask(() => undefined);", GLOBALS],
     ["src/client.ts", "global.setTimeout(() => undefined, 5);", GLOBALS],
-    ["src/client.ts", "globalThis.setTimeout(() => undefined, 5);", GLOBALS],
-    ["src/client.ts", "export const a = performance.timeOrigin;", GLOBALS],
-    ["src/client.ts", "export const a = process.hrtime();", GLOBALS],
-    ["src/errors.ts", 'export const a = Buffer.from("a");', GLOBALS],
-    ["src/command/index.ts", "export const a = Buffer.alloc(1);", GLOBALS],
-    ["src/request/index.ts", "export const a = Buffer.alloc(1);", GLOBALS],
-    ["src/response/index.ts", "export const a = Buffer.alloc(1);", GLOBALS],
+    ["src/client.ts", "const { setTimeout: later } = globalThis;", GLOBALS],
+    ["src/link/timeout.ts", "setTimeout(() => undefined, 5);", GLOBALS],
+    [CLOCK, "new Date();", GLOBALS],
+    [CLOCK, "process.uptime();", GLOBALS],
+    [CLOCK, "performance.timeOrigin;", GLOBALS],
+    [CLOCK, "setInterval(() => undefined, 5);", GLOBALS],
+    [POS, "process.hrtime();", GLOBALS],
+    [POS, "queueMicrotask(() => undefined);", GLOBALS],
+    [POS_DATE, "Date.now();", TIME],
+    [POS_DATE, 'Date["now"]();', TIME],
+    [POS_DATE, "const { now } = Date;", TIME],
+    [POS_DATE, "const D = Date;", TIME],
+    [POS_DATE, "Date();", TIME],
+    [POS_DATE, "new Date();", TIME],
+    [POS_DATE, "process.hrtime();", GLOBALS],
+    [POS_DATE, "Buffer.alloc(1);", GLOBALS],
+    ["src/errors.ts", "Buffer.alloc(1);", GLOBALS],
+    ["src/errors.ts", "process.hrtime();", GLOBALS],
+    ["src/errors.ts", "setTimeout(() => undefined, 5);", GLOBALS],
+    ["src/command/index.ts", "Buffer.alloc(1);", GLOBALS],
+    ["src/request/index.ts", "Buffer.alloc(1);", GLOBALS],
+    ["src/response/index.ts", "Buffer.alloc(1);", GLOBALS],
+    ["src/link/protocol/frame.ts", "Buffer.alloc(1);", GLOBALS],
     [
         "src/link/protocol/frame.ts",
         "export type A = Buffer;",
@@ -31,8 +59,9 @@ const rejected = [
 ] as const;
 
 const accepted = [
-    ["src/link/clock.ts", "setTimeout(() => undefined, 5);"],
-    ["src/pos.ts", "setTimeout(() => undefined, 5);"],
+    [CLOCK, "setTimeout(() => undefined, 5);"],
+    [POS, "setTimeout(() => undefined, 5);"],
+    [POS_DATE, 'export const a = new Date("2026-01-01T00:00:00Z");'],
     ["src/client.ts", "export const a = Buffer.alloc(1);"],
     ["tests/support/track.ts", "export const a = Date.now();"]
 ] as const;
