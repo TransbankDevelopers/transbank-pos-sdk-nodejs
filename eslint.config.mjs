@@ -1,10 +1,16 @@
+import path from "node:path";
 import js from "@eslint/js";
 import { defineConfig } from "eslint/config";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 import jestPlugin from "eslint-plugin-jest";
 import prettierRecommended from "eslint-plugin-prettier/recommended";
+import layerImports from "./eslint-rules/layer-imports.cjs";
+import layers from "./eslint-rules/layers.cjs";
+import noComments from "./eslint-rules/no-comments.cjs";
 import separatedBlockStatements from "./eslint-rules/separated-block-statements.cjs";
+
+const sourceRoot = path.join(import.meta.dirname, "src");
 
 const correctnessRules = {
     eqeqeq: "error",
@@ -81,7 +87,7 @@ const typedCorrectnessRules = {
     "@typescript-eslint/ban-ts-comment": [
         "error",
         {
-            "ts-expect-error": "allow-with-description",
+            "ts-expect-error": true,
             "ts-ignore": true,
             "ts-nocheck": true
         }
@@ -127,6 +133,43 @@ const testHygieneRules = {
     "jest/prefer-strict-equal": "error",
     "jest/valid-title": "error"
 };
+
+const timers = [
+    "setTimeout",
+    "setInterval",
+    "setImmediate",
+    "queueMicrotask"
+].map((name) => ({
+    name,
+    message: "Usa el reloj de la sesión para programar esperas."
+}));
+
+const timeSources = [
+    "Date",
+    "Intl",
+    "AbortSignal",
+    "performance",
+    "process",
+    "global",
+    "globalThis"
+].map((name) => ({
+    name,
+    message: "El SDK no lee la hora actual ni usa el entorno."
+}));
+
+const nodeGlobals = [
+    { name: "Buffer", message: "Usa Uint8Array: esta capa no usa Node." }
+];
+
+const sourceGlobals = [...timers, ...timeSources];
+const pureGlobals = [...sourceGlobals, ...nodeGlobals];
+
+const restrictGlobals = (globals, exceptions = []) => ({
+    "no-restricted-globals": [
+        "error",
+        ...globals.filter(({ name }) => !exceptions.includes(name))
+    ]
+});
 
 export default defineConfig(
     {
@@ -179,6 +222,51 @@ export default defineConfig(
         rules: { ...safeTypingRules, ...strictConditionRules }
     },
     {
+        name: "tbk/architecture",
+        files: ["src/**/*.ts"],
+        rules: {
+            ...restrictGlobals(sourceGlobals),
+            "local/layer-imports": ["error", { root: sourceRoot, layers }]
+        }
+    },
+    {
+        name: "tbk/timers",
+        files: ["src/link/clock.ts", "src/pos.ts"],
+        rules: restrictGlobals(sourceGlobals, ["setTimeout"])
+    },
+    {
+        name: "tbk/pure-layers",
+        files: [
+            "src/command/**/*.ts",
+            "src/errors.ts",
+            "src/link/protocol/**/*.ts",
+            "src/request/**/*.ts",
+            "src/response/**/*.ts"
+        ],
+        rules: {
+            ...restrictGlobals(pureGlobals),
+            "@typescript-eslint/no-restricted-types": [
+                "error",
+                { types: { Buffer: "Usa Uint8Array: esta capa no usa Node." } }
+            ]
+        }
+    },
+    {
+        name: "tbk/dates",
+        files: ["src/response/posDate.ts"],
+        rules: {
+            ...restrictGlobals(pureGlobals, ["Date"]),
+            "no-restricted-syntax": [
+                "error",
+                {
+                    selector:
+                        ":not(NewExpression[arguments.length>0]) > Identifier[name='Date']",
+                    message: "Usa Date solo para validar una fecha recibida."
+                }
+            ]
+        }
+    },
+    {
         name: "tbk/tests",
         files: ["tests/**/*.ts"],
         plugins: { jest: jestPlugin },
@@ -198,11 +286,14 @@ export default defineConfig(
         plugins: {
             local: {
                 rules: {
+                    "layer-imports": layerImports,
+                    "no-comments": noComments,
                     "separated-block-statements": separatedBlockStatements
                 }
             }
         },
         rules: {
+            "local/no-comments": "error",
             "local/separated-block-statements": "error"
         }
     }

@@ -226,6 +226,13 @@ npm run lint
 
 ESLint con tipos y Prettier. No admite comentarios `eslint-disable` ni configuración en línea, y falla con cualquier warning. Las líneas en blanco las controla la regla local `eslint-rules/separated-block-statements.cjs`.
 
+El lint también protege la arquitectura con reglas locales:
+
+- **Sin Node.js:** los comandos, los requests, las respuestas, los errores y el protocolo no usan `Buffer` ni `process`.
+- **Capas:** cada carpeta de `src` solo puede importar las capas y los paquetes que declara `eslint-rules/layers.cjs`. Un archivo nuevo fuera de esas carpetas se agrega ahí.
+- **Tiempo:** el SDK no lee la hora actual, y programa sus esperas con el reloj de la sesión, `src/link/clock.ts`. La única excepción es `src/pos.ts`, que usa un temporizador para relanzar los errores de los listeners.
+- **Comentarios:** no se admiten; la intención se explica con nombres.
+
 ### Pruebas con un POS real
 
 ```bash
