@@ -4,6 +4,8 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 import jestPlugin from "eslint-plugin-jest";
 import prettierRecommended from "eslint-plugin-prettier/recommended";
+import layerImports from "./eslint-rules/layer-imports.cjs";
+import layers from "./eslint-rules/layers.cjs";
 import separatedBlockStatements from "./eslint-rules/separated-block-statements.cjs";
 
 const correctnessRules = {
@@ -179,6 +181,13 @@ export default defineConfig(
         rules: { ...safeTypingRules, ...strictConditionRules }
     },
     {
+        name: "tbk/architecture",
+        files: ["src/**/*.ts"],
+        rules: {
+            "local/layer-imports": ["error", { root: "src", layers }]
+        }
+    },
+    {
         name: "tbk/tests",
         files: ["tests/**/*.ts"],
         plugins: { jest: jestPlugin },
@@ -198,6 +207,7 @@ export default defineConfig(
         plugins: {
             local: {
                 rules: {
+                    "layer-imports": layerImports,
                     "separated-block-statements": separatedBlockStatements
                 }
             }
