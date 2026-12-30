@@ -130,6 +130,32 @@ const testHygieneRules = {
     "jest/valid-title": "error"
 };
 
+const timers = ["setTimeout", "setInterval", "setImmediate"];
+const runtimeGlobals = ["Buffer", "performance", "process"];
+
+const restrictGlobals = (names) => ({
+    "no-restricted-globals": [
+        "error",
+        { globals: names, checkGlobalObject: true }
+    ]
+});
+
+const currentTimeRules = {
+    "no-restricted-syntax": [
+        "error",
+        {
+            selector:
+                "MemberExpression[object.name='Date'][property.name='now']",
+            message: "Usa el reloj de la sesión en vez de leer la hora."
+        },
+        {
+            selector:
+                ":matches(CallExpression[callee.name='Date'], NewExpression[callee.name='Date'][arguments.length=0])",
+            message: "Usa el reloj de la sesión en vez de leer la hora."
+        }
+    ]
+};
+
 export default defineConfig(
     {
         name: "tbk/ignores",
@@ -184,8 +210,26 @@ export default defineConfig(
         name: "tbk/architecture",
         files: ["src/**/*.ts"],
         rules: {
+            ...currentTimeRules,
             "local/layer-imports": ["error", { root: "src", layers }]
         }
+    },
+    {
+        name: "tbk/timers",
+        files: ["src/**/*.ts"],
+        ignores: ["src/link/clock.ts", "src/pos.ts"],
+        rules: restrictGlobals(timers)
+    },
+    {
+        name: "tbk/pure-layers",
+        files: [
+            "src/command/**/*.ts",
+            "src/errors.ts",
+            "src/link/protocol/**/*.ts",
+            "src/request/**/*.ts",
+            "src/response/**/*.ts"
+        ],
+        rules: restrictGlobals([...timers, ...runtimeGlobals])
     },
     {
         name: "tbk/tests",
