@@ -17,7 +17,8 @@
         "CHANGELOG.md"
     ],
     "scripts": {
-        "prepublish": "npm run build",
+        "prepack": "npm run build",
+        "prebuild": "node --eval \"fs.rmSync('dist', { recursive: true, force: true })\"",
         "dev": "npm run build && node ./examples/index.ts",
         "build": "tsc",
         "start": "tsc --watch",
