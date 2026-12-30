@@ -23,6 +23,20 @@ const outputOf = (consumer: string): string =>
         { encoding: "utf8" }
     ).trim();
 
+describe("published files", () => {
+    it("include the entry point with its types", () => {
+        const output = execFileSync(
+            "npm",
+            ["pack", "--dry-run", "--json", "--ignore-scripts"],
+            { encoding: "utf8" }
+        );
+
+        expect(output).toContain('"dist/index.js"');
+        expect(output).toContain('"dist/index.d.ts"');
+        expect(output).not.toContain('"src/');
+    });
+});
+
 describe("published package", () => {
     it("is imported from an ES module", () => {
         const names = outputOf("module.mjs").split(",");
