@@ -277,7 +277,11 @@ export default defineConfig(
     },
     {
         name: "tbk/console-output",
-        files: ["examples/**", "tests/hardware/**"],
+        files: [
+            "examples/**",
+            "tests/bundle/consumers/**",
+            "tests/hardware/**"
+        ],
         rules: { "no-console": "off" }
     },
     prettierRecommended,
