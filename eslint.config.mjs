@@ -206,7 +206,7 @@ export default defineConfig(
     },
     {
         name: "tbk/typescript",
-        files: ["**/*.ts"],
+        files: ["**/*.ts", "tests/**/*.cts"],
         extends: [tseslint.configs.recommended],
         languageOptions: {
             parserOptions: {
@@ -268,11 +268,21 @@ export default defineConfig(
     },
     {
         name: "tbk/tests",
-        files: ["tests/**/*.ts"],
+        files: ["tests/**/*.ts", "tests/**/*.cts"],
         plugins: { jest: jestPlugin },
         rules: {
             ...safeTypingRules,
             ...testHygieneRules
+        }
+    },
+    {
+        name: "tbk/commonjs-types",
+        files: ["tests/**/*.cts"],
+        rules: {
+            "@typescript-eslint/no-require-imports": [
+                "error",
+                { allowAsImport: true }
+            ]
         }
     },
     {
