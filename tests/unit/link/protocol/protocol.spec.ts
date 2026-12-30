@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { Protocol } from "../../../../src/link/protocol/index.js";
 import type {
     Output,
@@ -329,16 +329,12 @@ describe("protocol frames", () => {
 });
 
 describe("protocol frames split across reads", () => {
-    it("publishes any Autoservicio frames", () => {
-        expect(() => {
-            fc.assert(autoservicioFrames);
-        }).not.toThrow();
+    it("publishes any Autoservicio frames", async () => {
+        await expect(fc.assert(autoservicioFrames)).resolves.toBeUndefined();
     });
 
-    it("publishes any Integrado frames", () => {
-        expect(() => {
-            fc.assert(integradoFrames);
-        }).not.toThrow();
+    it("publishes any Integrado frames", async () => {
+        await expect(fc.assert(integradoFrames)).resolves.toBeUndefined();
     });
 });
 
@@ -407,10 +403,8 @@ describe("protocol partial frames", () => {
         expect(outputs).toStrictEqual([sendAck, frameEvent("0210")]);
     });
 
-    it("recovers from any noise once the frame timer expires", () => {
-        expect(() => {
-            fc.assert(recoversFromNoise);
-        }).not.toThrow();
+    it("recovers from any noise once the frame timer expires", async () => {
+        await expect(fc.assert(recoversFromNoise)).resolves.toBeUndefined();
     });
 });
 
