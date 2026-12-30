@@ -1,6 +1,6 @@
-import { Fields } from "./fields";
-import { readHeader } from "./header";
-import type { ResponseHeader } from "./header";
+import { Fields } from "./fields.js";
+import { readHeader } from "./header.js";
+import type { ResponseHeader } from "./header.js";
 
 export type IntermediateMessage = ResponseHeader & {
     raw: string;

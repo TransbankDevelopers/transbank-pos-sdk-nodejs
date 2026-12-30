@@ -1,4 +1,4 @@
-import { InvalidRequestError } from "../errors";
+import { InvalidRequestError } from "../errors.js";
 
 const MIN_AMOUNT = 50;
 const MAX_AMOUNT = 999_999_999;

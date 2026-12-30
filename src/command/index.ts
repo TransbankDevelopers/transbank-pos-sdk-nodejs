@@ -1,5 +1,5 @@
-import { parseTerminal } from "../response";
-import type { TerminalResponse } from "../response";
+import { parseTerminal } from "../response/index.js";
+import type { TerminalResponse } from "../response/index.js";
 
 export type Command = {
     payload: string;

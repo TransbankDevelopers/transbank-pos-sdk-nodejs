@@ -4,8 +4,8 @@ import {
     integradoMultiCodeSaleCreditVoucher,
     integradoMultiCodeSaleDebitVoucher,
     integradoMultiCodeSaleRealPosDebitResponse
-} from "../support/fixtures";
-import { setupIntegrado } from "../support/integrado";
+} from "../support/fixtures.js";
+import { setupIntegrado } from "../support/integrado.js";
 
 const COMMERCE_CODE = "597029414303";
 const SALE = {

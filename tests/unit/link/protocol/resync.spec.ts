@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
-import { Protocol } from "../../../../src/link/protocol";
-import type { Output } from "../../../../src/link/protocol";
-import { ACK, NACK, buildResponseFrame } from "../../../support/frames";
+import { Protocol } from "../../../../src/link/protocol/index.js";
+import type { Output } from "../../../../src/link/protocol/index.js";
+import { ACK, NACK, buildResponseFrame } from "../../../support/frames.js";
 
 const SALE = Buffer.from("0200|1000|1|0|0");
 const RESPONSE = buildResponseFrame("0210|00");

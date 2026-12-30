@@ -1,5 +1,5 @@
-import { ACK, ETX, NACK, STX, responseLrcOf } from "./frame";
-import type { ResponseLrc } from "./frame";
+import { ACK, ETX, NACK, STX, responseLrcOf } from "./frame.js";
+import type { ResponseLrc } from "./frame.js";
 
 const MAX_PAYLOAD_LENGTH = 64 * 1024;
 

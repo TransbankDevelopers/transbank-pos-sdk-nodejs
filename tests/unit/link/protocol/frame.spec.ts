@@ -1,11 +1,11 @@
 import { describe, expect, it } from "@jest/globals";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import {
     encodeCommand,
     responseLrcOf,
     xorOf
-} from "../../../../src/link/protocol/frame";
-import { buildCommandFrame } from "../../../support/frames";
+} from "../../../../src/link/protocol/frame.js";
+import { buildCommandFrame } from "../../../support/frames.js";
 
 const LOAD_KEYS = Buffer.from("0810|00");
 
@@ -33,10 +33,8 @@ describe("command frame", () => {
         expect(frame).toStrictEqual([0x02, 0x30, 0x30, 0x37, 0x30, 0x03, 0x04]);
     });
 
-    it("matches the reference frame for any payload", () => {
-        expect(() => {
-            fc.assert(matchesReference);
-        }).not.toThrow();
+    it("matches the reference frame for any payload", async () => {
+        await expect(fc.assert(matchesReference)).resolves.toBeUndefined();
     });
 });
 

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "@jest/globals";
-import { requestAck, requestResponse } from "../../src/client";
-import { ACK, buildResponseFrame } from "../support/frames";
-import { settle } from "../support/posSimulator";
-import { createSession, openSession } from "../support/session";
-import { track } from "../support/track";
+import { requestAck, requestResponse } from "../../src/client.js";
+import { ACK, buildResponseFrame } from "../support/frames.js";
+import { settle } from "../support/posSimulator.js";
+import { createSession, openSession } from "../support/session.js";
+import { track } from "../support/track.js";
 
 const POLICY = {
     timeoutMs: 5000,

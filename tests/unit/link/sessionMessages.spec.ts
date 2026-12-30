@@ -5,8 +5,8 @@ import {
     STX,
     buildFrameWithInvalidLrc,
     buildResponseFrame
-} from "../../support/frames";
-import { settle } from "../../support/posSimulator";
+} from "../../support/frames.js";
+import { settle } from "../../support/posSimulator.js";
 import {
     ACK_TIMEOUT_MS,
     FRAME_TIMEOUT_MS,
@@ -20,8 +20,8 @@ import {
     openSession,
     send,
     sendAfterNextFrame
-} from "../../support/session";
-import { callUntyped } from "../../support/untyped";
+} from "../../support/session.js";
+import { callUntyped } from "../../support/untyped.js";
 
 describe("session reads with several messages", () => {
     it("does not repeat a sale when a NACK follows its response", async () => {

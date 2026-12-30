@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from "@jest/globals";
 import { SerialPortMock } from "serialport";
-import { TransportWriteError } from "../../../../src/link/transport";
-import { SerialTransport } from "../../../../src/link/transport/serial";
-import { track } from "../../../support/track";
-import { settle } from "../../../support/posSimulator";
+import { TransportWriteError } from "../../../../src/link/transport/index.js";
+import { SerialTransport } from "../../../../src/link/transport/serial.js";
+import { track } from "../../../support/track.js";
+import { settle } from "../../../support/posSimulator.js";
 import {
     PORT_PATH,
     createHandlers,
@@ -13,7 +13,7 @@ import {
     failClose,
     delayClose,
     failReads
-} from "../../../support/serialTransport";
+} from "../../../support/serialTransport.js";
 
 beforeEach(() => {
     SerialPortMock.binding.reset();

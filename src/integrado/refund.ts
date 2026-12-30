@@ -1,7 +1,7 @@
-import type { ResponseCommand } from "../command";
-import { assertOperationNumber } from "../request";
-import { parseRefund } from "../response/refund";
-import type { RefundResponse } from "../response/refund";
+import type { ResponseCommand } from "../command/index.js";
+import { assertOperationNumber } from "../request/index.js";
+import { parseRefund } from "../response/refund.js";
+import type { RefundResponse } from "../response/refund.js";
 
 export const refundCommand = (
     operationNumber: number

@@ -1,4 +1,4 @@
-import { assertAmount, assertOption, assertRequest } from ".";
+import { assertAmount, assertOption, assertRequest } from "./index.js";
 
 const SALE_FIELDS = ["amount", "ticket", "sendVoucher", "sendStatus"];
 

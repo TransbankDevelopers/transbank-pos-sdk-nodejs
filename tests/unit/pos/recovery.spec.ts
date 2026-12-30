@@ -1,8 +1,8 @@
 import { describe, expect, it } from "@jest/globals";
-import { STX, buildResponseFrame } from "../../support/frames";
-import { lastOpenedPort } from "../../support/openedPorts";
-import { setupPos } from "../../support/pos";
-import { track } from "../../support/track";
+import { STX, buildResponseFrame } from "../../support/frames.js";
+import { lastOpenedPort } from "../../support/openedPorts.js";
+import { setupPos } from "../../support/pos.js";
+import { track } from "../../support/track.js";
 
 const APPROVED = "0810|00|597029414300|IM750164";
 const RESPONSE = buildResponseFrame(APPROVED);

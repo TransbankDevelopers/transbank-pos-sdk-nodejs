@@ -1,9 +1,9 @@
 import { describe, expect, it } from "@jest/globals";
-import { track } from "../support/track";
-import { buildIntegradoResponseFrame } from "../support/frames";
-import { setupIntegrado } from "../support/integrado";
-import type { PosIntegrado } from "../../src/index";
-import type { PosSimulator } from "../support/posSimulator";
+import { track } from "../support/track.js";
+import { buildIntegradoResponseFrame } from "../support/frames.js";
+import { setupIntegrado } from "../support/integrado.js";
+import type { PosIntegrado } from "../../src/index.js";
+import type { PosSimulator } from "../support/posSimulator.js";
 
 const DEBIT =
     "0261|00|597029414300|IT750050|ABC123|708410|8000|0331|000143|DB|000000|  ********331      |DB|07042026|085034||0|0|00|";

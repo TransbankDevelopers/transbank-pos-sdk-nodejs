@@ -1,6 +1,6 @@
-import type { ResponseCommand } from "../command";
-import { parseTerminal } from "../response";
-import type { TerminalResponse } from "../response";
+import type { ResponseCommand } from "../command/index.js";
+import { parseTerminal } from "../response/index.js";
+import type { TerminalResponse } from "../response/index.js";
 
 export type CloseBatchResponse = TerminalResponse;
 

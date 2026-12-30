@@ -1,12 +1,12 @@
 import { describe, expect, it } from "@jest/globals";
-import { hasVoucherWidth } from "../support/assertions";
-import { track } from "../support/track";
+import { hasVoucherWidth } from "../support/assertions.js";
+import { track } from "../support/track.js";
 import {
     integradoI26SaleRealPosDebitResponse,
     integradoSaleRealPosCreditResponse,
     integradoSaleRealPosDebitResponse
-} from "../support/fixtures";
-import { setupIntegrado } from "../support/integrado";
+} from "../support/fixtures.js";
+import { setupIntegrado } from "../support/integrado.js";
 
 const FIRST_LINE = "1234567890123456789012345678901234567890";
 const SECOND_LINE = "ABCDEFGHIJABCDEFGHIJABCDEFGHIJABCDEFGHIJ";

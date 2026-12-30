@@ -21,7 +21,7 @@ npm install transbank-pos-sdk
 La documentación oficial está en [Transbank developers](https://www.transbankdevelopers.cl/producto/posintegrado). Una breve introducción:
 
 ```javascript
-const { PosIntegrado } = require("transbank-pos-sdk");
+import { PosIntegrado } from "transbank-pos-sdk";
 
 const pos = new PosIntegrado();
 
@@ -51,9 +51,16 @@ const main = async () => {
 main().catch(console.error);
 ```
 
+El paquete es un módulo ES: para usar `import`, tu archivo debe ser `.mjs` o tu `package.json` debe tener `"type": "module"`. En un proyecto CommonJS, Node.js 24 también permite `require("transbank-pos-sdk")`. Solo se puede importar la entrada principal, no los archivos de `dist`.
+
 Para un POS Autoservicio usa `PosAutoservicio`. Mientras el puerto está abierto el proceso de Node.js no termina, así que llama a `disconnect()` al final.
 
-El paquete incluye los tipos de TypeScript. Para usarlos, instala también `@types/node` en tu proyecto.
+El paquete incluye los tipos de TypeScript. Para usarlos:
+
+- Instala también `@types/node` y agrega `"types": ["node"]` a tu `tsconfig.json`.
+- Si tu proyecto es CommonJS, usa TypeScript 5.8 o superior con `"module": "nodenext"`.
+
+Jest carga módulos ES solo con `NODE_OPTIONS=--experimental-vm-modules`.
 
 ### Opciones
 
@@ -87,7 +94,7 @@ const pos = new PosAutoservicio({
 | `listPorts()` | función del paquete que lista los puertos del computador |
 
 ```javascript
-const { listPorts } = require("transbank-pos-sdk");
+import { listPorts } from "transbank-pos-sdk";
 
 const ports = await listPorts();
 await pos.connect(ports[0].path);

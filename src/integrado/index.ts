@@ -1,37 +1,37 @@
-import type { Command } from "../command";
-import type { ConnectionModel } from "../connection";
-import { Pos } from "../pos";
-import type { PosOptions } from "../pos";
+import type { Command } from "../command/index.js";
+import type { ConnectionModel } from "../connection.js";
+import { Pos } from "../pos.js";
+import type { PosOptions } from "../pos.js";
 import type {
     MultiCodeSaleRequest,
     SaleRequest,
     VoucherOptions
-} from "../request/sale";
-import { closeBatchCommand } from "./closeBatch";
-import type { CloseBatchResponse } from "./closeBatch";
+} from "../request/sale.js";
+import { closeBatchCommand } from "./closeBatch.js";
+import type { CloseBatchResponse } from "./closeBatch.js";
 import {
     detailsCommand,
     isPrintedOnPos,
     multiCodeDetailsCommand,
     printDetailsCommand,
     printMultiCodeDetailsCommand
-} from "./details";
+} from "./details.js";
 import type {
     DetailsOptions,
     MultiCodeSaleDetail,
     SaleDetail
-} from "./details";
+} from "./details.js";
 import {
     multiCodeLastSaleCommand,
     multiCodeSaleCommand
-} from "./multiCodeSale";
-import type { MultiCodeSaleResponse } from "./multiCodeSale";
-import type { RefundResponse } from "../response/refund";
-import { refundCommand } from "./refund";
-import { lastSaleCommand, saleCommand } from "./sale";
-import type { SaleResponse } from "./sale";
-import { totalsCommand } from "./totals";
-import type { TotalsResponse } from "./totals";
+} from "./multiCodeSale.js";
+import type { MultiCodeSaleResponse } from "./multiCodeSale.js";
+import type { RefundResponse } from "../response/refund.js";
+import { refundCommand } from "./refund.js";
+import { lastSaleCommand, saleCommand } from "./sale.js";
+import type { SaleResponse } from "./sale.js";
+import { totalsCommand } from "./totals.js";
+import type { TotalsResponse } from "./totals.js";
 
 export type {
     CloseBatchResponse,

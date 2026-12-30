@@ -5,12 +5,12 @@ import {
     MalformedResponseError,
     RejectedError,
     TimeoutError
-} from "../../../src/errors";
-import type { IntermediateMessage } from "../../../src/response";
-import { track } from "../../support/track";
-import { ACK, buildResponseFrame } from "../../support/frames";
-import { createRecordingLogger } from "../../support/link";
-import { setupPos } from "../../support/pos";
+} from "../../../src/errors.js";
+import type { IntermediateMessage } from "../../../src/response/index.js";
+import { track } from "../../support/track.js";
+import { ACK, buildResponseFrame } from "../../support/frames.js";
+import { createRecordingLogger } from "../../support/link.js";
+import { setupPos } from "../../support/pos.js";
 
 const APPROVED = "0810|00|597029414300|IM750164";
 const TIMEOUT_MS = 5000;

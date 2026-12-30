@@ -1,6 +1,9 @@
 import { describe, expect, it } from "@jest/globals";
-import { Protocol } from "../../../../src/link/protocol";
-import type { Output, ResponseLrc } from "../../../../src/link/protocol";
+import { Protocol } from "../../../../src/link/protocol/index.js";
+import type {
+    Output,
+    ResponseLrc
+} from "../../../../src/link/protocol/index.js";
 import {
     ACK,
     ETX,
@@ -8,7 +11,7 @@ import {
     STX,
     buildIntegradoResponseFrame,
     buildResponseFrame
-} from "../../../support/frames";
+} from "../../../support/frames.js";
 
 const BASE = "0210|00|";
 const NEXT = "0810|00";

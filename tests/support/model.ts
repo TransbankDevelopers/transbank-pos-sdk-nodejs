@@ -1,8 +1,8 @@
 import { expect } from "@jest/globals";
-import { track } from "./track";
-import { PORT_PATH, setupFakePort } from "./fakePort";
-import { PosSimulator } from "./posSimulator";
-import type { Model } from "./posSimulator";
+import { track } from "./track.js";
+import { PORT_PATH, setupFakePort } from "./fakePort.js";
+import { PosSimulator } from "./posSimulator.js";
+import type { Model } from "./posSimulator.js";
 
 type TestedPos = {
     connect: (port: string) => Promise<void>;

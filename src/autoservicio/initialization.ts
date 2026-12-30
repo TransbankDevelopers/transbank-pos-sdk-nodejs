@@ -1,8 +1,8 @@
-import type { Command, ResponseCommand } from "../command";
-import { Fields } from "../response/fields";
-import { requireHeader } from "../response/header";
-import type { ResponseHeader } from "../response/header";
-import type { PosDate } from "../response/posDate";
+import type { Command, ResponseCommand } from "../command/index.js";
+import { Fields } from "../response/fields.js";
+import { requireHeader } from "../response/header.js";
+import type { ResponseHeader } from "../response/header.js";
+import type { PosDate } from "../response/posDate.js";
 
 const INITIALIZATION_APPROVED = 90;
 

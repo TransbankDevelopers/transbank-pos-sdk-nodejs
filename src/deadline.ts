@@ -1,4 +1,4 @@
-import { MAX_TIMEOUT_MS, systemClock } from "./link";
+import { MAX_TIMEOUT_MS, systemClock } from "./link/index.js";
 
 export type DeadlinePolicy = {
     timeoutMs: number;

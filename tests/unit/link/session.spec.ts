@@ -1,15 +1,15 @@
 import { describe, expect, it } from "@jest/globals";
-import { Session } from "../../../src/link";
-import type { SessionEvent } from "../../../src/link";
+import { Session } from "../../../src/link/index.js";
+import type { SessionEvent } from "../../../src/link/index.js";
 import {
     ACK,
     NACK,
     STX,
     buildFrameWithInvalidLrc,
     buildResponseFrame
-} from "../../support/frames";
-import { FakeTransport } from "../../support/link";
-import { settle } from "../../support/posSimulator";
+} from "../../support/frames.js";
+import { FakeTransport } from "../../support/link.js";
+import { settle } from "../../support/posSimulator.js";
 import {
     ACK_TIMEOUT_MS,
     FRAME_TIMEOUT_MS,
@@ -25,7 +25,7 @@ import {
     openSession,
     send,
     sendAfterNextFrame
-} from "../../support/session";
+} from "../../support/session.js";
 
 describe("session exchange", () => {
     it("writes the command and publishes the ACK and the response", async () => {

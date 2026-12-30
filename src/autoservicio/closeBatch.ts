@@ -1,12 +1,12 @@
-import type { ResponseCommand } from "../command";
-import { flagOf } from "../command";
-import { readSendVoucher } from "../request/sale";
-import type { VoucherOptions } from "../request/sale";
-import { parseTerminal } from "../response";
-import type { TerminalResponse } from "../response";
-import { Fields } from "../response/fields";
-import { voucherOf } from "../response/voucher";
-import type { Voucher } from "../response/voucher";
+import type { ResponseCommand } from "../command/index.js";
+import { flagOf } from "../command/index.js";
+import { readSendVoucher } from "../request/sale.js";
+import type { VoucherOptions } from "../request/sale.js";
+import { parseTerminal } from "../response/index.js";
+import type { TerminalResponse } from "../response/index.js";
+import { Fields } from "../response/fields.js";
+import { voucherOf } from "../response/voucher.js";
+import type { Voucher } from "../response/voucher.js";
 
 const VOUCHER_FIELD = 4;
 

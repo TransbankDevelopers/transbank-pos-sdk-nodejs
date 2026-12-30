@@ -3,9 +3,9 @@ import {
     ACK,
     buildFrameWithInvalidLrc,
     buildResponseFrame
-} from "../../support/frames";
-import { setupPos } from "../../support/pos";
-import { track } from "../../support/track";
+} from "../../support/frames.js";
+import { setupPos } from "../../support/pos.js";
+import { track } from "../../support/track.js";
 
 const APPROVED = "0810|00|597029414300|IM750164";
 const RESPONSE = buildResponseFrame(APPROVED);

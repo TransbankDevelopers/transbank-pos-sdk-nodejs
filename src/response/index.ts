@@ -1,9 +1,9 @@
-export type { ResponseHeader } from "./header";
-export { parseIntermediate } from "./intermediate";
-export type { IntermediateMessage } from "./intermediate";
-export type { PosDate } from "./posDate";
-export type { ResponseCode } from "./responseCode";
-export type { RefundResponse } from "./refund";
-export { parseTerminal } from "./terminal";
-export type { TerminalResponse } from "./terminal";
-export type { Voucher } from "./voucher";
+export type { ResponseHeader } from "./header.js";
+export { parseIntermediate } from "./intermediate.js";
+export type { IntermediateMessage } from "./intermediate.js";
+export type { PosDate } from "./posDate.js";
+export type { ResponseCode } from "./responseCode.js";
+export type { RefundResponse } from "./refund.js";
+export { parseTerminal } from "./terminal.js";
+export type { TerminalResponse } from "./terminal.js";
+export type { Voucher } from "./voucher.js";

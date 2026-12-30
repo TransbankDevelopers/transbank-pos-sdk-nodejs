@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from "@jest/globals";
 import { SerialPortMock } from "serialport";
-import { Session } from "../../../src/link";
-import { SerialTransport } from "../../../src/link/transport/serial";
-import { ACK, buildResponseFrame } from "../../support/frames";
-import { ManualClock } from "../../support/link";
-import { settle } from "../../support/posSimulator";
-import { failClose } from "../../support/serialTransport";
+import { Session } from "../../../src/link/index.js";
+import { SerialTransport } from "../../../src/link/transport/serial.js";
+import { ACK, buildResponseFrame } from "../../support/frames.js";
+import { ManualClock } from "../../support/link.js";
+import { settle } from "../../support/posSimulator.js";
+import { failClose } from "../../support/serialTransport.js";
 
 const PORT_PATH = "/dev/mock-pos";
 

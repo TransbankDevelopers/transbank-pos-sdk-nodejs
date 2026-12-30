@@ -1,10 +1,10 @@
-import { Decoder } from "./decoder";
-import type { Decoded } from "./decoder";
-import { ACK, NACK, STX, encodeCommand } from "./frame";
-import type { ResponseLrc } from "./frame";
-import { assertAckRetries } from "./retries";
+import { Decoder } from "./decoder.js";
+import type { Decoded } from "./decoder.js";
+import { ACK, NACK, STX, encodeCommand } from "./frame.js";
+import type { ResponseLrc } from "./frame.js";
+import { assertAckRetries } from "./retries.js";
 
-export type { ResponseLrc } from "./frame";
+export type { ResponseLrc } from "./frame.js";
 
 const INTERMEDIATE_CODE = "0900";
 const FUNCTION_CODE_LENGTH = 4;

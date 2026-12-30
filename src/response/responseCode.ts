@@ -1,4 +1,4 @@
-import responseMessages from "./messages";
+import responseMessages from "./messages.js";
 
 const APPROVED = 0;
 

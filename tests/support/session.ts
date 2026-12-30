@@ -1,7 +1,7 @@
-import { Session } from "../../src/link";
-import type { LinkConfig, SessionEvent } from "../../src/link";
-import { ACK, NACK, buildCommandFrame } from "./frames";
-import { FakeTransport, ManualClock, createRecordingLogger } from "./link";
+import { Session } from "../../src/link/index.js";
+import type { LinkConfig, SessionEvent } from "../../src/link/index.js";
+import { ACK, NACK, buildCommandFrame } from "./frames.js";
+import { FakeTransport, ManualClock, createRecordingLogger } from "./link.js";
 
 export const ACK_TIMEOUT_MS = 1000;
 export const FRAME_TIMEOUT_MS = 2000;

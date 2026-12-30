@@ -5,14 +5,14 @@ import {
     ConnectionError,
     NotConnectedError,
     TimeoutError
-} from "../../../src/errors";
-import { track } from "../../support/track";
-import { PORT_PATH } from "../../support/fakePort";
-import { ACK } from "../../support/frames";
-import { lastOpenedPort } from "../../support/openedPorts";
-import { reconnect, setupPos } from "../../support/pos";
-import type { TestPos } from "../../support/pos";
-import { settle } from "../../support/posSimulator";
+} from "../../../src/errors.js";
+import { track } from "../../support/track.js";
+import { PORT_PATH } from "../../support/fakePort.js";
+import { ACK } from "../../support/frames.js";
+import { lastOpenedPort } from "../../support/openedPorts.js";
+import { reconnect, setupPos } from "../../support/pos.js";
+import type { TestPos } from "../../support/pos.js";
+import { settle } from "../../support/posSimulator.js";
 
 const MISSING_PORT = "/dev/missing-pos";
 const CONNECTION_LIMIT_MS = 4000;

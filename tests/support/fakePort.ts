@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, jest } from "@jest/globals";
 import { SerialPortMock } from "serialport";
-import { forgetOpenedPort } from "./openedPorts";
+import { forgetOpenedPort } from "./openedPorts.js";
 
 export const PORT_PATH = "/dev/mock-pos";
 

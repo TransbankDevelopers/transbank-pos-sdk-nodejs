@@ -1,6 +1,6 @@
-import { ConnectionError, RejectedError, TimeoutError } from "./errors";
-import { ExchangeError } from "./exchange";
-import type { ExchangeFailure } from "./exchange";
+import { ConnectionError, RejectedError, TimeoutError } from "./errors.js";
+import { ExchangeError } from "./exchange.js";
+import type { ExchangeFailure } from "./exchange.js";
 
 const publicErrorOf = (failure: ExchangeFailure, cause: Error): Error => {
     switch (failure.reason) {

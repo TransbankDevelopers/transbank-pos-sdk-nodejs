@@ -2,6 +2,14 @@
     "name": "transbank-pos-sdk",
     "version": "4.0.0",
     "description": "SDK Web para POS Integrado en Node.js",
+    "type": "module",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        },
+        "./package.json": "./package.json"
+    },
     "main": "dist/index.js",
     "types": "dist/index.d.ts",
     "files": [
@@ -9,18 +17,19 @@
         "CHANGELOG.md"
     ],
     "scripts": {
-        "prepublish": "npm run build",
-        "dev": "npm run build && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON ./examples/index.ts",
+        "prepack": "npm run build",
+        "prebuild": "node --eval \"fs.rmSync('dist', { recursive: true, force: true })\"",
+        "dev": "npm run build && node ./examples/index.ts",
         "build": "tsc",
         "start": "tsc --watch",
         "typecheck": "tsc --noEmit && tsc -p tests/tsconfig.json",
-        "test": "jest",
-        "test:hardware": "jest --config tests/hardware/jest.config.js --runInBand",
-        "test:bundle": "jest --config tests/bundle/jest.config.js",
+        "test": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js",
+        "test:hardware": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --config tests/hardware/jest.config.js --runInBand",
+        "test:bundle": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --config tests/bundle/jest.config.js",
         "test:types": "tsc -p tests/types/tsconfig.json && tsc -p examples/tsconfig.json",
         "prelint": "npm run build",
         "lint": "eslint . --max-warnings 0",
-        "test:coverage": "jest --coverage"
+        "test:coverage": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --coverage"
     },
     "keywords": [
         "POS",
@@ -49,38 +58,13 @@
         "eslint-config-prettier": "10.2.0",
         "eslint-plugin-jest": "29.18.3",
         "eslint-plugin-prettier": "5.5.7",
-        "fast-check": "4.11.1",
+        "fast-check": "5.0.1",
         "globals": "17.15.1",
         "jest": "30.5.2",
         "prettier": "3.10.3",
         "ts-jest": "29.4.15",
         "typescript": "6.0.3",
         "typescript-eslint": "8.77.0"
-    },
-    "jest": {
-        "testEnvironment": "node",
-        "transform": {
-            "^.+\\.ts$": [
-                "ts-jest",
-                {
-                    "tsconfig": "tests/tsconfig.json"
-                }
-            ]
-        },
-        "setupFilesAfterEnv": [
-            "<rootDir>/tests/support/jest.setup.ts"
-        ],
-        "testMatch": [
-            "**/tests/**/*.spec.ts"
-        ],
-        "testTimeout": 15000,
-        "collectCoverageFrom": [
-            "src/**/*.ts"
-        ],
-        "coverageReporters": [
-            "lcov",
-            "text-summary"
-        ]
     },
     "engines": {
         "node": ">=24"

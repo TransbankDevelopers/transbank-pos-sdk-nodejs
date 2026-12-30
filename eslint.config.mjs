@@ -186,7 +186,7 @@ export default defineConfig(
     js.configs.recommended,
     {
         name: "tbk/javascript",
-        files: ["**/*.js", "**/*.cjs"],
+        files: ["**/*.cjs"],
         languageOptions: {
             sourceType: "commonjs",
             globals: globals.node
@@ -194,7 +194,7 @@ export default defineConfig(
     },
     {
         name: "tbk/modules",
-        files: ["**/*.mjs"],
+        files: ["**/*.js", "**/*.mjs"],
         languageOptions: {
             sourceType: "module",
             globals: globals.node
@@ -206,7 +206,7 @@ export default defineConfig(
     },
     {
         name: "tbk/typescript",
-        files: ["**/*.ts"],
+        files: ["**/*.ts", "tests/**/*.cts"],
         extends: [tseslint.configs.recommended],
         languageOptions: {
             parserOptions: {
@@ -268,7 +268,7 @@ export default defineConfig(
     },
     {
         name: "tbk/tests",
-        files: ["tests/**/*.ts"],
+        files: ["tests/**/*.ts", "tests/**/*.cts"],
         plugins: { jest: jestPlugin },
         rules: {
             ...safeTypingRules,
@@ -276,8 +276,22 @@ export default defineConfig(
         }
     },
     {
+        name: "tbk/commonjs-types",
+        files: ["tests/**/*.cts"],
+        rules: {
+            "@typescript-eslint/no-require-imports": [
+                "error",
+                { allowAsImport: true }
+            ]
+        }
+    },
+    {
         name: "tbk/console-output",
-        files: ["examples/**", "tests/hardware/**"],
+        files: [
+            "examples/**",
+            "tests/bundle/consumers/**",
+            "tests/hardware/**"
+        ],
         rules: { "no-console": "off" }
     },
     prettierRecommended,

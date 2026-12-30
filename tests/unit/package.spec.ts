@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 import EventEmitter from "node:events";
-import * as sdk from "../../src/index";
+import * as sdk from "../../src/index.js";
 
 describe("package entry point", () => {
     it("exports the POS models, the errors and the port list", () => {

@@ -1,11 +1,14 @@
-import type { ResponseCommand } from "../command";
-import { flagOf } from "../command";
-import { assertCommerceProviderCode, assertTicketMaxLength } from "../request";
-import { readSaleRequest } from "../request/sale";
-import type { MultiCodeSaleRequest } from "../request/sale";
-import { Fields } from "../response/fields";
-import { MAX_TICKET_LENGTH, parseSale } from "./sale";
-import type { SaleResponse } from "./sale";
+import type { ResponseCommand } from "../command/index.js";
+import { flagOf } from "../command/index.js";
+import {
+    assertCommerceProviderCode,
+    assertTicketMaxLength
+} from "../request/index.js";
+import { readSaleRequest } from "../request/sale.js";
+import type { MultiCodeSaleRequest } from "../request/sale.js";
+import { Fields } from "../response/fields.js";
+import { MAX_TICKET_LENGTH, parseSale } from "./sale.js";
+import type { SaleResponse } from "./sale.js";
 
 const PROVIDER_FIELD = 15;
 const DIGITS = /^\d+$/;

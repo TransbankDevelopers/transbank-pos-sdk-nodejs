@@ -1,10 +1,10 @@
 import { describe, expect, it } from "@jest/globals";
-import { setupAutoservicio } from "../support/autoservicio";
-import type { PosAutoservicio } from "../../src/index";
-import { track } from "../support/track";
-import { closeWithDataVoucher } from "../support/fixtures";
-import { lastOpenedPort } from "../support/openedPorts";
-import { callUntyped } from "../support/untyped";
+import { setupAutoservicio } from "../support/autoservicio.js";
+import type { PosAutoservicio } from "../../src/index.js";
+import { track } from "../support/track.js";
+import { closeWithDataVoucher } from "../support/fixtures.js";
+import { lastOpenedPort } from "../support/openedPorts.js";
+import { callUntyped } from "../support/untyped.js";
 
 const APPROVED = { value: 0, message: "Aprobado", isSuccess: true };
 

@@ -1,6 +1,6 @@
-import { exchange } from "./exchange";
-import type { ExchangePolicy, Step } from "./exchange";
-import type { Session } from "./link";
+import { exchange } from "./exchange.js";
+import type { ExchangePolicy, Step } from "./exchange.js";
+import type { Session } from "./link/index.js";
 
 export type AckMessage = {
     payload: string;

@@ -7,10 +7,7 @@
         "strict": true,
         "esModuleInterop": true,
         "noEmit": true,
-        "skipLibCheck": false,
-        "paths": {
-            "transbank-pos-sdk": ["../../dist/index.d.ts"]
-        }
+        "skipLibCheck": false
     },
-    "files": ["consumer.ts", "integrado.ts", "autoservicio.ts"]
+    "files": ["commonjs.cts", "consumer.ts", "integrado.ts", "autoservicio.ts"]
 }

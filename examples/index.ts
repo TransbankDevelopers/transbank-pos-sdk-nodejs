@@ -1,12 +1,12 @@
 import { input, rawlist, select } from "@inquirer/prompts";
-import { PosAutoservicio, PosIntegrado, listPorts } from "../dist/index.js";
+import { PosAutoservicio, PosIntegrado, listPorts } from "transbank-pos-sdk";
 import type {
     DetailsOptions,
     MultiCodeSaleRequest,
     PosOptions,
     SaleRequest,
     VoucherOptions
-} from "../dist/index.js";
+} from "transbank-pos-sdk";
 
 type AnyPos = PosAutoservicio | PosIntegrado;
 
@@ -266,7 +266,4 @@ const main = async (): Promise<void> => {
     }
 };
 
-main().catch((error: unknown) => {
-    console.error(error);
-    process.exitCode = 1;
-});
+await main();

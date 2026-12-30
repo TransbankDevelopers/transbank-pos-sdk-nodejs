@@ -1,10 +1,10 @@
 import { describe, expect, it } from "@jest/globals";
-import { setupAutoservicio } from "../support/autoservicio";
+import { setupAutoservicio } from "../support/autoservicio.js";
 import {
     multiCodeSaleCreditVoucher,
     multiCodeSaleRealPosCreditResponse,
     multiCodeSaleRealPosResponse
-} from "../support/fixtures";
+} from "../support/fixtures.js";
 
 const PROVIDER = "597029414303";
 const INSTALLMENTS = {
