@@ -1,10 +1,24 @@
-const { rawlist, input, select } = require("@inquirer/prompts");
-const { PosAutoservicio, PosIntegrado, listPorts } = require("../dist/index");
+import { input, rawlist, select } from "@inquirer/prompts";
+import { PosAutoservicio, PosIntegrado, listPorts } from "../dist/index.js";
+import type {
+    DetailsOptions,
+    MultiCodeSaleRequest,
+    PosOptions,
+    SaleRequest,
+    VoucherOptions
+} from "../dist/index.js";
+
+type AnyPos = PosAutoservicio | PosIntegrado;
+
+type Operation<P> = {
+    name: string;
+    run: (pos: P) => Promise<unknown>;
+};
 
 const CLOSE_PORT = "closePort";
 const EXIT = "exit";
 
-const askYesNo = (message) =>
+const askYesNo = (message: string): Promise<boolean> =>
     select({
         message,
         choices: [
@@ -13,11 +27,11 @@ const askYesNo = (message) =>
         ]
     });
 
-const askVoucher = async () => ({
+const askVoucher = async (): Promise<VoucherOptions> => ({
     sendVoucher: await askYesNo("¿Desea incluir el voucher en la respuesta?")
 });
 
-const askSale = async () => {
+const askSale = async (): Promise<SaleRequest> => {
     const amount = await input({
         message: "Ingrese el monto de la venta:",
         default: "1000"
@@ -38,7 +52,7 @@ const askSale = async () => {
     };
 };
 
-const askMultiCodeSale = async () => {
+const askMultiCodeSale = async (): Promise<MultiCodeSaleRequest> => {
     const commerceProviderCode = await input({
         message: "Ingrese el código del comercio prestador:",
         default: "597029414308"
@@ -47,14 +61,14 @@ const askMultiCodeSale = async () => {
     return { ...(await askSale()), commerceProviderCode };
 };
 
-const askDetails = async () => ({
+const askDetails = async (): Promise<DetailsOptions> => ({
     printOnPos: await askYesNo("¿Desea imprimir el detalle en el POS?")
 });
 
-const askOperationNumber = async () =>
+const askOperationNumber = async (): Promise<number> =>
     Number(await input({ message: "Ingrese el número de operación:" }));
 
-const COMMON_OPERATIONS = [
+const COMMON_OPERATIONS: Operation<AnyPos>[] = [
     { name: "Poll", run: (pos) => pos.poll() },
     { name: "Carga de llaves", run: (pos) => pos.loadKeys() },
     {
@@ -67,7 +81,7 @@ const COMMON_OPERATIONS = [
     }
 ];
 
-const INTEGRADO_OPERATIONS = [
+const INTEGRADO_OPERATIONS: Operation<PosIntegrado>[] = [
     { name: "Obtener la última venta", run: (pos) => pos.lastSale() },
     {
         name: "Obtener la última venta multicódigo",
@@ -90,7 +104,7 @@ const INTEGRADO_OPERATIONS = [
     { name: "Cambiar a modo normal", run: (pos) => pos.setNormalMode() }
 ];
 
-const AUTOSERVICIO_OPERATIONS = [
+const AUTOSERVICIO_OPERATIONS: Operation<PosAutoservicio>[] = [
     {
         name: "Obtener la última venta",
         run: async (pos) => pos.lastSale(await askVoucher())
@@ -107,30 +121,7 @@ const AUTOSERVICIO_OPERATIONS = [
     }
 ];
 
-const MODELS = {
-    integrado: {
-        create: (options) => new PosIntegrado(options),
-        operations: [...COMMON_OPERATIONS, ...INTEGRADO_OPERATIONS]
-    },
-    autoservicio: {
-        create: (options) => new PosAutoservicio(options),
-        operations: [...COMMON_OPERATIONS, ...AUTOSERVICIO_OPERATIONS]
-    }
-};
-
-const askModel = async () => {
-    const model = await select({
-        message: "Seleccione el tipo de POS a utilizar:",
-        choices: [
-            { name: "POS Integrado", value: "integrado" },
-            { name: "POS Autoservicio", value: "autoservicio" }
-        ]
-    });
-
-    return MODELS[model];
-};
-
-const autoconnect = async (pos) => {
+const autoconnect = async (pos: AnyPos): Promise<void> => {
     const port = await pos.autoconnect();
 
     if (port === null) {
@@ -138,7 +129,7 @@ const autoconnect = async (pos) => {
     }
 };
 
-const connectToPort = async (pos) => {
+const connectToPort = async (pos: AnyPos): Promise<void> => {
     const ports = await listPorts();
 
     if (ports.length === 0) {
@@ -155,11 +146,6 @@ const connectToPort = async (pos) => {
     await pos.connect(port);
 };
 
-const CONNECTIONS = {
-    autoconnect,
-    manual: connectToPort
-};
-
 const askConnection = () =>
     rawlist({
         message: "Seleccione una opción:",
@@ -170,17 +156,17 @@ const askConnection = () =>
         ]
     });
 
-const askOperation = (operations) =>
+const askOperation = <P>(operations: Operation<P>[]): Promise<string> =>
     rawlist({
         message: "Seleccione una opción:",
         choices: [
-            ...operations.map(({ name, run }) => ({ name, value: run })),
+            ...operations.map(({ name }) => ({ name, value: name })),
             { name: "Cerrar puerto", value: CLOSE_PORT },
             { name: "Salir", value: EXIT }
         ]
     });
 
-const attempt = async (operation) => {
+const attempt = async (operation: () => Promise<unknown>): Promise<void> => {
     try {
         const result = await operation();
 
@@ -188,7 +174,7 @@ const attempt = async (operation) => {
             console.log(result);
         }
     } catch (error) {
-        if (error.name === "ExitPromptError") {
+        if (!(error instanceof Error) || error.name === "ExitPromptError") {
             throw error;
         }
 
@@ -196,7 +182,10 @@ const attempt = async (operation) => {
     }
 };
 
-const operate = async (pos, operations) => {
+const operate = async <P extends AnyPos>(
+    pos: P,
+    operations: Operation<P>[]
+): Promise<string> => {
     while (pos.connectedPort !== null) {
         const option = await askOperation(operations);
 
@@ -204,19 +193,14 @@ const operate = async (pos, operations) => {
             return EXIT;
         }
 
-        await attempt(() =>
-            option === CLOSE_PORT ? pos.disconnect() : option(pos)
-        );
+        const operation = operations.find(({ name }) => name === option);
+        await attempt(() => operation?.run(pos) ?? pos.disconnect());
     }
 
     return CLOSE_PORT;
 };
 
-const createPos = (create) => {
-    const pos = create({
-        logger: { debug: console.log, trace: () => undefined }
-    });
-
+const showEvents = (pos: AnyPos): void => {
     pos.on("connected", (port) => {
         console.log(`Conectado a ${port}`);
     });
@@ -226,27 +210,29 @@ const createPos = (create) => {
     });
 
     pos.on("intermediate", ({ responseCode }) => {
-        console.log(`Mensaje del POS: ${responseCode.message}`);
+        console.log(`Mensaje del POS: ${responseCode.message ?? ""}`);
     });
-
-    return pos;
 };
 
-const run = async (pos, operations) => {
+const run = async <P extends AnyPos>(
+    pos: P,
+    operations: Operation<P>[]
+): Promise<void> => {
+    showEvents(pos);
     let option = await askConnection();
 
     while (option !== EXIT) {
-        const connect = CONNECTIONS[option];
+        const connect = option === "manual" ? connectToPort : autoconnect;
         await attempt(() => connect(pos));
         const result = await operate(pos, operations);
         option = result === EXIT ? EXIT : await askConnection();
     }
 };
 
-const main = async () => {
-    const { create, operations } = await askModel();
-    const pos = createPos(create);
-
+const runUntilExit = async <P extends AnyPos>(
+    pos: P,
+    operations: Operation<P>[]
+): Promise<void> => {
     try {
         await run(pos, operations);
     } finally {
@@ -254,7 +240,33 @@ const main = async () => {
     }
 };
 
-main().catch((error) => {
+const OPTIONS: PosOptions = {
+    logger: { debug: console.log, trace: () => undefined }
+};
+
+const main = async (): Promise<void> => {
+    const model = await select({
+        message: "Seleccione el tipo de POS a utilizar:",
+        choices: [
+            { name: "POS Integrado", value: "integrado" },
+            { name: "POS Autoservicio", value: "autoservicio" }
+        ]
+    });
+
+    if (model === "integrado") {
+        await runUntilExit(new PosIntegrado(OPTIONS), [
+            ...COMMON_OPERATIONS,
+            ...INTEGRADO_OPERATIONS
+        ]);
+    } else {
+        await runUntilExit(new PosAutoservicio(OPTIONS), [
+            ...COMMON_OPERATIONS,
+            ...AUTOSERVICIO_OPERATIONS
+        ]);
+    }
+};
+
+main().catch((error: unknown) => {
     console.error(error);
     process.exitCode = 1;
 });

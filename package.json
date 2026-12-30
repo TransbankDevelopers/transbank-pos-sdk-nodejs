@@ -10,14 +10,14 @@
     ],
     "scripts": {
         "prepublish": "npm run build",
-        "dev": "npm run build && node ./examples/index.js",
+        "dev": "npm run build && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON ./examples/index.ts",
         "build": "tsc",
         "start": "tsc --watch",
         "typecheck": "tsc --noEmit && tsc -p tests/tsconfig.json",
         "test": "jest",
         "test:hardware": "jest --config tests/hardware/jest.config.js --runInBand",
         "test:bundle": "jest --config tests/bundle/jest.config.js",
-        "test:types": "tsc -p tests/types/tsconfig.json",
+        "test:types": "tsc -p tests/types/tsconfig.json && tsc -p examples/tsconfig.json",
         "prelint": "npm run build",
         "lint": "eslint . --max-warnings 0",
         "test:coverage": "jest --coverage"
