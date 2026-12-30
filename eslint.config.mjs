@@ -6,6 +6,7 @@ import jestPlugin from "eslint-plugin-jest";
 import prettierRecommended from "eslint-plugin-prettier/recommended";
 import layerImports from "./eslint-rules/layer-imports.cjs";
 import layers from "./eslint-rules/layers.cjs";
+import noComments from "./eslint-rules/no-comments.cjs";
 import separatedBlockStatements from "./eslint-rules/separated-block-statements.cjs";
 
 const correctnessRules = {
@@ -252,11 +253,13 @@ export default defineConfig(
             local: {
                 rules: {
                     "layer-imports": layerImports,
+                    "no-comments": noComments,
                     "separated-block-statements": separatedBlockStatements
                 }
             }
         },
         rules: {
+            "local/no-comments": "error",
             "local/separated-block-statements": "error"
         }
     }
