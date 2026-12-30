@@ -11,7 +11,9 @@ for (const [file, code] of snippets) {
         filePath: path.join(root, file)
     });
 
-    results.push(result.messages.map(({ ruleId }) => ruleId).join(" "));
+    results.push(
+        result.messages.map(({ ruleId }) => ruleId ?? "fatal").join(" ")
+    );
 }
 
 process.stdout.write(results.join("\n"));
